@@ -95,6 +95,7 @@ const DEFAULT_PREFS = {
   f1: { start: true, lead: true, driverPosition: true, final: true, race: true, sprint: true, qualifying: true, practice: false },
   teamMode: {},                              // league -> 'all' | 'only' | 'except'
   follow: { cricket: [], football: [] },     // team ids followed across every competition
+  matches: [],                               // one-off { id, league, at } follows
   digestMinutes: 0,
   enabled: true,
 };
@@ -112,6 +113,16 @@ function migratePrefs(p = {}) {
       cricket: [...((p.follow || {}).cricket || [])].map(String),
       football: [...((p.follow || {}).football || [])].map(String),
     },
+    // A single match followed from a row. The league rides along because the
+    // poller has to know which scoreboard to ask, and the timestamp is a
+    // backstop so an abandoned follow cannot keep a league warm for ever.
+    matches: (p.matches || [])
+      .map(m => (m && typeof m === 'object'
+        ? { id: String(m.id || ''), league: String(m.league || ''), at: Number(m.at || 0) }
+        : null))
+      .filter(m => m && m.id && /^(soccer|cricket|racing)\//.test(m.league))
+      .filter(m => !m.at || Date.now() - m.at < 7 * 24 * 60 * 60 * 1000)
+      .slice(0, 50),
   };
   if (p.events && !p.football && !p.cricket) {
     const e = p.events;
@@ -495,7 +506,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
   async function followedLeagues() {
     const set = new Set();
-    for (const [, prefs] of activeSubs()) (prefs.leagues || []).forEach(l => set.add(l));
+    for (const [, prefs] of activeSubs()) {
+      (prefs.leagues || []).forEach(l => set.add(l));
+      (prefs.matches || []).forEach(m => set.add(m.league));
+    }
 
     // Teams are followed across every competition.
     const cricketIds = followedTeamIds('cricket');
@@ -519,6 +533,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   }
 
   function follows(prefs, ev) {
+    // A match followed by hand outranks every other filter.
+    if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
     const byTeam = (prefs.follow || {})[ev.sport] || [];
     if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
     if (!(prefs.leagues || []).includes(ev.league)) return false;
@@ -936,7 +952,20 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (!ev) return res.status(404).json({ error: 'that match is not on this league\'s scoreboard right now' });
         const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
 
-        if (ev.sport === 'football' && ev.state !== 'pre') {
+        // One /summary carries the timeline, the lineups, the stats, the form and
+        // the cricket card, so the sheet costs ESPN a single request.
+        let summary = null;
+        if (ev.sport !== 'f1') {
+          try { summary = await detail.matchSummary(league, ev.id); } catch { summary = null; }
+        }
+
+        if (ev.sport === 'football' && summary) {
+          try { out.lineups = detail.footballLineups(summary); } catch { out.lineups = null; }
+          try { out.form = detail.footballForm(summary); } catch { out.form = null; }
+          try { out.stats = ev.state === 'pre' ? null : detail.footballTeamStats(summary); } catch { out.stats = null; }
+        }
+
+        if (ev.sport === 'football' && summary && ev.state !== 'pre') {
           try {
             // classifyFootball answers "does this deserve a push?", which is not
             // quite "is this worth a line on screen": kick-off belongs here, and
@@ -947,7 +976,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
               if (/kickoff|start 1st half|first half begins/.test(t)) return 'start';
               return detail.classifyFootball(k.typeText) || 'other';
             };
-            out.timeline = (await detail.footballKeyEvents(league, ev.id))
+            out.timeline = detail.keyEventsFrom(summary)
               .map(k => ({
                 id: k.id,
                 kind: shown(k),
@@ -960,6 +989,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
               .filter(k => k.kind)
               .reverse();
           } catch { out.timeline = null; }
+        }
+
+        if (ev.sport === 'cricket' && summary) {
+          try { out.card = detail.cricketScorecard(summary, { live: ev.state === 'in' }); } catch { out.card = null; }
         }
 
         if (ev.sport === 'cricket' && ev.state !== 'pre') {
@@ -984,6 +1017,20 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         }
 
         res.json(out);
+      } catch (e) { res.status(502).json({ error: e.message }); }
+    });
+
+    // Tables move once a match, not once a minute.
+    const tableCache = new Map();
+    app.get('/sports/standings', async (req, res) => {
+      const league = String(req.query.league || '');
+      if (!league) return res.status(400).json({ error: 'missing league' });
+      const hit = tableCache.get(league);
+      if (hit && Date.now() - hit.at < 5 * 60 * 1000) return res.json(hit.body);
+      try {
+        const body = { table: await detail.standings(league), at: new Date().toISOString() };
+        tableCache.set(league, { at: Date.now(), body });
+        res.json(body);
       } catch (e) { res.status(502).json({ error: e.message }); }
     });
 

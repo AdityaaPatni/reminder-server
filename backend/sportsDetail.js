@@ -77,8 +77,13 @@ const assistFrom = text => {
 const EMOJI = { start: '🔴', goal: '⚽', red: '🟥', yellow: '🟨', sub: '🔄', break: '⏸', other: '⚠️' };
 
 async function footballKeyEvents(leagueId, eventId) {
-  const json = await getJson(`${ESPN}/${leagueId}/summary?event=${encodeURIComponent(eventId)}`);
-  return (json.keyEvents || []).map(k => ({
+  return keyEventsFrom(await matchSummary(leagueId, eventId));
+}
+
+// Split out so an open match sheet, which wants the timeline *and* the lineups
+// and the stats, pays for one /summary rather than two.
+function keyEventsFrom(json) {
+  return ((json || {}).keyEvents || []).map(k => ({
     id: String(k.id),
     typeText: (k.type || {}).text || '',
     text: k.text || '',
@@ -331,7 +336,286 @@ function diffCricket(ev, state, balls, pageCount) {
   return { alerts, state: st, seeded: seeding };
 }
 
+
+/* =========================================================== SUMMARY ===== */
+
+/**
+ * One /summary carries the lineups, the team stats, recent form and the
+ * cricket scorecard, so callers fetch it once and hand it to the readers
+ * below instead of asking ESPN the same question four times.
+ */
+async function matchSummary(leagueId, eventId) {
+  return getJson(`${ESPN}/${leagueId}/summary?event=${encodeURIComponent(eventId)}`);
+}
+
+/** Tables live on a different base from every other feed here. */
+const ESPN_V2 = 'https://site.api.espn.com/apis/v2/sports';
+
+const statOf = (stats, ...names) => {
+  for (const n of names) {
+    const s = (stats || []).find(x => x.name === n);
+    if (s && s.displayValue !== undefined && s.displayValue !== '') return String(s.displayValue);
+  }
+  return '';
+};
+
+/** Teams, drivers and table rows all describe themselves slightly differently. */
+const teamBits = t => ({
+  id: String((t || {}).id || ''),
+  name: (t || {}).displayName || (t || {}).name || '',
+  abbr: (t || {}).abbreviation || (t || {}).shortDisplayName || '',
+  logo: (((t || {}).logos || [])[0] || {}).href || (t || {}).logo || ((t || {}).flag || {}).href || '',
+});
+
+/* ---------------------------------------------------------- lineups ----- */
+
+function footballLineups(summary) {
+  const sides = ((summary || {}).rosters || []).map(r => {
+    const players = (r.roster || []).map(p => ({
+      id: String((p.athlete || {}).id || ''),
+      name: (p.athlete || {}).displayName || (p.athlete || {}).name || '',
+      short: (p.athlete || {}).shortName || '',
+      jersey: String(p.jersey || ''),
+      pos: ((p.position || {}).abbreviation) || '',
+      place: Number(p.formationPlace || 0),
+      starter: !!p.starter,
+      on: !!p.subbedIn,
+      off: !!p.subbedOut,
+    }));
+    return {
+      ...teamBits(r.team),
+      homeAway: r.homeAway || '',
+      formation: r.formation || '',
+      starters: players.filter(p => p.starter).sort((a, b) => a.place - b.place),
+      bench: players.filter(p => !p.starter),
+    };
+  });
+  return sides.some(s => s.starters.length) ? sides : null;
+}
+
+/* ------------------------------------------------------- team stats ----- */
+
+// The ten a match report actually leads with, in reading order. ESPN ships
+// twenty-eight; the rest are noise on a phone.
+const FOOTBALL_STATS = [
+  ['possessionPct', 'Possession', '%'],
+  ['totalShots', 'Shots', ''],
+  ['shotsOnTarget', 'On target', ''],
+  ['wonCorners', 'Corners', ''],
+  ['saves', 'Saves', ''],
+  ['passPct', 'Pass accuracy', '%'],
+  ['foulsCommitted', 'Fouls', ''],
+  ['offsides', 'Offsides', ''],
+  ['yellowCards', 'Yellow cards', ''],
+  ['redCards', 'Red cards', ''],
+];
+
+function footballTeamStats(summary) {
+  const boxTeams = (((summary || {}).boxscore || {}).teams) || [];
+  if (boxTeams.length < 2) return null;
+  const comp = ((((summary || {}).header || {}).competitions) || [])[0] || {};
+  const haOf = id => ((comp.competitors || []).find(c => String((c.team || {}).id) === String(id)) || {}).homeAway || '';
+  const bySide = ha => boxTeams.find(t => haOf((t.team || {}).id) === ha);
+  const home = bySide('home') || boxTeams[0];
+  const away = bySide('away') || boxTeams[1];
+  // ESPN rounds passPct to one decimal of a ratio (0.8), which reads as a flat
+  // 80% for both sides; the raw counts are right there, so use them.
+  const ratio = (t, top, bottom) => {
+    const x = Number(statOf(t.statistics, top));
+    const y = Number(statOf(t.statistics, bottom));
+    return y > 0 ? String(Math.round(x * 1000 / y) / 10) : '';
+  };
+  const read = (t, name) => (name === 'passPct' && ratio(t, 'accuratePasses', 'totalPasses'))
+    || statOf(t.statistics, name);
+
+  const rows = FOOTBALL_STATS.map(([name, label, unit]) => {
+    const h = read(home, name);
+    const a = read(away, name);
+    if (h === '' && a === '') return null;
+    // possessionPct arrives as 52.5, passPct as 0.8. Anything at or under 1
+    // on a percentage stat is a ratio wearing the wrong hat.
+    const num = v => {
+      const n = Number(String(v).replace(/[^\d.]/g, '')) || 0;
+      return unit === '%' && n > 0 && n <= 1 ? n * 100 : n;
+    };
+    const hn = num(h);
+    const an = num(a);
+    const show = (v, n) => (unit === '%' ? String(Math.round(n * 10) / 10) : (v || '0'));
+    return { name, label, unit, home: show(h, hn), away: show(a, an), homeNum: hn, awayNum: an };
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  return { home: teamBits(home.team), away: teamBits(away.team), rows };
+}
+
+/* -------------------------------------------------------- form / h2h ---- */
+
+function footballForm(summary) {
+  const form = (((summary || {}).lastFiveGames) || []).map(f => ({
+    ...teamBits(f.team),
+    games: (f.events || []).map(e => ({
+      result: e.gameResult || '',
+      score: e.score || '',
+      home: e.atVs === 'vs',
+      date: e.gameDate || '',
+      opponent: (e.opponent || {}).displayName || '',
+      opponentAbbr: (e.opponent || {}).abbreviation || '',
+      competition: e.leagueAbbreviation || e.leagueName || '',
+    })).filter(g => g.result),
+  })).filter(f => f.games.length);
+
+  const series = (((summary || {}).seasonseries) || [])[0];
+  const head = series ? {
+    summary: series.summary || '',
+    label: series.shortSummary || series.seriesLabel || '',
+  } : null;
+
+  return form.length || (head && head.summary) ? { form, head } : null;
+}
+
+/* ------------------------------------------------- cricket scorecard ---- */
+
+/** "48.3" is 48 overs and 3 balls, not 48.3 overs. */
+function oversToDecimal(o) {
+  const [whole, balls] = String(o === undefined || o === null ? '' : o).split('.');
+  if (whole === '' || whole === undefined) return 0;
+  return Number(whole || 0) + Number(balls || 0) / 6;
+}
+
+function cricketScorecard(summary, { live = false } = {}) {
+  const cards = ((summary || {}).matchcards) || [];
+  if (!cards.length) return null;
+  const comp = ((((summary || {}).header || {}).competitions) || [])[0] || {};
+  const competitors = comp.competitors || [];
+
+  const note = ((summary || {}).notes || []).find(n => /over match/i.test(n.text || ''));
+  const allotted = note ? Number((String(note.text).match(/(\d+)\s*-?\s*over/i) || [])[1] || 0) : 0;
+
+  const byInnings = new Map();
+  for (const c of cards) {
+    const n = Number(c.inningsNumber || 0) || 1;
+    if (!byInnings.has(n)) byInnings.set(n, { innings: n, batting: null, bowling: null });
+    const slot = byInnings.get(n);
+    const rows = c.playerDetails || [];
+    if (String(c.typeID) === '12' || /bowl/i.test(c.headline || '')) {
+      slot.bowling = {
+        team: c.teamName || '',
+        rows: rows.map(p => ({
+          id: String(p.playerID || ''),
+          name: p.playerName || '',
+          overs: String(p.overs || ''),
+          maidens: String(p.maidens || '0'),
+          conceded: String(p.conceded || '0'),
+          wickets: String(p.wickets || '0'),
+          economy: String(p.economyRate || ''),
+          extras: p.nbw || '',
+        })),
+      };
+    } else {
+      slot.batting = {
+        team: c.teamName || '',
+        runs: String(c.runs || ''),
+        total: c.total || '',
+        extras: c.extras || '',
+        rows: rows.map(p => {
+          const balls = Number(p.ballsFaced || 0);
+          return {
+            id: String(p.playerID || ''),
+            name: p.playerName || '',
+            out: p.dismissal || '',
+            notOut: !p.dismissal || /not\s*out/i.test(p.dismissal),
+            runs: String(p.runs || '0'),
+            balls: String(p.ballsFaced || '0'),
+            fours: String(p.fours || '0'),
+            sixes: String(p.sixes || '0'),
+            sr: balls ? (Number(p.runs || 0) * 100 / balls).toFixed(1) : '',
+          };
+        }),
+      };
+    }
+  }
+
+  // The linescores are the authority on who batted when: matchcards carry only
+  // the innings ESPN calls current, so an innings with no card still earns its
+  // summary line.
+  const periods = new Set(byInnings.keys());
+  for (const c of competitors) for (const l of (c.linescores || [])) if (Number(l.period)) periods.add(Number(l.period));
+
+  const innings = [...periods].sort((a, b) => a - b).map(n => {
+    const lineOf = c => ((c.linescores || []).find(l => Number(l.period) === n) || {});
+    const who = competitors.find(c => lineOf(c).isBatting)
+      || competitors.slice().sort((a, b) => Number(lineOf(b).runs || 0) - Number(lineOf(a).runs || 0))[0]
+      || {};
+    const ls = lineOf(who);
+    const i = byInnings.get(n) || { innings: n, batting: null, bowling: null };
+    const runs = Number(ls.runs || (i.batting || {}).runs || 0);
+    const overs = oversToDecimal(ls.overs);
+    const rate = overs > 0 ? runs / overs : 0;
+    const current = !!ls.isBatting && !!ls.isCurrent && live;
+    const target = Number(ls.target || 0);
+    const left = allotted && overs ? allotted - overs : 0;
+    return {
+      innings: n,
+      batting: i.batting,
+      bowling: i.bowling,
+      ...teamBits(who.team),
+      runs,
+      wickets: Number(ls.wickets || 0),
+      overs: ls.overs === undefined || ls.overs === null ? '' : String(ls.overs),
+      target,
+      note: ls.description || '',
+      fours: Number(ls.fours || 0),
+      sixes: Number(ls.sixes || 0),
+      current,
+      runRate: rate ? Number(rate.toFixed(2)) : 0,
+      projected: current && allotted && rate ? Math.round(rate * allotted) : 0,
+      required: current && target && left > 0 ? Number(((target - runs) / left).toFixed(2)) : 0,
+      ballsLeft: current && allotted ? Math.max(0, Math.round((allotted - overs) * 6)) : 0,
+    };
+  });
+
+  return innings.length ? { allotted, innings } : null;
+}
+
+/* --------------------------------------------------------- standings ---- */
+
+async function standings(leagueId) {
+  const json = await getJson(`${ESPN_V2}/${leagueId}/standings`);
+  const groups = [];
+  const walk = node => {
+    if (!node || typeof node !== 'object') return;
+    const entries = ((node.standings || {}).entries) || [];
+    if (entries.length) {
+      groups.push({
+        name: node.name || (node.standings || {}).displayName || '',
+        rows: entries.map((e, i) => {
+          const who = e.team || e.athlete || {};
+          const s = e.stats || [];
+          return {
+            rank: Number(statOf(s, 'rank')) || i + 1,
+            ...teamBits(who),
+            // Football says wins, cricket says matchesWon, F1 says championshipPts.
+            played: statOf(s, 'gamesPlayed', 'matchesPlayed'),
+            win: statOf(s, 'wins', 'matchesWon'),
+            draw: statOf(s, 'ties', 'matchesTied'),
+            loss: statOf(s, 'losses', 'matchesLost'),
+            diff: statOf(s, 'pointDifferential'),
+            nrr: statOf(s, 'netrr'),
+            points: statOf(s, 'points', 'championshipPts', 'matchPoints'),
+            note: ((e.note || {}).description) || '',
+          };
+        }).sort((a, b) => a.rank - b.rank),
+      });
+    }
+    (node.children || []).forEach(walk);
+  };
+  walk(json);
+  if (!groups.length) return null;
+  return { name: json.name || '', groups };
+}
+
 module.exports = {
-  footballKeyEvents, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
+  footballKeyEvents, keyEventsFrom, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
+  matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
+  oversToDecimal,
 };

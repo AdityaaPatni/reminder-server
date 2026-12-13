@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// Before the stylesheet lands, so a standalone launch never flashes white.
+try {
+  var t = localStorage.getItem('sportsTheme') || 'dark';
+  var light = t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.style.background = light ? '#f2f2f7' : '#000';
+  document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+} catch (e) { document.documentElement.style.background = '#000'; }
+</script>
 <meta name="theme-color" content="#000000" id="themeColor">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,6 +25,7 @@
    in one scrolling column, fixed bottom tab bar, slide-up detail sheet. */
 :root{
   color-scheme: light;
+  --ts:1;                                  /* set from iOS Dynamic Type at boot */
   --bg:#f2f2f7;
   --surface:#ffffff;
   --surface-2:#f7f7fa;
@@ -63,7 +73,7 @@
 html,body{min-height:100%}
 body{
   background:var(--bg);color:var(--label);
-  font:16px/1.4 var(--font);-webkit-font-smoothing:antialiased;
+  font:calc(16px * var(--ts))/1.4 var(--font);-webkit-font-smoothing:antialiased;
   overscroll-behavior-y:none;
 }
 button,input,select{font:inherit;color:inherit}
@@ -80,8 +90,8 @@ header{
   border-bottom:1px solid var(--sep);
 }
 .htop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-h1{font-family:var(--font-d);font-size:32px;line-height:1.08;letter-spacing:-.022em;font-weight:700;text-wrap:balance}
-.hsub{display:flex;align-items:center;gap:7px;margin:3px 0 10px;font-size:13px;color:var(--label-2);min-height:18px}
+h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.08;letter-spacing:-.022em;font-weight:700;text-wrap:balance}
+.hsub{display:flex;align-items:center;gap:7px;margin:3px 0 10px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px}
 .dotsep{width:3px;height:3px;border-radius:50%;background:var(--label-3);flex:0 0 auto}
 .hbtns{display:flex;gap:8px;padding-bottom:3px}
 .iconbtn{width:34px;height:34px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--accent);transition:transform .15s,background .15s}
@@ -89,7 +99,7 @@ h1{font-family:var(--font-d);font-size:32px;line-height:1.08;letter-spacing:-.02
 .iconbtn.busy svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:10px;font-size:13px;font-weight:600}
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:10px;font-size:calc(13px * var(--ts));font-weight:600}
 .seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;background:var(--surface);border-radius:7px;box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04);transition:transform .28s cubic-bezier(.32,.72,0,1);z-index:0}
 .seg button{position:relative;z-index:1;padding:6px 4px;border-radius:7px;color:var(--label-2);transition:color .2s;white-space:nowrap}
 .seg button[aria-selected="true"]{color:var(--label)}
@@ -98,8 +108,8 @@ h1{font-family:var(--font-d);font-size:32px;line-height:1.08;letter-spacing:-.02
 .sect{margin-top:20px}
 .sect:first-child{margin-top:14px}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 6px 8px}
-.sect-t{font-family:var(--font-d);font-size:20px;font-weight:700;letter-spacing:-.018em}
-.sect-n{font-size:13px;color:var(--label-3);font-variant-numeric:tabular-nums}
+.sect-t{font-family:var(--font-d);font-size:calc(20px * var(--ts));font-weight:700;letter-spacing:-.018em}
+.sect-n{font-size:calc(13px * var(--ts));color:var(--label-3);font-variant-numeric:tabular-nums}
 .stack{display:flex;flex-direction:column;gap:10px}
 
 .card{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;position:relative}
@@ -125,39 +135,39 @@ h1{font-family:var(--font-d);font-size:32px;line-height:1.08;letter-spacing:-.02
 .side.dim .nm,.side.dim .sc{color:var(--label-2);font-weight:500}
 .logo{width:28px;height:28px;flex:0 0 28px;object-fit:contain}
 .logo-ph{width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--label-2)}
-.nm{font-size:16px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;
+.nm{font-size:calc(16px * var(--ts));font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .bat{width:7px;height:7px;border-radius:50%;background:var(--live);flex:0 0 auto}
-.sc{margin-left:auto;font-family:var(--font-d);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto;padding-left:8px}
-.sc.small{font-size:14px;font-weight:600;letter-spacing:0}
+.sc{margin-left:auto;font-family:var(--font-d);font-size:calc(19px * var(--ts));font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto;padding-left:8px}
+.sc.small{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:0}
 .f1row{display:flex;align-items:center;gap:10px;padding:4px 0}
-.f1nm{font-size:16px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.podium{font-size:13px;color:var(--label-2);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f1nm{font-size:calc(16px * var(--ts));font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium{font-size:calc(13px * var(--ts));color:var(--label-2);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- forms, chips, lists ---------- */
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
-.panel h2{font-family:var(--font-d);font-size:18px;font-weight:700;letter-spacing:-.015em;margin-bottom:3px}
-.panel .sub{font-size:13px;color:var(--label-2);line-height:1.45;margin-bottom:13px}
+.panel h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;margin-bottom:3px}
+.panel .sub{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.45;margin-bottom:13px}
 h3{font-size:11px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 9px}
 h3:first-child{margin-top:0}
-.note{font-size:13px;color:var(--label-2);line-height:1.5}
+.note{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.5}
 .note.bad{color:var(--crit)}
 .note.ok{color:var(--live)}
 
 input[type=search],input[type=text],select{
   width:100%;padding:11px 13px;border-radius:11px;background:var(--fill-2);
-  border:1px solid var(--sep);font-size:16px;color:var(--label);
+  border:1px solid var(--sep);font-size:calc(16px * var(--ts));color:var(--label);
 }
 input::placeholder{color:var(--label-3)}
 input:focus,select:focus{outline:none;border-color:var(--accent);background:var(--surface)}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--label-3) 50%),linear-gradient(135deg,var(--label-3) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;font-size:14px;font-weight:500;border-radius:999px;background:var(--fill);color:var(--label);transition:background .15s}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;font-size:calc(14px * var(--ts));font-weight:500;border-radius:999px;background:var(--fill);color:var(--label);transition:background .15s}
 .chip:active{background:var(--fill-2)}
 .chip.on{background:var(--accent);color:#fff}
 .chip img{width:17px;height:17px;object-fit:contain;border-radius:3px}
-.chip .x{opacity:.75;font-size:14px;line-height:1;margin-left:1px}
+.chip .x{opacity:.75;font-size:calc(14px * var(--ts));line-height:1;margin-left:1px}
 .chip .live-n{font-size:11px;font-weight:700;color:var(--live)}
 .chip.on .live-n{color:#fff;opacity:.85}
 
@@ -165,36 +175,36 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .res:last-child{border-bottom:0}
 .res:active{background:var(--fill-2)}
 .res img{width:26px;height:26px;flex:0 0 26px;object-fit:contain}
-.res .t{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res .t{flex:1;min-width:0;font-size:calc(15px * var(--ts));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res .flag{font-size:11px;color:var(--label-3);font-weight:500;margin-left:5px}
-.res .plus{font-size:20px;color:var(--accent);line-height:1;flex:0 0 auto}
+.res .plus{font-size:calc(20px * var(--ts));color:var(--accent);line-height:1;flex:0 0 auto}
 .reslist{max-height:320px;overflow:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
 
 .sw-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--sep)}
 .sw-row:last-child{border-bottom:0}
-.sw-row b{font-weight:500;font-size:15px}
+.sw-row b{font-weight:500;font-size:calc(15px * var(--ts))}
 .sw-row small{display:block;color:var(--label-2);font-size:12.5px;margin-top:2px;line-height:1.4}
 .sw{flex:0 0 51px;height:31px;border-radius:999px;background:var(--fill);position:relative;transition:background .22s cubic-bezier(.32,.72,0,1);cursor:pointer}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .22s cubic-bezier(.32,.72,0,1)}
 .sw.on{background:var(--live)}
 .sw.on::after{transform:translateX(20px)}
 
-.btn{width:100%;padding:13px;font-size:16px;font-weight:600;color:#fff;background:var(--accent);border-radius:12px;transition:opacity .15s}
+.btn{width:100%;padding:13px;font-size:calc(16px * var(--ts));font-weight:600;color:#fff;background:var(--accent);border-radius:12px;transition:opacity .15s}
 .btn:active{opacity:.75}
 .btn:disabled{opacity:.45}
 .btn.sec{background:var(--fill);color:var(--accent);font-weight:500}
 .btnrow{display:flex;gap:8px;margin-top:10px}
 .btnrow .btn{flex:1}
 
-.banner{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--label);border-radius:12px;padding:13px 15px;font-size:13.5px;line-height:1.5;margin-bottom:12px}
+.banner{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--label);border-radius:12px;padding:13px 15px;font-size:calc(13.5px * var(--ts));line-height:1.5;margin-bottom:12px}
 .banner b{font-weight:600}
-.empty{text-align:center;color:var(--label-3);font-size:14px;line-height:1.55;padding:40px 20px}
+.empty{text-align:center;color:var(--label-3);font-size:calc(14px * var(--ts));line-height:1.55;padding:40px 20px}
 .pushcard{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:13px 15px;margin-bottom:4px}
 .pushcard .ic{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
-.pushcard .tx{flex:1;min-width:0;font-size:13.5px;line-height:1.4;color:var(--label-2)}
-.pushcard .tx b{display:block;color:var(--label);font-size:15px;font-weight:600;margin-bottom:1px}
-.pushcard button{flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:14px;font-weight:600}
-.empty b{display:block;color:var(--label-2);font-weight:600;font-size:15px;margin-bottom:5px}
+.pushcard .tx{flex:1;min-width:0;font-size:calc(13.5px * var(--ts));line-height:1.4;color:var(--label-2)}
+.pushcard .tx b{display:block;color:var(--label);font-size:calc(15px * var(--ts));font-weight:600;margin-bottom:1px}
+.pushcard button{flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:calc(14px * var(--ts));font-weight:600}
+.empty b{display:block;color:var(--label-2);font-weight:600;font-size:calc(15px * var(--ts));margin-bottom:5px}
 
 /* skeleton */
 .sk{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin-bottom:10px}
@@ -227,18 +237,18 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .sheet.open{transform:translate(-50%,0)}
 .grip{width:36px;height:5px;border-radius:3px;background:var(--label-3);opacity:.45;margin:8px auto 0;flex:0 0 auto}
 .sheet-h{display:flex;align-items:center;gap:10px;padding:10px 16px 8px}
-.sheet-h h2{font-family:var(--font-d);font-size:18px;font-weight:700;letter-spacing:-.015em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-h h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .close{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--label-2);flex:0 0 auto}
 .sheet-b{overflow-y:auto;padding:0 16px calc(env(safe-area-inset-bottom) + 26px);-webkit-overflow-scrolling:touch}
 
 .bigscore{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 0 2px}
 .bigscore .logo{width:42px;height:42px;flex:0 0 42px}
-.bigscore .v{font-family:var(--font-d);font-size:34px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:center}
+.bigscore .v{font-family:var(--font-d);font-size:calc(34px * var(--ts));font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:center}
 .bigscore .v small{display:block;font-size:12px;font-weight:500;color:var(--label-2);letter-spacing:0;margin-top:2px}
-.centre{text-align:center;font-size:13px;color:var(--label-2);padding:8px 0 2px}
+.centre{text-align:center;font-size:calc(13px * var(--ts));color:var(--label-2);padding:8px 0 2px}
 
 .tl{display:flex;flex-direction:column}
-.tlr{display:grid;grid-template-columns:40px 18px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--sep);font-size:14px}
+.tlr{display:grid;grid-template-columns:40px 18px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--sep);font-size:calc(14px * var(--ts))}
 .tlr .crest{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
 .tlr:last-child{border-bottom:0}
 .tlm{font-size:12px;color:var(--label-3);font-variant-numeric:tabular-nums;font-weight:600;padding-top:1px}
@@ -252,19 +262,127 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .ball.r6{background:color-mix(in srgb,var(--live) 19%,transparent);color:var(--live)}
 .ball.w{background:var(--crit);color:#fff}
 .comm{display:flex;flex-direction:column}
-.comm div{padding:8px 0;border-bottom:1px solid var(--sep);font-size:13.5px;color:var(--label-2);line-height:1.45}
+.comm div{padding:8px 0;border-bottom:1px solid var(--sep);font-size:calc(13.5px * var(--ts));color:var(--label-2);line-height:1.45}
 .comm div:last-child{border-bottom:0}
 .comm b{color:var(--label);font-weight:600;font-variant-numeric:tabular-nums}
 
 .grid-list{display:flex;flex-direction:column}
-.gr{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--sep);font-size:15px}
+.gr{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--sep);font-size:calc(15px * var(--ts))}
 .gr:last-child{border-bottom:0}
-.gr .p{width:22px;text-align:center;font-family:var(--font-d);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--label-2)}
+.gr .p{width:22px;text-align:center;font-family:var(--font-d);font-weight:700;font-size:calc(14px * var(--ts));font-variant-numeric:tabular-nums;color:var(--label-2)}
 .gr .w{color:var(--warn)}
 .gr .dn{font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* ---------- sheet: tabs, line-ups, stats, tables, scorecard ---------- */
+.sheet-h .bell{margin-left:auto;color:var(--label-2)}
+.sheet-h .bell.on{color:var(--accent)}
+.sheet-h .bell.on svg{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
+.sheet-h .bell+.close{margin-left:0}
+.sheet-hero{padding:0 16px;flex:0 0 auto}
+.sheet-seg{margin:0 16px 10px;flex:0 0 auto}
+.sheet-b h3{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-2);letter-spacing:-.005em;margin-bottom:8px}
+
+/* form */
+.frow{display:flex;align-items:center;gap:8px;padding:6px 0}
+.fcrest{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
+.fteam{font-size:calc(14px * var(--ts));font-weight:600;display:flex;align-items:center;gap:7px;min-width:0}
+.fchips{margin-left:auto;display:flex;gap:5px}
+.fc{width:21px;height:21px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;font-style:normal;background:var(--fill);color:var(--label-2)}
+.fc.w{background:color-mix(in srgb,var(--live) 20%,transparent);color:var(--live)}
+.fc.l{background:color-mix(in srgb,var(--crit) 18%,transparent);color:var(--crit)}
+
+/* pitch */
+.fmt{display:flex;align-items:center;gap:8px;font-size:calc(13px * var(--ts));color:var(--label-2);padding:2px 2px 9px}
+.fmt b{color:var(--label);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmt span{font-variant-numeric:tabular-nums}
+.fmt.spread{justify-content:space-between;padding-bottom:4px}
+.pitch{position:relative;border-radius:12px;padding:8px 2px;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--live) 12%,var(--surface-2)),color-mix(in srgb,var(--live) 6%,var(--surface-2)))}
+.pitch::before{content:"";position:absolute;left:8px;right:8px;top:50%;height:1px;background:var(--label-3);opacity:.35}
+.pitch::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;border:1px solid var(--label-3);opacity:.35;border-radius:50%;transform:translate(-50%,-50%)}
+.phalf{display:flex;flex-direction:column;flex:1;justify-content:space-evenly}
+.phalf.home{flex-direction:column-reverse}
+.pline{display:flex;justify-content:space-evenly;align-items:center;padding:5px 0;position:relative;z-index:1}
+.pl{display:flex;flex-direction:column;align-items:center;gap:3px;width:60px;min-width:0}
+.pnum{position:relative;width:27px;height:27px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.28);
+  display:grid;place-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.pnum.off{opacity:.55}
+.mk{font-size:9px;line-height:1;font-style:normal}
+.pnum .mk{position:absolute;right:-3px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:var(--surface);display:grid;place-items:center;box-shadow:0 0 0 1px var(--sep)}
+.mk.in{color:var(--live)}
+.mk.out{color:var(--crit)}
+.pn{font-size:10px;line-height:1.15;text-align:center;color:var(--label-2);max-width:60px;overflow:hidden;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.bench+.bench{margin-top:12px}
+.bp{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid var(--sep);font-size:calc(14px * var(--ts))}
+.bj{width:20px;text-align:center;font-size:11.5px;font-weight:700;color:var(--label-3);font-variant-numeric:tabular-nums}
+.bn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bpos{margin-left:auto;font-size:11px;color:var(--label-3);letter-spacing:.03em}
+
+/* stat bars */
+.strow{padding:8px 0}
+.sthead{display:flex;align-items:baseline;gap:10px;font-size:calc(13px * var(--ts))}
+.sthead b{font-weight:700;font-size:calc(14px * var(--ts));font-variant-numeric:tabular-nums;min-width:42px}
+.sthead b:last-child{text-align:right}
+.sthead span{flex:1;text-align:center;color:var(--label-2)}
+.stbars{display:flex;gap:4px;margin-top:5px}
+.stbars>div{flex:1;height:5px;border-radius:3px;background:var(--fill);display:flex;overflow:hidden}
+.stbars .bl{justify-content:flex-end}
+.stbars i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .55s cubic-bezier(.32,.72,0,1)}
+.stbars .br i{background:var(--label-3)}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:calc(13.5px * var(--ts));font-variant-numeric:tabular-nums}
+.tbl th{font-size:11px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.04em;padding:0 0 7px 7px;text-align:right}
+.tbl th:nth-child(2),.tbl td:nth-child(2){text-align:left}
+.tbl td{padding:7px 0 7px 6px;border-top:1px solid var(--sep);text-align:right}
+.tbl th:first-child,.tbl td:first-child{width:22px;text-align:center;color:var(--label-2);padding-left:0}
+.tbl td:nth-child(2){width:100%;padding-right:6px}
+.tbl .tm{display:flex;align-items:center;gap:8px;min-width:0}
+.tbl .tm img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
+.tbl .tm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl tr.me td{font-weight:700}
+.tbl tr.me td:first-child{color:var(--accent)}
+.tbl td.pts{font-weight:700}
+.tbl.names th:first-child,.tbl.names td:first-child{width:100%;text-align:left;color:inherit;padding-right:8px}
+.tbl.names td:nth-child(2),.tbl.names th:nth-child(2){text-align:right;width:auto}
+@media (max-width:400px){.tbl .wdl{display:none}}
+
+/* scorecard */
+.scz h4{font-family:var(--font-d);font-size:calc(15px * var(--ts));font-weight:700;letter-spacing:-.012em;display:flex;align-items:center;gap:8px;padding-bottom:2px}
+.scz h4 img{width:19px;height:19px;object-fit:contain}
+.scz h4 b{margin-left:auto;font-variant-numeric:tabular-nums}
+.scz .meta{font-size:12.5px;color:var(--label-2);padding-bottom:8px}
+.scz .bn{display:block;font-weight:600}
+.scz .bo{display:block;font-size:11.5px;color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chase{background:var(--fill-2);border-radius:10px;padding:9px 12px;font-size:calc(13.5px * var(--ts));margin:2px 0 10px}
+.chase b{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ---------- spoiler-free, pull to refresh, followed matches ---------- */
+.mrow.spoiled .sc,.mrow.spoiled .podium,.mrow.spoiled .mnote{filter:blur(7px);transition:filter .3s}
+.mrow.spoiled{position:relative}
+.mrow.spoiled::after{content:"Tap to reveal";position:absolute;right:14px;bottom:11px;font-size:11px;font-weight:600;
+  color:var(--label-3);letter-spacing:.01em;pointer-events:none}
+.mrow.spoiled .chev{opacity:0}
+.belled{display:inline-flex;align-items:center;color:var(--accent);flex:0 0 auto}
+
+#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;margin-left:-15px;width:30px;height:30px;border-radius:50%;
+  background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--label-2);
+  z-index:5;opacity:0;pointer-events:none;transform:translateY(-14px)}
+#ptr.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* over-by-over momentum */
+.worm{display:flex;align-items:flex-end;gap:6px;height:88px;padding-top:2px}
+.wcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
+.wcol i{display:block;width:100%;max-width:30px;border-radius:5px 5px 2px 2px;background:var(--accent);opacity:.88}
+.wcol.wk i{background:var(--crit)}
+.wv{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.wo{font-size:10px;color:var(--label-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wo em{color:var(--crit);font-style:normal;letter-spacing:-1px;margin-left:2px}
+
 .toasts{position:fixed;left:0;right:0;bottom:calc(var(--tabh) + 10px);z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
-.toast{background:var(--surface);border-radius:14px;padding:9px 15px;box-shadow:0 8px 30px rgba(0,0,0,.2);font-size:14px;max-width:420px;animation:drop .4s cubic-bezier(.32,.72,0,1)}
+.toast{background:var(--surface);border-radius:14px;padding:9px 15px;box-shadow:0 8px 30px rgba(0,0,0,.2);font-size:calc(14px * var(--ts));max-width:420px;animation:drop .4s cubic-bezier(.32,.72,0,1)}
 .toast b{font-weight:600}
 @keyframes drop{from{transform:translateY(140%);opacity:0}to{transform:translateY(0);opacity:1}}
 .toast.out{animation:lift .35s ease forwards}
@@ -273,7 +391,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;padding:26px 8px 0}
 
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}}
-@media (max-width:380px){h1{font-size:28px}.nm{font-size:15px}.sc{font-size:17px}}
+@media (max-width:380px){h1{font-size:calc(28px * var(--ts))}.nm{font-size:calc(15px * var(--ts))}.sc{font-size:calc(17px * var(--ts))}}
 </style>
 </head>
 <body>
@@ -382,6 +500,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
         <h2>Appearance</h2>
         <p class="sub">Dark by default. Automatic follows your phone.</p>
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
+        <div id="spoilRow" style="margin-top:6px"></div>
       </div>
     </div>
 
@@ -404,15 +523,21 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
   </button>
 </nav>
 
+<div id="ptr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
 <div class="scrim" id="scrim"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
   <div class="grip"></div>
   <div class="sheet-h">
     <h2 id="sheetTitle">Match</h2>
+    <button class="iconbtn bell" id="sheetBell" aria-pressed="false" aria-label="Alert me about this match" hidden>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    </button>
     <button class="close" id="sheetClose" aria-label="Close">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 1 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"/></svg>
     </button>
   </div>
+  <div class="sheet-hero" id="sheetHero"></div>
+  <div class="seg sheet-seg" id="sheetSeg" role="tablist" aria-label="Match detail" hidden><span class="thumb" id="sheetThumb"></span></div>
   <div class="sheet-b" id="sheetBody"></div>
 </section>
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -447,6 +572,8 @@ if (!uid) { uid = crypto.randomUUID ? crypto.randomUUID() : 'u' + Date.now() + M
 let prefs = {
   leagues: [], teams: {}, teamMode: {},
   follow: { cricket: [], football: [] },
+  matches: [],
+  hideScores: false,
   football: { start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
   cricket: { start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
   f1: { start: true, lead: true, driverPosition: true, final: true, race: true, sprint: true, qualifying: true, practice: false },
@@ -458,6 +585,10 @@ let view = 'scores', sportFilter = 'all';
 let events = [], boardAt = null, boardErr = null, loadingBoard = true, offline = false;
 const lastLine = new Map();
 const lastPulse = new Map();
+// Spoiler-free mode forgets what you revealed as soon as you reopen the app,
+// which is the whole point of it.
+const revealed = new Set();
+const spoiled = e => !!prefs.hideScores && e.state !== 'pre' && !revealed.has(String(e.id));
 
 const F1_LEAGUE = 'racing/f1';
 const SPORT_LABEL = { football: 'Football', cricket: 'Cricket', f1: 'Formula 1' };
@@ -572,9 +703,12 @@ function buildSeg(host, thumb, items, current, onPick) {
   thumb.style.transform = 'translateX(' + (i * 100) + '%)';
 }
 
-function syncSportSeg() {
+const sportSegKeys = () => {
   const have = followedSports();
-  const items = [['all', 'All'], ...['football', 'cricket', 'f1'].filter(s => have.has(s)).map(s => [s, SPORT_LABEL[s]])];
+  return ['all', ...['football', 'cricket', 'f1'].filter(s => have.has(s))];
+};
+function syncSportSeg() {
+  const items = sportSegKeys().map(k => [k, k === 'all' ? 'All' : SPORT_LABEL[k]]);
   if (!items.some(x => x[0] === sportFilter)) sportFilter = 'all';
   $('#sportSeg').hidden = view !== 'scores' || items.length < 3;
   buildSeg($('#sportSeg'), $('#segThumb'), items, sportFilter, k => { sportFilter = k; syncSportSeg(); drawBoard(); });
@@ -618,8 +752,11 @@ function matchRow(e) {
   row.dataset.id = e.id;
   row.setAttribute('aria-label', (e.line || e.name) + ', ' + (e.detail || ''));
 
+  const hid = spoiled(e);
+  if (hid) row.classList.add('spoiled');
   const note = e.state === 'in' ? (e.summary || e.title || '') : (e.state === 'pre' ? (e.title || '') : (e.summary || e.title || ''));
   let inner = '<div class="mtop">' + stateChip(e) +
+    (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>' : '') +
     (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
@@ -631,7 +768,11 @@ function matchRow(e) {
     inner += sideRow(e, a) + sideRow(e, b);
   }
   row.innerHTML = inner;
-  row.onclick = () => openMatch(e);
+  row.onclick = () => {
+    // One tap lifts the blur, the next opens the match.
+    if (spoiled(e)) { revealed.add(String(e.id)); row.classList.remove('spoiled'); return; }
+    openMatch(e);
+  };
   return row;
 }
 function orderSides(e) {
@@ -743,6 +884,18 @@ function drawBoard() {
 }
 
 let boardToken = 0;
+// A one-off follow has done its job once the match is over and the result has
+// had time to arrive, so it stops costing the server a scoreboard poll.
+function pruneMatches(list) {
+  if (!(prefs.matches || []).length) return;
+  const done = new Set(list
+    .filter(e => e.state === 'post' && e.date && Date.now() - new Date(e.date).getTime() > 2 * 60 * 60 * 1000)
+    .map(e => String(e.id)));
+  if (!done.size) return;
+  const kept = prefs.matches.filter(m => !done.has(String(m.id)));
+  if (kept.length !== prefs.matches.length) { prefs.matches = kept; savePrefs(); }
+}
+
 async function loadBoard(manual) {
   if (followsNothing()) { events = []; loadingBoard = false; drawBoard(); syncHeaderSub(); return; }
   const token = ++boardToken;
@@ -773,6 +926,7 @@ async function loadBoard(manual) {
       catalog.forEach(l => { if (l.label === l.id && compLabels[l.id]) l.label = compLabels[l.id]; });
       if (view === 'follow') renderFollow();
     }
+    pruneMatches(fresh);
     events = fresh; boardAt = data.at || new Date().toISOString();
     boardErr = null; offline = false; loadingBoard = false;
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
@@ -818,18 +972,51 @@ function flashChanged() {
 
 /* =============================== match sheet =============================== */
 let openEvent = null, sheetTimer = null;
+/* ================================= the sheet ============================= */
+const TAB_LABEL = {
+  preview: 'Preview', timeline: 'Timeline', lineups: 'Line-ups', stats: 'Stats',
+  table: 'Table', card: 'Scorecard', comm: 'Commentary', order: 'Classification', champ: 'Championship',
+};
+let sheetTab = '';
+let openDetail = null;
+const tables = {};                 // league -> { table } | { error } | { loading }
+
+const skel = () => '<div class="sk"><i></i><i></i><i></i></div>';
+const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
+const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
+
+function tabsFor(e) {
+  if (e.sport === 'f1') return ['order', 'champ'];
+  if (e.sport === 'cricket') return e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'table'];
+  return e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'lineups', 'stats', 'table'];
+}
+
+async function loadTable(league) {
+  if (tables[league]) return;
+  tables[league] = { loading: true };
+  try {
+    const d = await api('/sports/standings?league=' + encodeURIComponent(league));
+    tables[league] = { table: d.table };
+  } catch (err) {
+    tables[league] = { error: err.message };
+  }
+  if (openEvent) drawSheet(openEvent, openDetail);
+}
+
 function showSheet(on) {
   $('#sheet').classList.toggle('open', on);
   $('#scrim').classList.toggle('open', on);
   $('#sheet').setAttribute('aria-hidden', String(!on));
   document.body.style.overflow = on ? 'hidden' : '';
   if (on) $('#sheetClose').focus();
-  else { openEvent = null; clearInterval(sheetTimer); sheetTimer = null; }
+  else { openEvent = null; openDetail = null; clearInterval(sheetTimer); sheetTimer = null; }
 }
 function openMatch(e) {
   openEvent = e;
+  openDetail = null;
+  sheetTab = tabsFor(e)[0];
   $('#sheetTitle').textContent = e.sport === 'f1' ? e.name : (e.teams || []).map(t => t.abbr).join(' v ') || e.name;
-  $('#sheetBody').innerHTML = '<div class="sk"><i></i><i></i><i></i></div>';
+  $('#sheetBody').innerHTML = skel();
   showSheet(true);
   drawSheet(e, null);
   loadDetail(e);
@@ -841,90 +1028,352 @@ async function loadDetail(e) {
     const d = await api('/sports/match?league=' + encodeURIComponent(e.league) + '&id=' + encodeURIComponent(e.id));
     if (!openEvent || String(openEvent.id) !== String(e.id)) return;
     openEvent = { ...e, ...d.event };
+    openDetail = d;
     drawSheet(openEvent, d);
   } catch (err) {
     if (!openEvent || String(openEvent.id) !== String(e.id)) return;
-    drawSheet(e, { error: err.message });
+    openDetail = { error: err.message };
+    drawSheet(e, openDetail);
   }
 }
+
 function drawSheet(e, d) {
   const body = $('#sheetBody');
-  const keep = body.scrollTop;
-  let html = '';
+  const seg = $('#sheetSeg');
+  $('#sheetHero').innerHTML = heroHtml(e);
+  syncBell(e);
 
-  if (e.sport === 'f1') {
-    html += '<div class="panel"><div class="bigscore"><div class="v" style="font-size:22px">' + esc(e.name) +
-      '<small>' + esc([e.circuit, e.detail].filter(Boolean).join(' · ')) + '</small></div></div></div>';
-    const drivers = (e.drivers || []).filter(x => x.order > 0);
-    if (drivers.length) {
-      html += '<div class="panel"><h3>' + (e.state === 'post' ? 'Classification' : 'Order') + '</h3><div class="grid-list">' +
-        drivers.map(x => '<div class="gr"><span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
-          (x.flag ? '<img src="' + esc(x.flag) + '" alt="" loading="lazy" style="width:22px;height:15px;object-fit:cover;border-radius:2px;flex:0 0 22px" onerror="this.remove()">' : '') +
-          '<span class="dn">' + esc(x.name) + '</span></div>').join('') + '</div></div>';
-    } else {
-      html += '<div class="panel"><p class="note">No running order yet. It appears once the session goes green.</p></div>';
-    }
-  } else {
-    const [a, b] = orderSides(e);
-    const mid = e.sport === 'cricket'
-      ? '<div class="v" style="font-size:16px;line-height:1.3">' + esc(e.summary || e.detail || '') +
-        (e.detail && e.summary ? '<small>' + esc(e.detail) + '</small>' : '') + '</div>'
-      : '<div class="v">' + esc(e.state === 'pre' ? 'v' : (a.score || '0') + ' – ' + (b.score || '0')) +
-        '<small>' + esc(e.state === 'pre' ? (kickoff(e.date) + ' · ' + dayLabel(e.date)) : (e.clock || e.detail || '')) + '</small></div>';
-    html += '<div class="panel"><div class="bigscore">' + logoOf(a) + mid + logoOf(b) + '</div>' +
-      '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div></div>';
-
-    if (e.sport === 'cricket') {
-      html += '<div class="panel"><h3>Innings</h3><div class="grid-list">' +
-        (e.teams || []).map(t => '<div class="gr">' + logoOf(t) +
-          '<span class="dn">' + esc(t.name) + (t.batting ? ' <span class="bat" style="display:inline-block"></span>' : '') + '</span>' +
-          '<span style="margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600">' + esc(t.score || 'yet to bat') + '</span></div>').join('') +
-        '</div></div>';
-      if (d && d.balls && d.balls.length) {
-        html += '<div class="panel"><h3>Recent balls</h3><div class="balls">' +
-          d.balls.slice(0, 9).reverse().map(bl => {
-            const lbl = bl.wicket ? 'W' : (bl.runs === null ? '·' : String(bl.runs));
-            const cls = bl.wicket ? ' w' : bl.runs === 4 ? ' r4' : bl.runs === 6 ? ' r6' : '';
-            return '<span class="ball' + cls + '">' + esc(lbl) + '</span>';
-          }).join('') + '</div>' +
-          '<h3 style="margin-top:14px">Ball by ball</h3><div class="comm">' +
-          d.balls.slice(0, 14).map(bl => '<div><b>' + esc(bl.over || '') + '</b> ' + esc(bl.text || '') +
-            (bl.score ? ' <b>' + esc(bl.score) + '</b>' : '') + '</div>').join('') + '</div></div>';
-      } else if (d && d.balls === null) {
-        html += '<div class="panel"><p class="note">Ball-by-ball is not available for this match.</p></div>';
-      } else if (e.state !== 'pre' && !d) {
-        html += '<div class="sk"><i></i><i></i><i></i></div>';
-      }
-    } else {
-      if (d && d.timeline && d.timeline.length) {
-        const crests = {};
-        (e.teams || []).forEach(t => { if (t.id) crests[String(t.id)] = t.logo || ''; });
-        html += '<div class="panel"><h3>Timeline</h3><div class="tl">' +
-          d.timeline.map(k => {
-            const icon = ICON[k.kind] || (k.kind === 'final' || k.kind === 'break' || k.kind === 'start' ? ICON.whistle : ICON.sub);
-            const who = (k.players || []).join(', ');
-            const main = who || k.typeText;
-            const sub = who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
-            const crest = crests[String(k.teamId)];
-            return '<div class="tlr"><span class="tlm">' + esc(k.clock || '') + '</span>' +
-              '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' + icon + '</span>' +
-              '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
-              (crest ? '<img class="crest" src="' + esc(crest) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span></span>') +
-              '</div>';
-          }).join('') + '</div></div>';
-      } else if (e.state === 'pre') {
-        html += '<div class="panel"><p class="note">Not started. The timeline fills in from kick-off.</p></div>';
-      } else if (d && (d.timeline === null || (d.timeline && !d.timeline.length))) {
-        html += '<div class="panel"><p class="note">No timeline for this match yet.</p></div>';
-      } else if (!d) {
-        html += '<div class="sk"><i></i><i></i><i></i></div>';
-      }
-    }
+  const tabs = tabsFor(e);
+  if (!tabs.includes(sheetTab)) sheetTab = tabs[0];
+  seg.hidden = tabs.length < 2;
+  if (!seg.hidden) {
+    buildSeg(seg, $('#sheetThumb'), tabs.map(t => [t, TAB_LABEL[t]]), sheetTab, k => {
+      if (k === sheetTab) return;
+      sheetTab = k;
+      drawSheet(openEvent || e, openDetail);
+      body.scrollTop = 0;
+    });
   }
 
+  const keep = body.scrollTop;
+  let html = renderTab(sheetTab, e, d);
   if (d && d.error) html += '<p class="note bad" style="text-align:center;padding:8px">Detail unavailable: ' + esc(d.error) + '</p>';
   body.innerHTML = html;
   body.scrollTop = keep;
+}
+
+function renderTab(tab, e, d) {
+  if (tab === 'preview') return tabPreview(e, d);
+  if (tab === 'timeline') return tabTimeline(e, d);
+  if (tab === 'lineups') return tabLineups(e, d);
+  if (tab === 'stats') return tabStats(e, d);
+  if (tab === 'table') return tabTable(e);
+  if (tab === 'card') return tabCard(e, d);
+  if (tab === 'comm') return tabComm(e, d);
+  if (tab === 'order') return tabOrder(e);
+  if (tab === 'champ') return tabTable(e);
+  return '';
+}
+
+/* ------------------------------------------------------------- hero ---- */
+function heroHtml(e) {
+  if (e.sport === 'f1') {
+    return '<div class="panel"><div class="bigscore"><div class="v" style="font-size:22px">' + esc(e.name) +
+      '<small>' + esc([e.circuit, e.detail].filter(Boolean).join(' · ')) + '</small></div></div></div>';
+  }
+  const [a, b] = orderSides(e);
+  const mid = e.sport === 'cricket'
+    ? '<div class="v" style="font-size:16px;line-height:1.3">' + esc(e.summary || e.detail || '') +
+      (e.detail && e.summary ? '<small>' + esc(e.detail) + '</small>' : '') + '</div>'
+    : '<div class="v">' + esc(e.state === 'pre' ? 'v' : (a.score || '0') + ' – ' + (b.score || '0')) +
+      '<small>' + esc(e.state === 'pre' ? (kickoff(e.date) + ' · ' + dayLabel(e.date)) : (e.clock || e.detail || '')) + '</small></div>';
+  return '<div class="panel" style="margin-bottom:8px"><div class="bigscore">' + logoOf(a) + mid + logoOf(b) + '</div>' +
+    '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div></div>';
+}
+
+/* ---------------------------------------------------------- preview ---- */
+function formPanel(d) {
+  const f = d && d.form;
+  if (!f || !(f.form || []).length) return '';
+  return '<div class="panel"><h3>Recent form</h3>' + f.form.map(s => {
+    const games = [...s.games].sort((x, y) => new Date(x.date) - new Date(y.date));
+    return '<div class="frow">' + crestImg(s.logo, 'fcrest') +
+      '<span class="fteam">' + esc(s.abbr || s.name) + '</span>' +
+      '<span class="fchips">' + games.map(g =>
+        '<i class="fc ' + esc((g.result || '').toLowerCase()) + '" title="' +
+        esc((g.home ? 'v ' : 'at ') + (g.opponentAbbr || g.opponent) + ' ' + g.score) + '">' + esc(g.result) + '</i>').join('') +
+      '</span></div>';
+  }).join('') +
+    (f.head && f.head.summary ? '<p class="note" style="margin-top:12px">' + esc(f.head.summary) + '</p>' : '') + '</div>';
+}
+function tabPreview(e, d) {
+  if (!d) return skel();
+  const h = formPanel(d);
+  if (h) return h;
+  if (e.sport === 'cricket') {
+    return note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
+      '. The scorecard opens with the first ball.');
+  }
+  return note('Nothing to preview yet. Team news usually lands about an hour before kick-off.');
+}
+
+/* --------------------------------------------------------- timeline ---- */
+function tabTimeline(e, d) {
+  if (!d) return skel();
+  if (!d.timeline || !d.timeline.length) {
+    return note(d.timeline === null ? 'No timeline for this match yet.' : 'Nothing has happened yet.');
+  }
+  const crests = {};
+  (e.teams || []).forEach(t => { if (t.id) crests[String(t.id)] = t.logo || ''; });
+  return '<div class="panel"><div class="tl">' + d.timeline.map(k => {
+    const icon = ICON[k.kind] || (k.kind === 'final' || k.kind === 'break' || k.kind === 'start' ? ICON.whistle : ICON.sub);
+    const who = (k.players || []).join(', ');
+    const main = who || k.typeText;
+    const sub = who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
+    return '<div class="tlr"><span class="tlm">' + esc(k.clock || '') + '</span>' +
+      '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' + icon + '</span>' +
+      '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+      (crests[String(k.teamId)] ? crestImg(crests[String(k.teamId)], 'crest') : '<span></span>') + '</div>';
+  }).join('') + '</div></div>';
+}
+
+/* ---------------------------------------------------------- line-ups --- */
+function plines(side) {
+  const xi = (side.starters || []).slice();
+  if (!xi.length) return [];
+  const out = [[xi.shift()]];
+  const digits = String(side.formation || '').split('-').map(n => parseInt(n, 10)).filter(n => n > 0);
+  if (digits.length && digits.reduce((a, b) => a + b, 0) === xi.length) {
+    digits.forEach(n => out.push(xi.splice(0, n)));
+  } else {
+    while (xi.length) out.push(xi.splice(0, Math.min(4, xi.length)));
+  }
+  return out;
+}
+const shortName = p => p.short || (p.name || '').split(' ').slice(-1)[0] || '';
+const playerPip = p => '<div class="pl"><span class="pnum' + (p.off ? ' off' : '') + '">' + esc(p.jersey || '·') +
+  (p.off ? '<span class="mk out">▾</span>' : '') + (p.on ? '<span class="mk in">▴</span>' : '') +
+  '</span><span class="pn">' + esc(shortName(p)) + '</span></div>';
+const pitchHalf = (side, cls) => '<div class="phalf ' + cls + '">' +
+  plines(side).map(row => '<div class="pline">' + row.map(playerPip).join('') + '</div>').join('') + '</div>';
+
+function fmtRow(side) {
+  return '<div class="fmt">' + crestImg(side.logo, 'fcrest') + '<b>' + esc(side.name) + '</b>' +
+    (side.formation ? '<span>' + esc(side.formation) + '</span>' : '') + '</div>';
+}
+function benchList(side) {
+  if (!(side.bench || []).length) return '';
+  return '<div class="bench"><div class="fmt">' + crestImg(side.logo, 'fcrest') + '<b>' + esc(side.abbr || side.name) + '</b></div>' +
+    side.bench.map(p => '<div class="bp"><span class="bj">' + esc(p.jersey || '') + '</span>' +
+      '<span class="bn">' + esc(p.name) + '</span>' +
+      (p.on ? '<span class="mk in">▴</span>' : '') + (p.off ? '<span class="mk out">▾</span>' : '') +
+      '<span class="bpos">' + esc(p.pos === 'SUB' ? '' : p.pos) + '</span></div>').join('') + '</div>';
+}
+function tabLineups(e, d) {
+  if (!d) return skel();
+  const sides = d.lineups;
+  if (!sides || !sides.length) {
+    return note(e.state === 'pre'
+      ? 'Team news is not out yet. Line-ups usually appear about an hour before kick-off.'
+      : 'No line-ups published for this match.');
+  }
+  const home = sides.find(s => s.homeAway === 'home') || sides[0];
+  const away = sides.find(s => s.homeAway === 'away') || sides[1] || sides[0];
+  let h = '<div class="panel">' + fmtRow(away) +
+    '<div class="pitch">' + pitchHalf(away, 'away') + pitchHalf(home, 'home') + '</div>' +
+    fmtRow(home) + '</div>';
+  const benches = [away, home].map(benchList).filter(Boolean).join('');
+  if (benches) h += '<div class="panel"><h3>Substitutes</h3>' + benches + '</div>';
+  return h;
+}
+
+/* ------------------------------------------------------------ stats ---- */
+function tabStats(e, d) {
+  if (!d) return skel();
+  const s = d.stats;
+  if (!s || !(s.rows || []).length) return formPanel(d) || note('No match stats published for this one.');
+  let h = '<div class="panel">' +
+    '<div class="fmt spread">' +
+    '<span class="fteam">' + crestImg(s.home.logo, 'fcrest') + esc(s.home.abbr || s.home.name) + '</span>' +
+    '<span class="fteam">' + esc(s.away.abbr || s.away.name) + crestImg(s.away.logo, 'fcrest') + '</span></div>' +
+    s.rows.map(r => {
+      const tot = r.homeNum + r.awayNum;
+      const hp = tot ? Math.round(r.homeNum * 100 / tot) : 0;
+      return '<div class="strow"><div class="sthead"><b>' + esc(r.home + r.unit) + '</b>' +
+        '<span>' + esc(r.label) + '</span><b>' + esc(r.away + r.unit) + '</b></div>' +
+        '<div class="stbars"><div class="bl"><i style="width:' + (tot ? hp : 0) + '%"></i></div>' +
+        '<div class="br"><i style="width:' + (tot ? 100 - hp : 0) + '%"></i></div></div></div>';
+    }).join('') + '</div>';
+  return h + formPanel(d);
+}
+
+/* ------------------------------------------------------------ table ---- */
+function tableHtml(g, mine, title) {
+  const rows = g.rows || [];
+  const has = k => rows.some(r => r[k] !== '' && r[k] !== undefined);
+  const wdl = has('win') || has('draw') || has('loss');
+  const played = has('played');
+  const diff = has('diff');
+  const nrr = has('nrr');
+  const head = '<tr><th>#</th><th>' + esc(title || 'Team') + '</th>' +
+    (played ? '<th>P</th>' : '') +
+    (wdl ? '<th class="wdl">W</th><th class="wdl">D</th><th class="wdl">L</th>' : '') +
+    (diff ? '<th>GD</th>' : '') + (nrr ? '<th>NRR</th>' : '') + '<th>Pts</th></tr>';
+  const body = rows.map(r => '<tr' + (mine.has(String(r.id)) ? ' class="me"' : '') + '>' +
+    '<td>' + r.rank + '</td>' +
+    '<td><span class="tm">' + crestImg(r.logo, '') + '<span>' + esc(r.name) + '</span></span></td>' +
+    (played ? '<td>' + esc(r.played) + '</td>' : '') +
+    (wdl ? '<td class="wdl">' + esc(r.win) + '</td><td class="wdl">' + esc(r.draw) + '</td><td class="wdl">' + esc(r.loss) + '</td>' : '') +
+    (diff ? '<td>' + esc(r.diff) + '</td>' : '') +
+    (nrr ? '<td>' + esc(r.nrr) + '</td>' : '') +
+    '<td class="pts">' + esc(r.points) + '</td></tr>').join('');
+  return '<table class="tbl"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+}
+function tabTable(e) {
+  const t = tables[e.league];
+  if (!t || t.loading) { loadTable(e.league); return skel(); }
+  if (t.error) return note('Table unavailable: ' + t.error);
+  if (!t.table || !(t.table.groups || []).length) return note('No table for this competition.');
+  const mine = new Set((e.teams || []).map(x => String(x.id)));
+  return t.table.groups.map(g => '<div class="panel">' +
+    (g.name ? '<h3>' + esc(g.name) + '</h3>' : '') +
+    tableHtml(g, mine, /driver/i.test(g.name || '') ? 'Driver' : /construct/i.test(g.name || '') ? 'Team' : 'Team') +
+    '</div>').join('');
+}
+
+/* -------------------------------------------------------- scorecard ---- */
+function battingTable(bat) {
+  if (!bat || !(bat.rows || []).length) return '';
+  return '<table class="tbl names"><thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>' +
+    bat.rows.map(r => '<tr><td><span class="bn">' + esc(r.name) + (r.notOut ? ' *' : '') + '</span>' +
+      '<span class="bo">' + esc(r.out || 'not out') + '</span></td>' +
+      '<td class="pts">' + esc(r.runs) + '</td><td>' + esc(r.balls) + '</td>' +
+      '<td>' + esc(r.fours) + '</td><td>' + esc(r.sixes) + '</td><td>' + esc(r.sr) + '</td></tr>').join('') +
+    '</tbody></table>' +
+    (bat.extras ? '<div class="meta" style="padding-top:7px">Extras ' + esc(bat.extras) + (bat.total ? ' · ' + esc(bat.total) : '') + '</div>' : '');
+}
+function bowlingTable(bowl) {
+  if (!bowl || !(bowl.rows || []).length) return '';
+  return '<h3 style="margin-top:14px">' + esc(bowl.team || 'Bowling') + '</h3>' +
+    '<table class="tbl names"><thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead><tbody>' +
+    bowl.rows.map(r => '<tr><td><span class="bn">' + esc(r.name) + '</span>' +
+      (r.extras ? '<span class="bo">' + esc(r.extras) + '</span>' : '') + '</td>' +
+      '<td>' + esc(r.overs) + '</td><td>' + esc(r.maidens) + '</td><td>' + esc(r.conceded) + '</td>' +
+      '<td class="pts">' + esc(r.wickets) + '</td><td>' + esc(r.economy) + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+function tabCard(e, d) {
+  if (!d) return skel();
+  const c = d.card;
+  if (!c || !(c.innings || []).length) return note('No scorecard for this match yet.');
+  return c.innings.slice().reverse().map(i => {
+    const bits = [];
+    if (i.overs) bits.push(i.overs + (c.allotted ? '/' + c.allotted : '') + ' ov');
+    if (i.runRate) bits.push('RR ' + i.runRate.toFixed(2));
+    if (i.note) bits.push(i.note);
+    let h = '<div class="panel scz"><h4>' + crestImg(i.logo, '') + esc(i.name || (i.batting || {}).team || ('Innings ' + i.innings)) +
+      '<b>' + i.runs + '/' + i.wickets + '</b></h4>' +
+      (bits.length ? '<div class="meta">' + esc(bits.join(' · ')) + '</div>' : '');
+    if (i.current && i.target) {
+      const need = i.target - i.runs;
+      h += '<div class="chase">Need <b>' + need + '</b> from <b>' + i.ballsLeft + '</b> ball' + (i.ballsLeft === 1 ? '' : 's') +
+        (i.required > 0 ? ' · at <b>' + i.required.toFixed(2) + '</b> an over' : '') + '</div>';
+    } else if (i.current && i.projected) {
+      h += '<div class="chase">On this rate: <b>' + i.projected + '</b></div>';
+    }
+    const tables2 = battingTable(i.batting) + bowlingTable(i.bowling);
+    h += tables2 || '<p class="note">Ball-by-ball detail for this innings is not published.</p>';
+    return h + '</div>';
+  }).join('');
+}
+// Runs per over, read off the running total rather than off each delivery, so
+// byes and wides are counted the way the scoreboard counts them.
+function momentum(balls) {
+  const chrono = balls.slice().reverse();
+  const total = b => {
+    const m = String(b.score || '').match(/^(\d+)/);
+    return m ? Number(m[1]) : null;
+  };
+  const overs = [];
+  let open = null, before = null;
+  for (const b of chrono) {
+    const ov = String(b.over || '').split('.')[0];
+    if (!ov) continue;
+    if (!open || open.over !== ov) {
+      if (open) overs.push(open);
+      open = { over: ov, wkts: 0, start: before, end: null };
+    }
+    if (b.wicket) open.wkts += 1;
+    const t = total(b);
+    if (t !== null) { open.end = t; before = t; }
+  }
+  if (open) overs.push(open);
+  // The oldest over in the window began before the window did, so its runs
+  // cannot be known: drop it rather than guess.
+  const shown = overs.filter(o => o.start !== null && o.end !== null)
+    .map(o => ({ over: o.over, wkts: o.wkts, runs: Math.max(0, o.end - o.start) }));
+  if (shown.length < 2) return '';
+  const top = Math.max(6, ...shown.map(o => o.runs));
+  return '<div class="panel"><h3>Last ' + shown.length + ' overs</h3><div class="worm">' +
+    shown.map(o => '<div class="wcol' + (o.wkts ? ' wk' : '') + '">' +
+      '<span class="wv">' + o.runs + '</span>' +
+      '<i style="height:' + Math.max(4, Math.round(o.runs / top * 56)) + 'px"></i>' +
+      '<span class="wo">' + esc(o.over) + (o.wkts ? '<em>' + '•'.repeat(Math.min(3, o.wkts)) + '</em>' : '') + '</span>' +
+      '</div>').join('') + '</div></div>';
+}
+
+function tabComm(e, d) {
+  if (!d) return skel();
+  if (!d.balls || !d.balls.length) return note(d.balls === null ? 'Ball-by-ball is not available for this match.' : 'No balls bowled yet.');
+  return momentum(d.balls) + '<div class="panel"><div class="balls">' +
+    d.balls.slice(0, 9).reverse().map(bl => {
+      const lbl = bl.wicket ? 'W' : (bl.runs === null ? '·' : String(bl.runs));
+      const cls = bl.wicket ? ' w' : bl.runs === 4 ? ' r4' : bl.runs === 6 ? ' r6' : '';
+      return '<span class="ball' + cls + '">' + esc(lbl) + '</span>';
+    }).join('') + '</div>' +
+    '<div class="comm" style="margin-top:12px">' +
+    d.balls.map(bl => '<div><b>' + esc(bl.over || '') + '</b> ' + esc(bl.text || '') +
+      (bl.score ? ' <b>' + esc(bl.score) + '</b>' : '') + '</div>').join('') + '</div></div>';
+}
+
+/* ---------------------------------------------------------------- f1 --- */
+function tabOrder(e) {
+  const drivers = (e.drivers || []).filter(x => x.order > 0);
+  if (!drivers.length) return note('No running order yet. It appears once the session goes green.');
+  return '<div class="panel"><div class="grid-list">' +
+    drivers.map(x => '<div class="gr"><span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
+      (x.flag ? '<img src="' + esc(x.flag) + '" alt="" loading="lazy" style="width:22px;height:15px;object-fit:cover;border-radius:2px;flex:0 0 22px" onerror="this.remove()">' : '') +
+      '<span class="dn">' + esc(x.name) + '</span></div>').join('') + '</div></div>';
+}
+
+/* ------------------------------------------------- one-match alerts ---- */
+const matchFollowed = e => (prefs.matches || []).some(m => String(m.id) === String(e.id));
+
+function syncBell(e) {
+  const b = $('#sheetBell');
+  const on = matchFollowed(e);
+  // Nothing left to be alerted about once a match is over, unless it is still
+  // on the list, in which case the button is how you take it off.
+  b.hidden = e.state === 'post' && !on;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? 'Stop alerts for this match' : 'Alert me about this match');
+  b.onclick = () => toggleMatchFollow(e);
+}
+
+function toggleMatchFollow(e) {
+  const on = matchFollowed(e);
+  const list = prefs.matches || [];
+  prefs.matches = on
+    ? list.filter(m => String(m.id) !== String(e.id))
+    : [...list, { id: String(e.id), league: e.league, at: Date.now() }];
+  savePrefs();
+  syncBell(e);
+  drawBoard();
+  const what = e.sport === 'f1' ? e.name : (e.teams || []).map(t => t.abbr || t.name).join(' v ');
+  if (on) toast('Alerts off for <b>' + esc(what) + '</b>');
+  else if (!subscribed) toast('Saved. Turn on live updates in Alerts to receive it.');
+  else toast('Alerting you about <b>' + esc(what) + '</b>');
 }
 
 /* =============================== following =============================== */
@@ -1071,6 +1520,21 @@ async function runSearch() {
 }
 
 /* =============================== alerts =============================== */
+function toggleRow(label, hint, get, set) {
+  const row = el('div', 'sw-row', '<div><b>' + esc(label) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>');
+  const sw = el('button', 'sw' + (get() ? ' on' : ''));
+  sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', String(get()));
+  sw.setAttribute('aria-label', label);
+  sw.onclick = () => {
+    set(!get());
+    sw.classList.toggle('on', get());
+    sw.setAttribute('aria-checked', String(get()));
+  };
+  row.appendChild(sw);
+  return row;
+}
+
 function swRow(sport, key, label, hint) {
   const row = el('div', 'sw-row', '<div><b>' + esc(label) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>');
   const sw = el('button', 'sw' + (prefs[sport][key] !== false ? ' on' : ''));
@@ -1099,6 +1563,14 @@ function renderAlerts() {
   if (have.has('cricket')) fillSw($('#swCricket'), 'cricket', CRICKET_SW);
   if (have.has('f1')) { fillSw($('#swF1'), 'f1', F1_SW); fillSw($('#swF1Sessions'), 'f1', F1_SESSION_SW); loadDrivers(); }
   $('#digest').value = String(prefs.digestMinutes || 0);
+  const sr = $('#spoilRow');
+  sr.innerHTML = '';
+  sr.appendChild(toggleRow(
+    'Hide scores until I tap',
+    'Scores, results and commentary stay blurred while you scroll. What you reveal is forgotten when you reopen the app.',
+    () => !!prefs.hideScores,
+    v => { prefs.hideScores = v; revealed.clear(); savePrefs(); drawBoard(); },
+  ));
   syncHeaderSub();
 }
 
@@ -1212,7 +1684,82 @@ async function enablePush() {
 }
 
 /* =============================== wiring =============================== */
-$$('.tabbar button').forEach(b => { b.onclick = () => setView(b.dataset.view); });
+$$('.tabbar button').forEach(b => {
+  b.onclick = () => {
+    // The iOS idiom: tapping the tab you are already on scrolls back to the top.
+    if (b.dataset.view === view) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    setView(b.dataset.view);
+  };
+});
+
+/* ----------------- pull to refresh, and swipe between sports ------------ */
+(function gestures() {
+  const ptr = $('#ptr');
+  const scores = $('#v-scores');
+  let pulling = false, startY = 0, dist = 0, busy = false;
+
+  const settle = () => {
+    ptr.style.transition = 'opacity .25s, transform .3s cubic-bezier(.32,.72,0,1)';
+    ptr.style.opacity = '0';
+    ptr.style.transform = 'translateY(-14px)';
+    setTimeout(() => { ptr.style.transition = ''; ptr.classList.remove('spin'); }, 320);
+  };
+
+  document.addEventListener('touchstart', ev => {
+    pulling = false;
+    if (busy || view !== 'scores' || ev.touches.length !== 1) return;
+    if (window.scrollY > 0 || $('#sheet').classList.contains('open')) return;
+    pulling = true;
+    startY = ev.touches[0].clientY;
+    dist = 0;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', ev => {
+    if (!pulling) return;
+    const dy = ev.touches[0].clientY - startY;
+    if (dy <= 0) { dist = 0; ptr.style.opacity = '0'; return; }
+    dist = Math.min(96, dy * 0.5);                      // rubber band
+    ptr.style.opacity = String(Math.min(1, dist / 48));
+    ptr.style.transform = 'translateY(' + dist + 'px) rotate(' + Math.round(dist * 3.2) + 'deg)';
+  }, { passive: true });
+
+  const release = async () => {
+    if (!pulling) return;
+    pulling = false;
+    if (dist < 52) { settle(); return; }
+    busy = true;
+    ptr.classList.add('spin');
+    ptr.style.transform = 'translateY(52px)';
+    ptr.style.opacity = '1';
+    try { await loadBoard(true); } catch (_) {}
+    busy = false;
+    settle();
+  };
+  document.addEventListener('touchend', release, { passive: true });
+  document.addEventListener('touchcancel', release, { passive: true });
+
+  // Swiping sideways moves through the sport filter, in the order of the
+  // segmented control above it.
+  let sx = 0, sy = 0, swiping = false;
+  scores.addEventListener('touchstart', ev => {
+    swiping = ev.touches.length === 1 && !$('#sheet').classList.contains('open');
+    if (swiping) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; }
+  }, { passive: true });
+  scores.addEventListener('touchend', ev => {
+    if (!swiping) return;
+    swiping = false;
+    const t = ev.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 62 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const keys = sportSegKeys();
+    if (keys.length < 3) return;
+    const next = keys[keys.indexOf(sportFilter) + (dx < 0 ? 1 : -1)];
+    if (!next) return;
+    sportFilter = next;
+    syncSportSeg();
+    drawBoard();
+  }, { passive: true });
+})();
 $('#refreshBtn').onclick = () => loadBoard(true);
 $('#scrim').onclick = () => showSheet(false);
 $('#sheetClose').onclick = () => showSheet(false);
@@ -1255,11 +1802,29 @@ addEventListener('offline', () => { offline = true; syncHeaderSub(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'scores') loadBoard(); });
 
 /* theme */
+// iOS exposes Dynamic Type to the web only through the -apple-system-body
+// font, so measure it once and scale the reading sizes by what it reports.
+function readTextSize() {
+  try {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;font:-apple-system-body';
+    document.body.appendChild(probe);
+    const px = parseFloat(getComputedStyle(probe).fontSize) || 0;
+    probe.remove();
+    // A browser that does not know the keyword just reports the default 16px,
+    // and there is nothing to follow. iOS reports 17px at the default setting.
+    if (!px || Math.abs(px - 16) < 0.5) return;
+    const ts = Math.min(1.3, Math.max(0.95, px / 17));
+    document.documentElement.style.setProperty('--ts', ts.toFixed(3));
+  } catch (_) { /* every other browser keeps 1 */ }
+}
+
 function applyTheme(t) {
   if (t === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', t);
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#themeColor').setAttribute('content', dark ? '#000000' : '#F2F2F7');
+  document.documentElement.style.background = dark ? '#000' : '#f2f2f7';
   try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
   buildSeg($('#themeSeg'), $('#themeThumb'), [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], t, applyTheme);
 }
@@ -1267,6 +1832,7 @@ function applyTheme(t) {
 /* =============================== boot =============================== */
 (async function init() {
   applyTheme(localStorage.getItem(THEME_KEY) || 'dark');   // dark unless you say otherwise
+  readTextSize();
   drawSearchSeg();
   if (isIOS && !standalone) $('#iosBanner').hidden = false;
 

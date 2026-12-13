@@ -123,8 +123,9 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-The whole app is about **92 KB on disk, and roughly 40 KB over the wire** once gzipped:
-one HTML file, one 1.8 KB service worker, a manifest and two icons. There is no app store
+The whole app is about **126 KB on disk, and 54 KB over the wire** once gzipped — of
+which 25 KB is the two PNG icons: one HTML file (28 KB gzipped), one 3.4 KB service
+worker, a manifest and those icons. There is no app store
 download, no framework and no bundle. The service worker deliberately caches nothing, so
 it never grows and never serves you a stale page. Adding it to the Home Screen stores a
 shortcut, not an application.
@@ -178,6 +179,7 @@ GET  /sports/my-board?userId=            every match the subscriber follows
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)
 GET  /sports/match?league=&id=           one match plus its detail feed
+GET  /sports/standings?league=           league table / championship (cached 5 min)
 GET  /sports/validate?league=cricket/123 check a custom league id
 POST /sports/subscribe   {userId, subscription, prefs}
 GET  /sports/prefs?userId=...
@@ -188,16 +190,38 @@ POST /sports/poll-now                   force a poll cycle
 ```
 
 `prefs` is `{ leagues: [...], follow: { cricket: [teamId], football: [teamId] },
-teams: { 'racing/f1': [driverId] }, teamMode: { 'racing/f1': 'only' }, football: {...},
-cricket: {...}, f1: {...}, digestMinutes }`. `follow` is competition-agnostic: those teams
-are tracked wherever they play. `teams`/`teamMode` still accept a per-competition shortlist
-from any client that sends one, but the page uses them only to pick F1 drivers.
+matches: [{ id, league, at }], teams: { 'racing/f1': [driverId] },
+teamMode: { 'racing/f1': 'only' }, football: {...}, cricket: {...}, f1: {...},
+digestMinutes, hideScores }`. `follow` is competition-agnostic: those teams are tracked
+wherever they play. `matches` is a one-off follow of a single match — it carries its
+league so the poller knows which scoreboard to ask, it outranks every other filter, and
+the server drops an entry after seven days in case a client never cleans up (the page
+clears its own two hours after full time). `teams`/`teamMode` still accept a
+per-competition shortlist from any client that sends one, but the page uses them only to
+pick F1 drivers.
 
-`/sports/match` returns `{ event, timeline }` for football (ESPN key events: scorers,
-cards, substitutions, each with the clock), `{ event, balls }` for cricket (the last 30
-balls, newest first, each with its over, runs, wicket flag and running score), and
-`{ event }` for F1, whose driver order already rides on the scoreboard. It serves only
-matches on a league's current scoreboard, which is exactly what the page can show.
+`/sports/match` returns, for football, `{ event, timeline, lineups, stats, form }`:
+ESPN key events with the clock, both XIs with their formation and who came on or off,
+ten team stats, and each side's last five results plus the head-to-head. For cricket it
+returns `{ event, balls, card }`: the last 30 balls newest first, and a scorecard built
+from ESPN's match cards — batting (runs, balls, fours, sixes, dismissal, strike rate) and
+bowling (overs, maidens, runs, wickets, economy) per innings, with run rate, and the
+projected or required rate while an innings is live. For F1 it returns `{ event }`, whose
+driver order already rides on the scoreboard. One `/summary` call feeds all of it. It
+serves only matches on a league's current scoreboard, which is exactly what the page can
+show.
+
+Innings come from the scoreboard's linescores rather than from the match cards, because
+ESPN ships cards only for the innings it considers current; an innings with no card still
+gets its summary line. ESPN's own quirks are smoothed over on the way out: `possessionPct`
+arrives as `52.5` but `passPct` as `0.8`, pass accuracy is recomputed from the raw pass
+counts, and `48.3` overs means 48 overs and 3 balls, not 48.3.
+
+`/sports/standings` works for all three sports off ESPN's `apis/v2` base, which is a
+different host path from every other feed here. It returns every group, so Formula 1
+gives both the drivers' and the constructors' championships, and the stat names are
+normalised across sports (football says `wins`, cricket says `matchesWon`, F1 says
+`championshipPts`).
 Each sport block holds one boolean per moment; the F1 block also holds one per session
 type (`race`, `sprint`, `qualifying`, `practice`). Older flat `events` prefs, and leagues
 from sports no longer covered, are migrated away automatically.
@@ -224,9 +248,42 @@ the app never shows a blank screen. A score that changes while you are looking f
 row, and a goal, a wicket or a new race leader also raises a small banner above the tab
 bar. Everything else stays quiet, because a cricket score ticks over on nearly every ball.
 
-Tapping any match opens its detail: a football timeline with scorers, cards and
-substitutions; a cricket innings summary with the recent balls and ball-by-ball
-commentary; the full F1 classification. A live match refreshes its sheet every 20 seconds.
+Tapping any match opens its detail sheet. The score and the tab bar stay pinned while the
+content scrolls, in the usual iOS way:
+
+- **Football** — Timeline, Line-ups, Stats, Table. Line-ups draw both teams on a pitch
+  from ESPN's formation and shirt numbers, with arrows on whoever came on or went off and
+  the benches underneath. Stats are paired bars growing out from the centre. Before
+  kick-off the first tab is Preview instead: five-match form as W/D/L chips and the
+  head-to-head.
+- **Cricket** — Scorecard, Commentary, Table. The scorecard is the full thing, batting
+  and bowling, newest innings first, with the chase line ("Need 16 from 9 balls, at 10.67
+  an over") while it is live. Commentary opens with an over-by-over momentum chart, read
+  off the running total so byes and wides count the way the scoreboard counts them, with
+  wickets marked in red.
+- **Formula 1** — Classification and Championship (drivers and constructors).
+
+A live match refreshes its sheet every 20 seconds, keeping your place and your tab.
+
+**Alert me about this match.** The bell in the sheet's header follows one match on its
+own, whatever else you follow — a final you care about on a channel you otherwise ignore.
+Followed matches carry a small bell on their row, and the follow clears itself a couple of
+hours after full time.
+
+**Spoiler-free mode**, on the Alerts tab, blurs every score, result and commentary line
+until you tap the row. One tap reveals, the next opens. What you revealed is forgotten the
+moment you reopen the app, which is the point of it.
+
+**The gestures are the iOS ones.** Pull down on the board to refresh, with a rubber-banded
+spinner that spins while it loads. Swipe left or right to move through the sport filter.
+Tap the tab you are already on to scroll back to the top.
+
+**Type scales with the phone.** iOS exposes Dynamic Type to the web only through the
+`-apple-system-body` font, so the page measures it once at boot and scales the reading
+sizes by what it reports, clamped so a large setting cannot collapse a row. Browsers that
+do not know the keyword are left exactly as designed. Pinch-zoom is no longer blocked.
+The launch background is painted from your saved theme before the stylesheet arrives, so
+opening from the Home Screen never flashes white.
 
 ## Deploying
 
