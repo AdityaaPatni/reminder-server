@@ -355,6 +355,13 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .scz .meta{font-size:12.5px;color:var(--label-2);padding-bottom:8px}
 .scz .bn{display:block;font-weight:600}
 .scz .bo{display:block;font-size:11.5px;color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pship{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid var(--hair);font-size:calc(14px * var(--ts))}
+.pship:first-of-type{border-top:0}
+.pship .pw{flex:0 0 30px;color:var(--dim);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
+.pship .pp{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pship .pp i{font-style:normal;color:var(--dim)}
+.pship b{font-variant-numeric:tabular-nums}
+.pship .po{flex:0 0 52px;text-align:right;color:var(--dim);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
 .chase{background:var(--fill-2);border-radius:10px;padding:9px 12px;font-size:calc(13.5px * var(--ts));margin:2px 0 10px}
 .chase b{font-weight:700;font-variant-numeric:tabular-nums}
 
@@ -1043,15 +1050,17 @@ function showSheet(on) {
   if (on) $('#sheetClose').focus();
   else { openEvent = null; openDetail = null; clearInterval(sheetTimer); sheetTimer = null; }
 }
-function openMatch(e) {
-  openEvent = e;
-  openDetail = null;
-  sheetTab = tabsFor(e)[0];
+// pre is a /sports/match payload the caller has already fetched, so a match
+// opened from a link does not pay for the same request twice.
+function openMatch(e, pre) {
+  openEvent = pre ? { ...e, ...pre.event } : e;
+  openDetail = pre || null;
+  sheetTab = tabsFor(openEvent)[0];
   $('#sheetTitle').textContent = e.sport === 'f1' ? e.name : (e.teams || []).map(t => t.abbr).join(' v ') || e.name;
-  $('#sheetBody').innerHTML = skel();
+  $('#sheetBody').innerHTML = pre ? '' : skel();
   showSheet(true);
-  drawSheet(e, null);
-  loadDetail(e);
+  drawSheet(openEvent, openDetail);
+  if (!pre) loadDetail(e);
   clearInterval(sheetTimer);
   if (e.state === 'in') sheetTimer = setInterval(() => openEvent && loadDetail(openEvent), 20000);
 }
@@ -1294,6 +1303,23 @@ function bowlingTable(bowl) {
       '<td class="pts">' + esc(r.wickets) + '</td><td>' + esc(r.economy) + '</td></tr>').join('') +
     '</tbody></table>';
 }
+// Who built the innings, and where it was won or lost. ESPN gives the stand
+// and the two names; the individual scores are usually blank, so they are only
+// shown when they are there.
+function pshipTable(list) {
+  if (!(list || []).length) return '';
+  const rows = list.map(p => {
+    const who = [p.a, p.b].filter(x => x.name)
+      .map(x => esc(x.name) + (x.runs ? ' <i>' + esc(x.runs) + '</i>' : '')).join(' &amp; ');
+    const wkt = p.out ? esc(p.out) : '';
+    return '<div class="pship"><span class="pw">' + (wkt || '&nbsp;') + '</span>' +
+      '<span class="pp">' + who + '</span>' +
+      '<b>' + esc(p.runs) + '</b>' +
+      '<span class="po">' + (p.overs ? esc(p.overs) + ' ov' : '') + '</span></div>';
+  }).join('');
+  return '<div class="sthead" style="margin-top:14px">Partnerships</div>' + rows;
+}
+
 function tabCard(e, d) {
   if (!d) return skel();
   const c = d.card;
@@ -1313,7 +1339,7 @@ function tabCard(e, d) {
     } else if (i.current && i.projected) {
       h += '<div class="chase">On this rate: <b>' + i.projected + '</b></div>';
     }
-    const tables2 = battingTable(i.batting) + bowlingTable(i.bowling);
+    const tables2 = battingTable(i.batting) + bowlingTable(i.bowling) + pshipTable(i.partnerships);
     h += tables2 || '<p class="note">Ball-by-ball detail for this innings is not published.</p>';
     return h + '</div>';
   }).join('');
@@ -1708,18 +1734,30 @@ function markSeen() {
 
 // A notification names one match, so a tap should land on that match, on the
 // tab the alert came from — the timeline for a goal, the commentary for a ball.
-function openById(id, tab) {
-  const e = (events || []).find(x => String(x.id) === String(id));
-  if (!e) return false;
-  openMatch(e);
-  if (tab && tabsFor(e).includes(tab) && tab !== sheetTab) {
+async function openById(id, tab, league) {
+  let e = (events || []).find(x => String(x.id) === String(id));
+  let pre = null;
+  if (!e) {
+    // The board only carries today. A match you were alerted about last night
+    // has rolled off it, but the server can still rebuild it from the match
+    // summary, so an old notification is not a dead end.
+    if (!league) return false;
+    try {
+      const d = await api('/sports/match?league=' + encodeURIComponent(league) + '&id=' + encodeURIComponent(id));
+      if (!d || !d.event) return false;
+      e = { ...d.event, league: d.event.league || league };
+      pre = d;
+    } catch (_) { return false; }
+  }
+  openMatch(e, pre);
+  if (tab && tabsFor(openEvent).includes(tab) && tab !== sheetTab) {
     sheetTab = tab;
-    drawSheet(e, openDetail);
+    drawSheet(openEvent, openDetail);
   }
   return true;
 }
 
-function openFromLink() {
+async function openFromLink() {
   let q;
   try { q = new URLSearchParams(location.search); } catch (_) { return; }
   const id = q.get('i');
@@ -1727,7 +1765,7 @@ function openFromLink() {
   // Clear the query so a reload, or returning to the app later, does not
   // reopen a match you have already closed.
   try { history.replaceState(null, '', location.pathname); } catch (_) {}
-  if (!openById(id, q.get('t'))) toast('That match has left your board.');
+  if (!await openById(id, q.get('t'), q.get('m'))) toast("That match could not be opened.");
 }
 
 function tellWorker(r) {
@@ -1889,7 +1927,7 @@ $('#customAdd').onclick = async () => {
 navigator.serviceWorker?.addEventListener('message', e => {
   const d = e.data || {};
   if (d.type === 'resubscribe') enablePush();
-  if (d.type === 'open') { markSeen(); openById(d.id, d.tab); }
+  if (d.type === 'open') { markSeen(); openById(d.id, d.tab, d.league); }
   if (d.type === 'push') {
     // An alert landed while the app was open: catch up now rather than wait
     // for the next poll, so the screen never disagrees with the banner.

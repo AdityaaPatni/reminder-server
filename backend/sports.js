@@ -225,7 +225,10 @@ function normalizeEvent(leagueId, ev) {
       id: String(t.id || c.id || ''),
       abbr: t.abbreviation || t.shortDisplayName || t.displayName || '?',
       name: t.displayName || t.name || '?',
-      logo: t.logo || '',
+      // The scoreboard says logo, a match summary says logos[]. Both are fed
+      // through here, because a match that has left the board is rebuilt from
+      // its summary.
+      logo: t.logo || (((t.logos || [])[0] || {}).href) || '',
       home: c.homeAway === 'home',
       score: c.score === undefined || c.score === null ? '' : String(c.score).trim(),
       wickets: cur && cur.isBatting ? Number(cur.wickets || 0) : null,
@@ -1031,16 +1034,31 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const id = String(req.query.id || '');
       if (!league || !id) return res.status(400).json({ error: 'missing league or id' });
       try {
-        const ev = (await leagueEvents(league)).find(e => String(e.id) === id);
-        if (!ev) return res.status(404).json({ error: 'that match is not on this league\'s scoreboard right now' });
-        const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
+        let ev = (await leagueEvents(league)).find(e => String(e.id) === id);
 
         // One /summary carries the timeline, the lineups, the stats, the form and
         // the cricket card, so the sheet costs ESPN a single request.
         let summary = null;
-        if (ev.sport !== 'f1') {
-          try { summary = await detail.matchSummary(league, ev.id); } catch { summary = null; }
+        const sport = ev ? ev.sport : sportOf(league);
+        if (sport !== 'f1') {
+          try { summary = await detail.matchSummary(league, ev ? ev.id : id); } catch { summary = null; }
         }
+
+        // Yesterday's match has dropped off the scoreboard, but its summary is
+        // still there and carries the same header the board would have given
+        // us. That is what makes an old notification, or a result you scrolled
+        // past at midnight, still open.
+        if (!ev && summary && summary.header) {
+          try { ev = normalizeEvent(league, summary.header); } catch { ev = null; }
+        }
+        if (!ev) {
+          return res.status(404).json({
+            error: sport === 'f1'
+              ? 'that session is no longer on the scoreboard'
+              : 'that match could not be found',
+          });
+        }
+        const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
 
         if (ev.sport === 'football' && summary) {
           try { out.lineups = detail.footballLineups(summary); } catch { out.lineups = null; }

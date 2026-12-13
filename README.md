@@ -93,7 +93,9 @@ its first body line, so a red card still tells you who is winning.
 tab its alert came from — the timeline for a goal, the commentary for a ball, the
 scorecard for a hundred — and opens straight there. If the app is already running it
 jumps in place rather than reloading, and the link is stripped from the address bar so
-reopening the app later does not reopen the match.
+reopening the app later does not reopen the match. A notification you open the next
+morning still works: the match has left the board by then, so the page asks the server
+for it by id and opens it anyway.
 
 **The Home Screen icon carries a badge** while you are away, counted in the service
 worker and cleared the moment you open or focus the app. iOS 16.4 and up show it; other
@@ -151,7 +153,7 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-The whole app is about **132 KB on disk, and 56 KB over the wire** once gzipped — of
+The whole app is about **134 KB on disk, and 57 KB over the wire** once gzipped — of
 which 25 KB is the two PNG icons: one HTML file (29 KB gzipped), one 5.8 KB service
 worker, a manifest and those icons. There is no app store
 download, no framework and no bundle. The service worker deliberately caches nothing, so
@@ -235,15 +237,26 @@ ESPN key events with the clock, both XIs with their formation and who came on or
 ten team stats, and each side's last five results plus the head-to-head. For cricket it
 returns `{ event, balls, card }`: the last 30 balls newest first, and a scorecard built
 from ESPN's match cards — batting (runs, balls, fours, sixes, dismissal, strike rate) and
-bowling (overs, maidens, runs, wickets, economy) per innings, with run rate, and the
-projected or required rate while an innings is live. For F1 it returns `{ event }`, whose
-driver order already rides on the scoreboard. One `/summary` call feeds all of it. It
-serves only matches on a league's current scoreboard, which is exactly what the page can
-show.
+bowling (overs, maidens, runs, wickets, economy) per innings, with run rate, the
+partnerships, and the projected or required rate while an innings is live. For F1 it
+returns `{ event }`, whose driver order already rides on the scoreboard. One `/summary`
+call feeds all of it.
+
+A match only sits on its league's scoreboard for about a day, but the summary outlives it,
+and it carries the same header the scoreboard would have given. So when an id is not on
+the board, the event is rebuilt from that header instead of 404ing, and last night's
+result still opens with its line-ups, its stats and its scorecard intact. Only F1 cannot
+do this: ESPN publishes no summary endpoint for it at all, so a session that has rolled
+off the board is genuinely gone. The two feeds spell a crest differently — `logo` on the
+scoreboard, `logos[]` on the summary — and both are read, or a rebuilt match would lose
+its badges.
 
 Innings come from the scoreboard's linescores rather than from the match cards, because
 ESPN ships cards only for the innings it considers current; an innings with no card still
-gets its summary line. ESPN's own quirks are smoothed over on the way out: `possessionPct`
+gets its summary line. The cards themselves are matched on their type: ESPN sends three
+per innings — batting, bowling and partnerships — and the third has to be recognised
+rather than assumed, because a partnership card read as a batting card replaces the
+scorecard with blank rows. ESPN's own quirks are smoothed over on the way out: `possessionPct`
 arrives as `52.5` but `passPct` as `0.8`, pass accuracy is recomputed from the raw pass
 counts, and `48.3` overs means 48 overs and 3 balls, not 48.3.
 
@@ -286,9 +299,9 @@ content scrolls, in the usual iOS way:
   the benches underneath. Stats are paired bars growing out from the centre. Before
   kick-off the first tab is Preview instead: five-match form as W/D/L chips and the
   head-to-head.
-- **Cricket** — Scorecard, Commentary, Table. The scorecard is the full thing, batting
-  and bowling, newest innings first, with the chase line ("Need 16 from 9 balls, at 10.67
-  an over") while it is live. Commentary opens with an over-by-over momentum chart, read
+- **Cricket** — Scorecard, Commentary, Table. The scorecard is the full thing, batting,
+  bowling and the partnerships that built the innings, newest innings first, with the
+  chase line ("Need 16 from 9 balls, at 10.67 an over") while it is live. Commentary opens with an over-by-over momentum chart, read
   off the running total so byes and wides count the way the scoreboard counts them, with
   wickets marked in red.
 - **Formula 1** — Classification and Championship (drivers and constructors).

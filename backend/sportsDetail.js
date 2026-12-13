@@ -493,10 +493,29 @@ function cricketScorecard(summary, { live = false } = {}) {
   const byInnings = new Map();
   for (const c of cards) {
     const n = Number(c.inningsNumber || 0) || 1;
-    if (!byInnings.has(n)) byInnings.set(n, { innings: n, batting: null, bowling: null });
+    if (!byInnings.has(n)) byInnings.set(n, { innings: n, batting: null, bowling: null, partnerships: null });
     const slot = byInnings.get(n);
     const rows = c.playerDetails || [];
-    if (String(c.typeID) === '12' || /bowl/i.test(c.headline || '')) {
+    // ESPN sends three cards an innings: batting (11), bowling (12) and
+    // partnerships (13). Anything that is not clearly one of them is left
+    // alone, because a card read as batting by mistake blanks the scorecard.
+    const kind = String(c.typeID) === '11' || /bat/i.test(c.headline || '') ? 'bat'
+      : String(c.typeID) === '12' || /bowl/i.test(c.headline || '') ? 'bowl'
+      : String(c.typeID) === '13' || /partnership/i.test(c.headline || '') ? 'pship'
+      : '';
+    if (kind === 'pship') {
+      slot.partnerships = rows.map(r => ({
+        runs: String(r.partnershipRuns || '0'),
+        overs: String(r.partnershipOvers || ''),
+        // The wicket that ended it; the last stand of an innings has none.
+        out: r.partnershipWicketName || '',
+        how: r.fowType || '',
+        // ESPN often leaves the two batters' individual runs blank, so they
+        // stay blank rather than being reported as nought.
+        a: { name: r.player1Name || '', runs: String(r.player1Runs || '') },
+        b: { name: r.player2Name || '', runs: String(r.player2Runs || '') },
+      })).filter(r => r.a.name || r.b.name);
+    } else if (kind === 'bowl') {
       slot.bowling = {
         team: c.teamName || '',
         rows: rows.map(p => ({
@@ -510,7 +529,7 @@ function cricketScorecard(summary, { live = false } = {}) {
           extras: p.nbw || '',
         })),
       };
-    } else {
+    } else if (kind === 'bat') {
       slot.batting = {
         team: c.teamName || '',
         runs: String(c.runs || ''),
@@ -546,7 +565,7 @@ function cricketScorecard(summary, { live = false } = {}) {
       || competitors.slice().sort((a, b) => Number(lineOf(b).runs || 0) - Number(lineOf(a).runs || 0))[0]
       || {};
     const ls = lineOf(who);
-    const i = byInnings.get(n) || { innings: n, batting: null, bowling: null };
+    const i = byInnings.get(n) || { innings: n, batting: null, bowling: null, partnerships: null };
     const runs = Number(ls.runs || (i.batting || {}).runs || 0);
     const overs = oversToDecimal(ls.overs);
     const rate = overs > 0 ? runs / overs : 0;
@@ -557,6 +576,7 @@ function cricketScorecard(summary, { live = false } = {}) {
       innings: n,
       batting: i.batting,
       bowling: i.bowling,
+      partnerships: i.partnerships,
       ...teamBits(who.team),
       runs,
       wickets: Number(ls.wickets || 0),
