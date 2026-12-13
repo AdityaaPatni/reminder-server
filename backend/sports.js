@@ -207,6 +207,7 @@ function normalizeF1(leagueId, ev) {
       id: String(c.id || (c.athlete || {}).id || ''),
       name: (c.athlete || {}).displayName || (c.athlete || {}).fullName || '?',
       short: (c.athlete || {}).shortName || (c.athlete || {}).displayName || '?',
+      flag: ((c.athlete || {}).flag || {}).href || '',
       order: Number(c.order || 0),
       winner: c.winner === true || c.winner === 'true',
     })).sort((a, b) => a.order - b.order);
@@ -235,6 +236,10 @@ function normalizeF1(leagueId, ev) {
 
 async function fetchLeague(leagueId) {
   const json = await getJson(`${ESPN}/${leagueId}/scoreboard`);
+  // A scoreboard names itself. Without this, a discovered series shows as its
+  // raw id ("cricket/21320") until some other call happens to sweep discovery.
+  const own = ((json.leagues || [])[0] || {}).name;
+  if (own && !LEAGUE_BY_ID.has(leagueId)) DISCOVERED_LABELS.set(leagueId, own);
   const events = (json.events || []).filter(ev => ev && ev.id);
   if (sportOf(leagueId) === 'f1') return events.flatMap(ev => normalizeF1(leagueId, ev));
   return events.map(ev => normalizeEvent(leagueId, ev)).filter(ev => ev.teams.length >= 2);

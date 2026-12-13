@@ -22,8 +22,17 @@ Screen), then open it from that icon and turn updates on. iOS only allows web pu
 home-screen pages. It's a shortcut of a few KB, not an app download. Requires iOS 16.4+.
 On Android/desktop Chrome, Edge or Firefox it works straight from the browser tab.
 
-Notifications arrive with the page closed, swiped away or force-quit, the browser's push
+Notifications arrive with the page closed, swiped away or force-quit: the browser's push
 service wakes the service worker, not the page.
+
+If the push service ever retires a subscription, the worker re-registers **itself** and
+re-posts it to the server, with no page open to ask. The page hands the worker its user id
+when it subscribes (kept in a Cache entry, since a worker cannot read localStorage) so it
+can do that alone. Without this, a retired subscription would go unnoticed until the next
+time you happened to open the app, and alerts would quietly stop in the meantime.
+
+The page also says, at the top of the Scores tab, whenever alerts are **not** actually
+arriving, and why: off, blocked in phone settings, or iOS needing the Home Screen first.
 
 ### What gets pushed
 
@@ -112,6 +121,14 @@ Two things, and only two: **teams** and **tournaments**.
 - Choices are kept in the browser as well as on the server, so they survive a reload even
   before notifications are switched on.
 
+### Size on the phone
+
+The whole app is about **92 KB on disk, and roughly 40 KB over the wire** once gzipped:
+one HTML file, one 1.8 KB service worker, a manifest and two icons. There is no app store
+download, no framework and no bundle. The service worker deliberately caches nothing, so
+it never grows and never serves you a stale page. Adding it to the Home Screen stores a
+shortcut, not an application.
+
 ### How "real time" works
 
 Two tiers of data from [ESPN's public feed](https://site.api.espn.com) (no API key):
@@ -193,9 +210,14 @@ control for the sport, grouped inset cards, iOS switches, a fixed bottom tab bar
 (Scores / Following / Alerts) and a slide-up detail sheet. Safe-area insets are respected
 on every edge, so nothing sits under the notch or the home indicator.
 
-Light and dark both use Apple's system palette and are defined as complete token sets, so
-neither is an inversion of the other. Dark mode follows the phone by default and can be
-pinned to Light or Dark on the Alerts tab.
+**Dark by default.** Light and dark both use Apple's system palette and are defined as
+complete token sets, so neither is an inversion of the other. The Alerts tab can switch to
+Light, or to Automatic to follow the phone. The status bar and the installed app's splash
+follow whichever is active.
+
+Real crests everywhere ESPN publishes them: both sides of every match row, the detail
+header, each line of the football timeline, the cricket innings rows, the team search and
+the followed-team chips. F1 rows and driver chips carry the driver's national flag.
 
 The board paints immediately from the last cached response and then refreshes, so opening
 the app never shows a blank screen. A score that changes while you are looking flashes its

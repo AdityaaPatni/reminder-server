@@ -3,10 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#000000" id="themeColor">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Scores">
 <title>Live Scores</title>
 <link rel="manifest" href="sports-manifest.json">
@@ -126,7 +125,8 @@ h1{font-family:var(--font-d);font-size:32px;line-height:1.08;letter-spacing:-.02
 .side.dim .nm,.side.dim .sc{color:var(--label-2);font-weight:500}
 .logo{width:28px;height:28px;flex:0 0 28px;object-fit:contain}
 .logo-ph{width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--label-2)}
-.nm{font-size:16px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm{font-size:16px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .bat{width:7px;height:7px;border-radius:50%;background:var(--live);flex:0 0 auto}
 .sc{margin-left:auto;font-family:var(--font-d);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto;padding-left:8px}
 .sc.small{font-size:14px;font-weight:600;letter-spacing:0}
@@ -189,6 +189,11 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .banner{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--label);border-radius:12px;padding:13px 15px;font-size:13.5px;line-height:1.5;margin-bottom:12px}
 .banner b{font-weight:600}
 .empty{text-align:center;color:var(--label-3);font-size:14px;line-height:1.55;padding:40px 20px}
+.pushcard{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:13px 15px;margin-bottom:4px}
+.pushcard .ic{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.pushcard .tx{flex:1;min-width:0;font-size:13.5px;line-height:1.4;color:var(--label-2)}
+.pushcard .tx b{display:block;color:var(--label);font-size:15px;font-weight:600;margin-bottom:1px}
+.pushcard button{flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:14px;font-weight:600}
 .empty b{display:block;color:var(--label-2);font-weight:600;font-size:15px;margin-bottom:5px}
 
 /* skeleton */
@@ -233,7 +238,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .centre{text-align:center;font-size:13px;color:var(--label-2);padding:8px 0 2px}
 
 .tl{display:flex;flex-direction:column}
-.tlr{display:grid;grid-template-columns:40px 18px 1fr;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--sep);font-size:14px}
+.tlr{display:grid;grid-template-columns:40px 18px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--sep);font-size:14px}
+.tlr .crest{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
 .tlr:last-child{border-bottom:0}
 .tlm{font-size:12px;color:var(--label-3);font-variant-numeric:tabular-nums;font-weight:600;padding-top:1px}
 .tli{display:grid;place-items:center;padding-top:1px}
@@ -374,7 +380,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
 
       <div class="panel">
         <h2>Appearance</h2>
-        <p class="sub">Follows your phone by default.</p>
+        <p class="sub">Dark by default. Automatic follows your phone.</p>
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
       </div>
     </div>
@@ -648,6 +654,34 @@ function sideRow(e, t) {
     (t.batting ? '<span class="bat" title="batting"></span>' : '') + score + '</div>';
 }
 
+function pushCard() {
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window;
+  if (supported && subscribed && prefs.enabled !== false && Notification.permission === 'granted') return null;
+  let head = 'Live updates are off', body = 'Alerts arrive with the app closed, swiped away or killed.', cta = 'Turn on';
+  if (!supported) {
+    head = 'No notifications in this browser';
+    body = 'Scores still update here while the app is open. For alerts, use Chrome, Edge, Firefox, or Safari 16.4+ from the Home Screen.';
+    cta = '';
+  } else if (Notification.permission === 'denied') {
+    head = 'Notifications are blocked';
+    body = 'Allow them for this app in your phone settings, then come back.';
+    cta = '';
+  } else if (isIOS && !standalone) {
+    head = 'Add to Home Screen first';
+    body = 'Tap Share, then Add to Home Screen, and open it from that icon. iOS gives notifications only to home-screen apps.';
+    cta = '';
+  }
+  const card = el('div', 'pushcard',
+    '<span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6.5V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.5l-1.3 1.8A.8.8 0 0 0 4.35 18.5h15.3a.8.8 0 0 0 .65-1.2L19 15.5Z"/></svg></span>' +
+    '<span class="tx"><b>' + esc(head) + '</b>' + esc(body) + '</span>');
+  if (cta) {
+    const b = el('button', null, esc(cta));
+    b.onclick = () => { setView('alerts'); enablePush(); };
+    card.appendChild(b);
+  }
+  return card;
+}
+
 function drawBoard() {
   const host = $('#board');
   syncSportSeg();
@@ -660,6 +694,7 @@ function drawBoard() {
     host.innerHTML = '<div class="empty"><b>Nothing followed yet</b>Add a team or a tournament in Following and its matches appear here.</div>';
     return;
   }
+  const pc = pushCard();
   if (boardErr && !events.length) {
     host.innerHTML = '<div class="empty"><b>Could not load scores</b>' + esc(boardErr) + '</div>';
     const b = el('div', null, '<button class="btn sec" style="max-width:220px;margin:0 auto">Try again</button>');
@@ -687,6 +722,7 @@ function drawBoard() {
   if (done.length) sections.push({ title: 'Results', n: '', rows: done });
 
   host.innerHTML = '';
+  if (pc) host.appendChild(pc);
   sections.forEach(s => {
     const sec = el('section', 'sect');
     sec.appendChild(el('div', 'sect-h',
@@ -823,6 +859,7 @@ function drawSheet(e, d) {
     if (drivers.length) {
       html += '<div class="panel"><h3>' + (e.state === 'post' ? 'Classification' : 'Order') + '</h3><div class="grid-list">' +
         drivers.map(x => '<div class="gr"><span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
+          (x.flag ? '<img src="' + esc(x.flag) + '" alt="" loading="lazy" style="width:22px;height:15px;object-fit:cover;border-radius:2px;flex:0 0 22px" onerror="this.remove()">' : '') +
           '<span class="dn">' + esc(x.name) + '</span></div>').join('') + '</div></div>';
     } else {
       html += '<div class="panel"><p class="note">No running order yet. It appears once the session goes green.</p></div>';
@@ -860,15 +897,20 @@ function drawSheet(e, d) {
       }
     } else {
       if (d && d.timeline && d.timeline.length) {
+        const crests = {};
+        (e.teams || []).forEach(t => { if (t.id) crests[String(t.id)] = t.logo || ''; });
         html += '<div class="panel"><h3>Timeline</h3><div class="tl">' +
           d.timeline.map(k => {
             const icon = ICON[k.kind] || (k.kind === 'final' || k.kind === 'break' || k.kind === 'start' ? ICON.whistle : ICON.sub);
             const who = (k.players || []).join(', ');
             const main = who || k.typeText;
             const sub = who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
+            const crest = crests[String(k.teamId)];
             return '<div class="tlr"><span class="tlm">' + esc(k.clock || '') + '</span>' +
               '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' + icon + '</span>' +
-              '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></div>';
+              '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+              (crest ? '<img class="crest" src="' + esc(crest) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span></span>') +
+              '</div>';
           }).join('') + '</div></div>';
       } else if (e.state === 'pre') {
         html += '<div class="panel"><p class="note">Not started. The timeline fills in from kick-off.</p></div>';
@@ -1072,7 +1114,8 @@ async function loadDrivers() {
   const chips = el('div', 'chips');
   driversCache.forEach(d => {
     const on = picked.includes(d.id);
-    const c = el('button', 'chip' + (on ? ' on' : ''), esc(d.name));
+    const c = el('button', 'chip' + (on ? ' on' : ''),
+      (d.logo ? '<img src="' + esc(d.logo) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + esc(d.name));
     c.setAttribute('aria-pressed', String(on));
     c.onclick = () => {
       const cur = (prefs.teams[F1_LEAGUE] || []).slice();
@@ -1094,6 +1137,12 @@ function b64ToU8(b64) {
   const pad = '='.repeat((4 - b64.length % 4) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+function tellWorker(r) {
+  // Handed to the service worker so it can re-register a dropped subscription
+  // with no page open. Nothing secret: it is this install's own random id.
+  const w = (r && (r.active || r.waiting)) || navigator.serviceWorker.controller;
+  try { if (w) w.postMessage({ type: 'uid', uid: uid }); } catch (_) {}
 }
 async function ensureSW() {
   if (reg) return reg;
@@ -1122,6 +1171,7 @@ async function enablePush() {
     let sub = await r.pushManager.getSubscription();
     if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
     const res = await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
+    tellWorker(r);
     prefs = { ...prefs, ...res.prefs };
     subscribed = true;
     pushOn(true, '<span class="note ok">Updates are on.</span> You can close the app.');
@@ -1179,13 +1229,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && vi
 function applyTheme(t) {
   if (t === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', t);
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('#themeColor').setAttribute('content', dark ? '#000000' : '#F2F2F7');
   try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
   buildSeg($('#themeSeg'), $('#themeThumb'), [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], t, applyTheme);
 }
 
 /* =============================== boot =============================== */
 (async function init() {
-  applyTheme(localStorage.getItem(THEME_KEY) || 'auto');
+  applyTheme(localStorage.getItem(THEME_KEY) || 'dark');   // dark unless you say otherwise
   drawSearchSeg();
   if (isIOS && !standalone) $('#iosBanner').hidden = false;
 
@@ -1224,6 +1276,7 @@ function applyTheme(t) {
       if (sub && Notification.permission === 'granted') {
         await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
         subscribed = true;
+        tellWorker(r);
       }
     } catch (_) {}
   }
