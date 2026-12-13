@@ -927,11 +927,19 @@ async function loadBoard(manual) {
   const token = ++boardToken;
   if (manual) $('#refreshBtn').classList.add('busy');
   try {
-    const url = subscribed
-      ? '/sports/my-board?userId=' + encodeURIComponent(uid)
-      : '/sports/my-board?prefs=' + encodeURIComponent(JSON.stringify({ leagues: prefs.leagues, follow: prefs.follow }));
+    // The id is what the server answers from when it has a record of this
+    // phone. The leagues and teams go with it regardless, so that a server
+    // which has forgotten the phone still answers with the right board instead
+    // of an empty one.
+    const mine = encodeURIComponent(JSON.stringify({ leagues: prefs.leagues, follow: prefs.follow }));
+    const url = '/sports/my-board?prefs=' + mine +
+      (subscribed ? '&userId=' + encodeURIComponent(uid) : '');
     const data = await api(url);
     if (token !== boardToken) return;
+    // "I do not know you" from a server we thought we were registered with.
+    // Nothing is wrong with the subscription on this phone, so hand it over
+    // again rather than waiting for the next cold start.
+    if (subscribed && data.knowsYou === false) repairPush();
     const fresh = data.events || [];
     fresh.forEach(e => {
       const wasLine = lastLine.get(e.id);
@@ -1786,6 +1794,36 @@ async function liveSubscription(r) {
   }
   return sub;
 }
+/**
+ * Hand this phone's subscription to the server. The subscription itself lives
+ * on the phone and outlives the server's copy of it, so this is cheap to repeat
+ * and is how every quiet failure gets repaired: keys rotated, record wiped, or
+ * a first registration that failed while offline.
+ */
+async function registerPush() {
+  if (!('serviceWorker' in navigator)) return false;
+  if (Notification.permission !== 'granted') return false;
+  const r = await ensureSW();
+  const sub = await liveSubscription(r);
+  if (!sub) return false;
+  await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
+  subscribed = true;
+  tellWorker(r);
+  return true;
+}
+
+// Repairs run in the background and must not pile up: one at a time, and not
+// again for a minute, however many board refreshes report the same thing.
+let repairing = false, repairedAt = 0;
+function repairPush() {
+  if (repairing || Date.now() - repairedAt < 60000) return;
+  repairing = true;
+  registerPush()
+    .then(ok => { if (ok) { syncHeaderSub(); loadBoard(); } })
+    .catch(() => {})
+    .then(() => { repairing = false; repairedAt = Date.now(); });
+}
+
 /* --------------------- notifications: badge and deep links -------------- */
 
 // Opening the app is the signal that you have seen what it was nagging about.
@@ -2006,6 +2044,11 @@ addEventListener('offline', () => { offline = true; syncHeaderSub(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (view === 'scores') loadBoard();
+  // A Home Screen app is usually suspended rather than closed, so coming back
+  // to it runs none of the start-up code. That is exactly when the server may
+  // have forgotten this phone — it is the window a redeploy opens — so the
+  // check belongs here too, not only at a cold start.
+  if (Notification.permission === 'granted' && !subscribed) repairPush();
   // Timers are throttled or stopped outright while the app is in the
   // background, so whatever the sheet is showing after a spell on the lock
   // screen is stale by definition.
@@ -2069,19 +2112,10 @@ function applyTheme(t) {
   if (syncTz()) savePrefs(); else cachePrefs();
 
   let pushErr = '';
-  if ('serviceWorker' in navigator) {
-    try {
-      const r = await ensureSW();
-      // Re-registers every open, which also repairs the two ways a subscription
-      // dies quietly: the server's keys rotated, or its stored copy was wiped.
-      const sub = Notification.permission === 'granted' ? await liveSubscription(r) : null;
-      if (sub) {
-        await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
-        subscribed = true;
-        tellWorker(r);
-      }
-    } catch (e) { pushErr = (e && e.message) || String(e); }
-  }
+  // Re-registers every open, which repairs the ways a subscription dies
+  // quietly: the server's keys rotated, or its stored copy was wiped.
+  try { await registerPush(); }
+  catch (e) { pushErr = (e && e.message) || String(e); }
   if (subscribed) pushOn(true, '<span class="note ok">Updates are on.</span> You can close the app.');
   // The server keeps its subscriber list on a disk that a redeploy wipes, so a
   // phone registered yesterday can be a stranger today. Opening the app

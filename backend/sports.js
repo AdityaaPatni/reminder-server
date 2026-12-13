@@ -816,9 +816,16 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     app.get('/sports/my-board', async (req, res) => {
       const userId = String(req.query.userId || '');
       const rec = store.sportsSubs[userId];
-      const prefs = migratePrefs(rec ? rec.prefs || {} : (() => {
+      // A phone may send both: its id, and the leagues and teams it has cached
+      // locally. If the server no longer has a record of that id — a redeploy
+      // wiped the disk, say — the request would otherwise be answered with an
+      // empty board, which looks to the user like "nothing is on today". Fall
+      // back to what the phone sent instead, and tell it that it is a stranger
+      // so it can register itself again.
+      const supplied = (() => {
         try { return JSON.parse(String(req.query.prefs || '{}')); } catch { return {}; }
-      })());
+      })();
+      const prefs = migratePrefs(rec ? rec.prefs || {} : supplied);
 
       const ids = new Set(prefs.leagues || []);
       const upcoming = [];
@@ -879,6 +886,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       res.json({
         events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
         at: new Date().toISOString(),
+        knowsYou: userId ? !!rec : undefined,
       });
     });
 

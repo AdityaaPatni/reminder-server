@@ -193,7 +193,7 @@ scoreboard URL, e.g. `cricket/8082` or `soccer/bra.1`.
 GET  /sports/leagues                     league catalogue + alert kinds
 GET  /sports/search-teams?sport=&q=      team directory search (any competition)
 GET  /sports/series?sport=               competitions with matches in the next 2 weeks
-GET  /sports/my-board?userId=            every match the subscriber follows
+GET  /sports/my-board?userId=&prefs=     every match the subscriber follows
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)
 GET  /sports/match?league=&id=           one match plus its detail feed
@@ -397,6 +397,26 @@ Three things it takes care of, because each is a way to lose a subscription sile
 `GET /health` reports it under `store`: `kind` (`upstash` or `off`), whether the boot read
 `restored`, the number of `writes`, `lastOk`, and `lastError` with `retryIn` while a retry
 is pending.
+
+### Being forgotten, from the phone's side
+
+Even with the store off, being forgotten should cost nothing, and two things make that
+true.
+
+`/sports/my-board` takes `userId` *and* `prefs`, and the page always sends both. The id is
+what the server answers from when it has a record of that phone; the leagues and teams the
+phone has cached locally are the fallback when it does not. Without that, a forgotten
+phone asked by id and was answered with an empty board — which reads as "nothing is on
+today" rather than as a problem. The response carries `knowsYou`, and a phone that believes
+it is registered and is told `false` hands its subscription over again on the spot.
+
+That matters because registration used to happen only when the page started. A Home Screen
+app is usually suspended rather than closed, so returning to it runs no start-up code at
+all — and that is precisely the window a redeploy opens. So the check runs on
+`visibilitychange` too, at most once a minute, silently. The subscription lives on the
+phone and outlives the server's copy of it, so handing it over again is cheap, and it is
+what repairs every quiet failure: keys rotated, record wiped, or a first registration that
+failed while offline.
 
 ### Other free-tier notes
 
