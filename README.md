@@ -355,13 +355,55 @@ A subscription is bound to the key it was made with, so if the pair ever does ch
 page notices — it compares the server's public key against the one its subscription holds
 and re-subscribes when they differ, repairing itself the next time you open the app.
 
-### Free-tier caveats
+### Keeping subscriptions across a redeploy
+
+The free tier hands the service a fresh disk every time anything ships, which clears
+`backend/.data` and with it every phone's push subscription. Nothing is really broken —
+the subscription on the phone stays valid and the VAPID pair comes from the seed — but
+until the app is next opened the server does not know where to send, and that is the one
+failure you cannot see from the phone.
+
+So the durable half of the store is kept off the box as well. Set two variables and it
+switches itself on:
+
+```
+UPSTASH_REDIS_REST_URL    = https://<your-db>.upstash.io
+UPSTASH_REDIS_REST_TOKEN  = ...
+REMOTE_STORE_KEY          = reminder-server:store   # optional, if one store holds several apps
+```
+
+Both are on the database page of a free [Upstash](https://upstash.com) Redis database, and
+nothing is installed for it: the adapter is two `fetch` calls against Upstash's REST API.
+That is also why it is Upstash rather than Postgres — no driver, no connection pool to
+keep warm on a service that sleeps, and a free tier that does not expire after a month.
+Leave the variables unset and the server behaves exactly as it did before, file only.
+
+Only `subs`, `reminders` and `sportsSubs` go up. The poll baselines (`sportsSnap`,
+`sportsDetail`) stay local on purpose: they are rebuilt on the first cycle after a restart
+anyway, and re-uploading them every 20 seconds would spend the whole free quota keeping a
+scratchpad warm. Uploads are settled for three seconds and skipped when the durable half
+has not changed, so flipping four switches is one write and a quiet day is none.
+
+Three things it takes care of, because each is a way to lose a subscription silently:
+
+- A write that fails is retried on a backoff (15s, 30s, 1m, 2m, 5m) rather than waiting
+  for whatever changes next.
+- `SIGTERM` — which is what Render sends before replacing the instance — flushes anything
+  still settling, so a subscription saved seconds before a deploy still lands.
+- If the read at boot fails, the server will not write over a store whose contents it
+  never saw. It re-reads first, folds in anything up there it does not have, and only then
+  writes. Local wins a conflict, because local is the copy a phone has been talking to.
+
+`GET /health` reports it under `store`: `kind` (`upstash` or `off`), whether the boot read
+`restored`, the number of `writes`, `lastOk`, and `lastError` with `retryIn` while a retry
+is pending.
+
+### Other free-tier notes
 
 - **Sleeping:** a free Render service spins down when idle, and a sleeping server polls
   nothing. The built-in self-ping (every 10 min via `RENDER_EXTERNAL_URL`) keeps it awake.
-- **Disk is wiped on redeploy**, which clears `backend/.data` (subscriptions, match
-  snapshots and feed cursors). The page re-registers your subscription every time you open it, so open it
-  once after a deploy. For set-and-forget durability, move `store` to a managed database.
+- Without the off-box store, the page re-registers your subscription every time you open
+  it, so opening it once after a deploy is enough to get notifications back.
 - After a restart the first poll of each league only records a baseline, so you never get
   a burst of stale "goals" for matches that finished hours ago.
 

@@ -3,6 +3,7 @@ const cors = require('cors');
 const webpush = require('web-push');
 const cron = require('node-cron');
 const { createSportsService } = require('./sports');
+const remote = require('./remoteStore');
 const fs = require('fs');
 const path = require('path');
 
@@ -87,6 +88,9 @@ if (fs.existsSync(DATA_PATH)) {
   try { store = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch {}
 }
 function persist() {
+  // Off-box first: it decides whether anything durable actually changed, and
+  // stamps the store when it did, so the file written below carries it too.
+  remote.schedule(store);
   try { fs.writeFileSync(DATA_PATH, JSON.stringify(store)); } catch {}
 }
 
@@ -97,6 +101,7 @@ app.get('/health', (_, res) => res.json({
   ok: true,
   reminders: store.reminders.length,
   sportsSubscribers: Object.keys(store.sportsSubs || {}).length,
+  store: remote.describe(),
   liveMatches: sports.status().live,
   // 'env' or 'seed' survive a redeploy; 'disk' and 'generated' do not, and
   // every phone has to reopen the app once to re-subscribe.
@@ -208,12 +213,43 @@ const sports = createSportsService({
 sports.register(app);
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Reminder + live sports push server on port ${PORT}`);
-  sports.start();
-  const selfUrl = process.env.RENDER_EXTERNAL_URL;
-  if (selfUrl) {
-    setInterval(() => fetch(selfUrl + '/health').catch(() => {}), 10 * 60 * 1000);
-    console.log('Self-ping enabled:', selfUrl);
+
+// Nothing is served until the off-box store has been read back, because a phone
+// that reopens the app in that window would be written over a store we had not
+// loaded yet. It is one request, it is bounded by its own timeout, and when it
+// is not configured it returns immediately.
+(async () => {
+  if (remote.configured()) {
+    const blob = await remote.load();
+    console.log('Remote store:', remote.restoreInto(store, blob),
+      '-', Object.keys(store.sportsSubs || {}).length, 'sports subscriber(s)');
+  } else {
+    console.log('Remote store: off (set UPSTASH_REDIS_REST_URL and ' +
+      'UPSTASH_REDIS_REST_TOKEN to keep subscriptions across a redeploy)');
   }
-});
+
+  app.listen(PORT, () => {
+    console.log(`Reminder + live sports push server on port ${PORT}`);
+    sports.start();
+    const selfUrl = process.env.RENDER_EXTERNAL_URL;
+    if (selfUrl) {
+      setInterval(() => fetch(selfUrl + '/health').catch(() => {}), 10 * 60 * 1000);
+      console.log('Self-ping enabled:', selfUrl);
+    }
+  });
+})();
+
+// Render sends SIGTERM before it replaces the instance, which is exactly the
+// moment a few seconds of settling would otherwise be thrown away.
+let goingDown = false;
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    if (goingDown) return;
+    goingDown = true;
+    if (remote.configured()) {
+      try { console.log('Shutting down, flushing store:', await remote.flush(store)); }
+      catch (e) { console.error('Flush on shutdown failed:', e.message); }
+    }
+    process.exit(0);
+  });
+}
