@@ -497,6 +497,17 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
       </div>
 
       <div class="panel">
+        <h2>Quiet hours</h2>
+        <p class="sub">Nothing arrives overnight. Anything that happens while it is quiet is simply skipped, not saved up.</p>
+        <div id="quietRow"></div>
+        <div class="btnrow" id="quietTimes" hidden style="margin-top:10px">
+          <select id="quietFrom" aria-label="Quiet from"></select>
+          <span class="note" style="align-self:center">to</span>
+          <select id="quietTo" aria-label="Quiet until"></select>
+        </div>
+      </div>
+
+      <div class="panel">
         <h2>Appearance</h2>
         <p class="sub">Dark by default. Automatic follows your phone.</p>
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
@@ -578,6 +589,8 @@ let prefs = {
   cricket: { start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
   f1: { start: true, lead: true, driverPosition: true, final: true, race: true, sprint: true, qualifying: true, practice: false },
   digestMinutes: 0, enabled: true,
+  quiet: { on: false, from: 23, to: 7 },
+  tz: new Date().getTimezoneOffset(),
 };
 const teamNames = {};
 let catalog = [], subscribed = false, reg = null;
@@ -632,6 +645,12 @@ const ICON = {
 
 /* =============================== prefs i/o =============================== */
 function cachePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) {} }
+// The server decides quiet hours, so it has to know what time it is here.
+function syncTz() {
+  const off = new Date().getTimezoneOffset();
+  if (prefs.tz !== off) { prefs.tz = off; return true; }
+  return false;
+}
 let saveTimer = null;
 function savePrefs() {
   cachePrefs();
@@ -668,6 +687,19 @@ function setView(v) {
   if (v === 'alerts') renderAlerts();
 }
 
+const hourLabel = h => (HOURS.find(x => x[0] === Number(h)) || [h, h])[1];
+
+// Saying "on" while an overnight pause is running would be a small lie.
+function quietNote() {
+  const q = prefs.quiet || {};
+  if (!q.on) return '';
+  const now = new Date().getHours();
+  const inside = q.from < q.to ? (now >= q.from && now < q.to) : (now >= q.from || now < q.to);
+  return '<span class="dotsep"></span>' + (inside
+    ? '<span style="color:var(--warn)">quiet until ' + esc(hourLabel(q.to)) + '</span>'
+    : 'quiet from ' + esc(hourLabel(q.from)));
+}
+
 function syncHeaderSub() {
   const h = $('#hsub');
   if (view !== 'scores') {
@@ -675,7 +707,7 @@ function syncHeaderSub() {
     h.innerHTML = view === 'follow'
       ? esc(n + (n === 1 ? ' team' : ' teams')) + '<span class="dotsep"></span>' + esc(c + (c === 1 ? ' tournament' : ' tournaments'))
       : (subscribed && prefs.enabled !== false
-          ? '<span style="color:var(--live);font-weight:600">Live updates on</span>'
+          ? '<span style="color:var(--live);font-weight:600">Live updates on</span>' + quietNote()
           : 'Live updates off');
     return;
   }
@@ -1571,7 +1603,30 @@ function renderAlerts() {
     () => !!prefs.hideScores,
     v => { prefs.hideScores = v; revealed.clear(); savePrefs(); drawBoard(); },
   ));
+  renderQuiet();
   syncHeaderSub();
+}
+
+const HOURS = Array.from({ length: 24 }, (_, h) => [h,
+  h === 0 ? 'midnight' : h === 12 ? 'noon' : (h % 12 || 12) + (h < 12 ? 'am' : 'pm')]);
+
+function renderQuiet() {
+  const host = $('#quietRow');
+  host.innerHTML = '';
+  const q = prefs.quiet || (prefs.quiet = { on: false, from: 23, to: 7 });
+  host.appendChild(toggleRow('Pause overnight', null, () => !!q.on, v => {
+    q.on = v;
+    $('#quietTimes').hidden = !v;
+    savePrefs();
+    syncHeaderSub();
+  }));
+  $('#quietTimes').hidden = !q.on;
+  [['#quietFrom', 'from'], ['#quietTo', 'to']].forEach(([sel, key]) => {
+    const node = $(sel);
+    node.innerHTML = HOURS.map(([h, label]) =>
+      '<option value="' + h + '"' + (Number(q[key]) === h ? ' selected' : '') + '>' + label + '</option>').join('');
+    node.onchange = () => { q[key] = Number(node.value); savePrefs(); };
+  });
 }
 
 let driversCache = null;
@@ -1640,6 +1695,41 @@ async function liveSubscription(r) {
   }
   return sub;
 }
+/* --------------------- notifications: badge and deep links -------------- */
+
+// Opening the app is the signal that you have seen what it was nagging about.
+function markSeen() {
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (_) {}
+  try {
+    const w = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (w) w.postMessage({ type: 'seen' });
+  } catch (_) {}
+}
+
+// A notification names one match, so a tap should land on that match, on the
+// tab the alert came from — the timeline for a goal, the commentary for a ball.
+function openById(id, tab) {
+  const e = (events || []).find(x => String(x.id) === String(id));
+  if (!e) return false;
+  openMatch(e);
+  if (tab && tabsFor(e).includes(tab) && tab !== sheetTab) {
+    sheetTab = tab;
+    drawSheet(e, openDetail);
+  }
+  return true;
+}
+
+function openFromLink() {
+  let q;
+  try { q = new URLSearchParams(location.search); } catch (_) { return; }
+  const id = q.get('i');
+  if (!id) return;
+  // Clear the query so a reload, or returning to the app later, does not
+  // reopen a match you have already closed.
+  try { history.replaceState(null, '', location.pathname); } catch (_) {}
+  if (!openById(id, q.get('t'))) toast('That match has left your board.');
+}
+
 function tellWorker(r) {
   // Handed to the service worker so it can re-register a dropped subscription
   // with no page open. Nothing secret: it is this install's own random id.
@@ -1796,7 +1886,18 @@ $('#customAdd').onclick = async () => {
     msg.className = 'note bad'; msg.textContent = 'Not a competition ESPN serves: ' + e.message;
   }
 };
-navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'resubscribe') enablePush(); });
+navigator.serviceWorker?.addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.type === 'resubscribe') enablePush();
+  if (d.type === 'open') { markSeen(); openById(d.id, d.tab); }
+  if (d.type === 'push') {
+    // An alert landed while the app was open: catch up now rather than wait
+    // for the next poll, so the screen never disagrees with the banner.
+    if (view === 'scores') loadBoard();
+    if (openEvent && String(openEvent.id) === String(d.id)) loadDetail(openEvent);
+  }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) markSeen(); });
 addEventListener('online', () => { offline = false; loadBoard(); });
 addEventListener('offline', () => { offline = true; syncHeaderSub(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'scores') loadBoard(); });
@@ -1862,7 +1963,7 @@ function applyTheme(t) {
   const hadFilters = Object.keys(prefs.teams || {}).some(k => k !== F1_LEAGUE);
   prefs.teams = keepF1 && keepF1.length ? { [F1_LEAGUE]: keepF1 } : {};
   prefs.teamMode = keepF1 && keepF1.length ? { [F1_LEAGUE]: 'only' } : {};
-  if (hadFilters) savePrefs(); else cachePrefs();
+  if (hadFilters | syncTz()) savePrefs(); else cachePrefs();
 
   if ('serviceWorker' in navigator) {
     try {
@@ -1880,7 +1981,10 @@ function applyTheme(t) {
   if (subscribed) pushOn(true, '<span class="note ok">Updates are on.</span> You can close the app.');
 
   // Catalogue, server prefs and the subscription have all landed by here.
-  syncSportSeg(); syncHeaderSub(); loadBoard();
+  markSeen();
+  syncSportSeg(); syncHeaderSub();
+  await loadBoard();
+  openFromLink();
   setInterval(() => { if (!document.hidden && view === 'scores') loadBoard(); }, 30000);
 })();
 

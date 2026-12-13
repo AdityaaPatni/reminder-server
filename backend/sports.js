@@ -87,6 +87,55 @@ const PRIORITY = {
   driverPosition: 30, boundary: 20, yellow: 15,
 };
 
+/* ---------------------------------------------------------- delivery ---- */
+
+// Which tab of the match sheet an alert came from, so a tap lands on it.
+const SHEET_TAB = {
+  batterMilestone: 'card', bowlerMilestone: 'card', teamMilestone: 'card', final: 'card',
+};
+function tabFor(ev, kind) {
+  if (ev.sport === 'f1') return 'order';
+  if (ev.sport === 'cricket') return SHEET_TAB[kind] || 'comm';
+  return 'timeline';
+}
+const matchUrl = (ev, kind) => '/sports.html?i=' + encodeURIComponent(ev.id) +
+  '&m=' + encodeURIComponent(ev.league) + '&t=' + tabFor(ev, kind);
+
+// RFC 8030. Urgency decides how hard the push service works to wake a sleeping
+// phone; TTL is how long an update is still worth delivering at all. A goal
+// that arrives an hour late is worse than one that never arrives.
+const URGENT = new Set(['goal', 'red', 'final', 'wicket', 'lead', 'start']);
+// Shown, but without a buzz: these are worth a glance, not an interruption.
+const LOWKEY = new Set(['yellow', 'boundary', 'driverPosition', 'sub']);
+const deliveryFor = kind => ({
+  urgency: URGENT.has(kind) ? 'high' : 'normal',
+  TTL: kind === 'final' ? 3600 : URGENT.has(kind) ? 900 : 600,
+});
+// Topic lets the push service replace an update for this match that it has not
+// managed to deliver yet, rather than queue both and buzz twice.
+const topicFor = ev => Buffer.from(String(ev.id)).toString('base64url').slice(0, 32);
+
+const hasScore = text => /\d+\s*[-\u2013]\s*\d+|\d+\/\d+/.test(String(text || ''));
+
+const clampHour = (v, fallback) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(23, Math.max(0, n)) : fallback;
+};
+
+/** Nobody wants a wicket at 3am. */
+function inQuietHours(prefs, now = new Date()) {
+  const q = prefs.quiet || {};
+  if (!q.on) return false;
+  // Number(null) is 0, which would quietly treat an unknown phone as UTC and
+  // silence the wrong eight hours.
+  const off = prefs.tz === null || prefs.tz === undefined || prefs.tz === '' ? NaN : Number(prefs.tz);
+  if (!Number.isFinite(off)) return false;          // no idea what time it is there
+  const from = Number(q.from), to = Number(q.to);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return false;
+  const hour = new Date(now.getTime() - off * 60000).getUTCHours();
+  return from < to ? (hour >= from && hour < to) : (hour >= from || hour < to);
+}
+
 const DEFAULT_PREFS = {
   leagues: [],
   teams: {},
@@ -97,6 +146,8 @@ const DEFAULT_PREFS = {
   follow: { cricket: [], football: [] },     // team ids followed across every competition
   matches: [],                               // one-off { id, league, at } follows
   digestMinutes: 0,
+  quiet: { on: false, from: 23, to: 7 },     // local hours, inclusive of `from`
+  tz: null,                                  // minutes, as getTimezoneOffset reports
   enabled: true,
 };
 
@@ -116,6 +167,12 @@ function migratePrefs(p = {}) {
     // A single match followed from a row. The league rides along because the
     // poller has to know which scoreboard to ask, and the timestamp is a
     // backstop so an abandoned follow cannot keep a league warm for ever.
+    quiet: {
+      on: !!((p.quiet || {}).on),
+      from: clampHour((p.quiet || {}).from, 23),
+      to: clampHour((p.quiet || {}).to, 7),
+    },
+    tz: Number.isFinite(Number(p.tz)) ? Number(p.tz) : null,
     matches: (p.matches || [])
       .map(m => (m && typeof m === 'object'
         ? { id: String(m.id || ''), league: String(m.league || ''), at: Number(m.at || 0) }
@@ -564,13 +621,22 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     return true;
   }
 
-  async function send(userId, payload) {
+  async function send(userId, payload, opts = {}) {
     const rec = store.sportsSubs[userId];
     if (!rec || !rec.subscription) return false;
+    const body = JSON.stringify(payload);
     try {
-      await webpush.sendNotification(rec.subscription, JSON.stringify(payload));
+      await webpush.sendNotification(rec.subscription, body, opts);
       return true;
     } catch (e) {
+      // A push service that dislikes one of the RFC 8030 headers rejects the
+      // whole message. The alert matters more than the header, so try plain.
+      if (e.statusCode === 400 && Object.keys(opts).length) {
+        try {
+          await webpush.sendNotification(rec.subscription, body);
+          return true;
+        } catch (_) { /* fall through to the log below */ }
+      }
       console.error('[sports] push failed', e.statusCode || e.message, userId);
       if (e.statusCode === 404 || e.statusCode === 410) { delete store.sportsSubs[userId]; persist(); }
       return false;
@@ -671,23 +737,32 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           if (keep.length) mine.push({ ev, alerts: keep });
         }
 
+        if (inQuietHours(prefs)) continue;
+
+        const now = Date.now();
         for (const { ev, alerts } of mine.slice(0, 6)) {
           const ranked = [...alerts].sort((x, y) => (PRIORITY[y.kind] || 0) - (PRIORITY[x.kind] || 0));
           const top = ranked[0];
-          await send(userId, {
-            kind: 'sports', title: top.head, body: top.sub,
-            tag: 'match:' + ev.id, url: '/sports.html',
-          });
-          const rest = ranked.slice(1);
-          if (rest.length) {
-            await send(userId, {
-              kind: 'sports',
-              title: rest.length === 1 ? rest[0].head : `${rest.length} more · ${ev.name}`,
-              body: rest.length === 1 ? rest[0].sub : rest.map(r => r.head).join('\n'),
-              tag: 'match:' + ev.id + ':more',
-              url: '/sports.html',
-            });
+          // One notification per match per cycle. Everything else that just
+          // happened goes in the body, so a busy minute is one buzz, not five.
+          const lines = [];
+          if (ev.sport !== 'f1' && !hasScore(top.head)) {
+            lines.push(scoreline(ev) + (ev.clock ? ' · ' + ev.clock : ''));
           }
+          if (top.sub) lines.push(top.sub);
+          ranked.slice(1).forEach(a => lines.push(a.head));
+          await send(userId, {
+            kind: 'sports',
+            title: top.head,
+            body: lines.slice(0, 3).join('\n'),
+            tag: 'match:' + ev.id,
+            id: String(ev.id),
+            league: ev.league,
+            tab: tabFor(ev, top.kind),
+            url: matchUrl(ev, top.kind),
+            ts: now,
+            quiet: LOWKEY.has(top.kind),
+          }, { ...deliveryFor(top.kind), topic: topicFor(ev) });
         }
         if (mine.length > 6) {
           await send(userId, {
@@ -696,22 +771,29 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             body: mine.slice(6).map(m => m.alerts[m.alerts.length - 1].head).join('\n'),
             tag: 'sports:overflow',
             url: '/sports.html',
-          });
+            ts: now,
+          }, { urgency: 'normal', TTL: 600 });
         }
 
         const every = Number(prefs.digestMinutes || 0);
         if (every > 0 && (!rec.lastDigest || Date.now() - rec.lastDigest >= every * 60 * 1000)) {
           const live = liveFollowed.filter(ev => follows(prefs, ev));
           if (live.length) {
+            const one = live.length === 1 ? live[0] : null;
             const ok = await send(userId, {
               kind: 'sports',
-              title: live.length === 1 ? scoreline(live[0]) : `${live.length} matches live`,
-              body: live.length === 1
-                ? `${live[0].detail} · ${live[0].leagueLabel}`
+              title: one ? scoreline(one) : `${live.length} matches live`,
+              body: one
+                ? `${one.detail} · ${one.leagueLabel}`
                 : live.slice(0, 5).map(ev => `${scoreline(ev)}${ev.clock ? ' (' + ev.clock + ')' : ''}`).join('\n'),
               tag: 'sports:digest',
-              url: '/sports.html',
-            });
+              id: one ? String(one.id) : null,
+              league: one ? one.league : null,
+              tab: one ? tabFor(one, 'digest') : null,
+              url: one ? matchUrl(one, 'digest') : '/sports.html',
+              ts: Date.now(),
+              quiet: true,                       // a scheduled catch-up, not news
+            }, { urgency: 'normal', TTL: Math.max(300, every * 60) });
             if (ok) rec.lastDigest = Date.now();
           }
         }
@@ -834,7 +916,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const ok = await send(userId, {
         kind: 'sports',
         title: '✅ Live updates are on',
-        body: 'Goals, red cards, subs, wickets and milestones arrive like this, with the app closed.',
+        body: 'Goals, red cards, subs, wickets and milestones arrive like this, with the app closed.\nTap one and it opens that match.',
+        ts: Date.now(),
         tag: 'sports:test',
         url: '/sports.html',
       });
@@ -1044,4 +1127,5 @@ module.exports = {
   createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS, F1_KINDS, F1_SESSIONS,
   normalizeF1, diffF1, podium,
   normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
+  inQuietHours, tabFor, matchUrl, deliveryFor,
 };

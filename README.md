@@ -82,10 +82,38 @@ Every moment is a separate switch on the page, so you can keep goals and wickets
 the rest. There is also an optional score summary every 5–60 minutes while your matches
 are live.
 
-When two things happen inside one poll, the more important one gets the notification
-(a goal outranks a substitution) and the rest arrive as one grouped follow-up.
-Updates for the same match reuse one notification slot, so your lock screen shows the
-current state instead of a stack of stale scores.
+**One match, one notification.** When several things happen inside one poll, the most
+important leads (a goal outranks a substitution) and the rest follow as extra lines in
+the same banner, so a busy minute is one buzz rather than five. Updates for the same
+match reuse one notification slot, so the lock screen shows the current state instead of
+a stack of stale scores. Any alert whose headline has no score in it gets the score as
+its first body line, so a red card still tells you who is winning.
+
+**A tap lands on the match, not the app.** Every notification carries the match and the
+tab its alert came from — the timeline for a goal, the commentary for a ball, the
+scorecard for a hundred — and opens straight there. If the app is already running it
+jumps in place rather than reloading, and the link is stripped from the address bar so
+reopening the app later does not reopen the match.
+
+**The Home Screen icon carries a badge** while you are away, counted in the service
+worker and cleared the moment you open or focus the app. iOS 16.4 and up show it; other
+browsers ignore it silently.
+
+**Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
+changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
+phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes
+for live moments, an hour for a result — because a goal that arrives an hour late is
+worse than one that never arrives. Each also carries a `Topic` keyed to the match, so if
+the push service has an older update for that match still queued, it replaces it rather
+than delivering both. Yellow cards, boundaries, substitutions and driver positions are
+delivered `silent`: they appear, they do not buzz.
+
+**Quiet hours.** An overnight pause, set in whole hours on the Alerts tab. The server
+decides it, from an offset the page keeps up to date, so it holds with the app shut. What
+happens while it is quiet is skipped rather than saved up, and the Alerts header says
+`quiet until 7am` while it is running rather than claiming updates are on. With no
+offset recorded, nothing is ever silenced — a server that does not know what time it is
+where you are should not guess.
 
 ### Following teams (the main way in)
 
@@ -123,8 +151,8 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-The whole app is about **126 KB on disk, and 54 KB over the wire** once gzipped — of
-which 25 KB is the two PNG icons: one HTML file (28 KB gzipped), one 3.4 KB service
+The whole app is about **132 KB on disk, and 56 KB over the wire** once gzipped — of
+which 25 KB is the two PNG icons: one HTML file (29 KB gzipped), one 5.8 KB service
 worker, a manifest and those icons. There is no app store
 download, no framework and no bundle. The service worker deliberately caches nothing, so
 it never grows and never serves you a stale page. Adding it to the Home Screen stores a
@@ -192,7 +220,9 @@ POST /sports/poll-now                   force a poll cycle
 `prefs` is `{ leagues: [...], follow: { cricket: [teamId], football: [teamId] },
 matches: [{ id, league, at }], teams: { 'racing/f1': [driverId] },
 teamMode: { 'racing/f1': 'only' }, football: {...}, cricket: {...}, f1: {...},
-digestMinutes, hideScores }`. `follow` is competition-agnostic: those teams are tracked
+digestMinutes, hideScores, quiet: { on, from, to }, tz }`. `quiet` is in whole local
+hours and `tz` is what `getTimezoneOffset()` reports, refreshed by the page on every
+load so travel and daylight saving take care of themselves. `follow` is competition-agnostic: those teams are tracked
 wherever they play. `matches` is a one-off follow of a single match — it carries its
 league so the poller knows which scoreboard to ask, it outranks every other filter, and
 the server drops an entry after seven days in case a client never cleans up (the page
