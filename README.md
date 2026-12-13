@@ -93,15 +93,20 @@ The team directory is built from that same sweep, so it fills out as teams appea
 sides are listed first. Competition-following still exists for "every match in the IPL", and
 the browse drawer lists the tours and series running right now.
 
-### Pruning what you follow
+### What you follow
 
-The page is built for trimming down over time:
+Two things, and only two: **teams** and **tournaments**.
 
-- Followed teams and competitions each show as a chip with a ✕ to drop it. The full
-  catalogue and the live series list sit behind **＋ Browse competitions**.
-- Each competition has three team modes: **Every match**, **Only these** (a shortlist) or
-  **All except these** (mute the clubs you don't want to hear about). For F1 the same
-  control picks your drivers.
+- A **team** brings its matches wherever they are, so you never have to know which
+  competition a tour or a World Cup sits in.
+- A **tournament** brings every match in it. Formula 1 is followed this way.
+- Both show as a chip with a ✕ to drop it, on the **Following** tab. Series running right
+  now are listed there with their live match counts, then the fixed catalogue, then a box
+  for any other ESPN competition id.
+- The older per-competition team filters (*only these* / *all except these*) are gone: a
+  tournament you follow means every match in it. Any filter left over from that era is
+  cleared on load, so what is on screen is what is applied. Picking **F1 drivers** stays,
+  on the Alerts tab, because position alerts are per driver.
 - Moment switches are per sport, and a sport's switches only appear once you follow
   something in it.
 - Choices are kept in the browser as well as on the server, so they survive a reload even
@@ -155,6 +160,7 @@ GET  /sports/series?sport=               competitions with matches in the next 2
 GET  /sports/my-board?userId=            every match the subscriber follows
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)
+GET  /sports/match?league=&id=           one match plus its detail feed
 GET  /sports/validate?league=cricket/123 check a custom league id
 POST /sports/subscribe   {userId, subscription, prefs}
 GET  /sports/prefs?userId=...
@@ -165,18 +171,40 @@ POST /sports/poll-now                   force a poll cycle
 ```
 
 `prefs` is `{ leagues: [...], follow: { cricket: [teamId], football: [teamId] },
-teams: { league: [teamId] }, teamMode: { league: 'all'|'only'|'except' }, football: {...},
+teams: { 'racing/f1': [driverId] }, teamMode: { 'racing/f1': 'only' }, football: {...},
 cricket: {...}, f1: {...}, digestMinutes }`. `follow` is competition-agnostic: those teams
-are tracked wherever they play.
+are tracked wherever they play. `teams`/`teamMode` still accept a per-competition shortlist
+from any client that sends one, but the page uses them only to pick F1 drivers.
+
+`/sports/match` returns `{ event, timeline }` for football (ESPN key events: scorers,
+cards, substitutions, each with the clock), `{ event, balls }` for cricket (the last 30
+balls, newest first, each with its over, runs, wicket flag and running score), and
+`{ event }` for F1, whose driver order already rides on the scoreboard. It serves only
+matches on a league's current scoreboard, which is exactly what the page can show.
 Each sport block holds one boolean per moment; the F1 block also holds one per session
 type (`race`, `sprint`, `qualifying`, `practice`). Older flat `events` prefs, and leagues
 from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
-The page follows Claude's visual language: warm paper background, a serif display face
-(Source Serif 4) for headings, terracotta accent, soft rounded cards, and a dark mode that
-follows the system setting.
+Built to native iOS conventions, because it lives on a Home Screen: the system font stack
+(SF on Apple hardware), a large title under a blurred sticky header, a sliding segmented
+control for the sport, grouped inset cards, iOS switches, a fixed bottom tab bar
+(Scores / Following / Alerts) and a slide-up detail sheet. Safe-area insets are respected
+on every edge, so nothing sits under the notch or the home indicator.
+
+Light and dark both use Apple's system palette and are defined as complete token sets, so
+neither is an inversion of the other. Dark mode follows the phone by default and can be
+pinned to Light or Dark on the Alerts tab.
+
+The board paints immediately from the last cached response and then refreshes, so opening
+the app never shows a blank screen. A score that changes while you are looking flashes its
+row, and a goal, a wicket or a new race leader also raises a small banner above the tab
+bar. Everything else stays quiet, because a cricket score ticks over on nearly every ball.
+
+Tapping any match opens its detail: a football timeline with scorers, cards and
+substitutions; a cricket innings summary with the recent balls and ball-by-ball
+commentary; the full F1 classification. A live match refreshes its sheet every 20 seconds.
 
 ## Deploying
 

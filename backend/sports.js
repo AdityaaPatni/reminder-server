@@ -919,6 +919,57 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       });
     });
 
+    // One match in full: the scoreboard entry plus whatever detail its sport has.
+    // Football gets the key-event timeline, cricket the most recent balls, F1
+    // carries its driver order on the scoreboard already.
+    app.get('/sports/match', async (req, res) => {
+      const league = String(req.query.league || '');
+      const id = String(req.query.id || '');
+      if (!league || !id) return res.status(400).json({ error: 'missing league or id' });
+      try {
+        const ev = (await leagueEvents(league)).find(e => String(e.id) === id);
+        if (!ev) return res.status(404).json({ error: 'that match is not on this league\'s scoreboard right now' });
+        const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
+
+        if (ev.sport === 'football' && ev.state !== 'pre') {
+          try {
+            out.timeline = (await detail.footballKeyEvents(league, ev.id)).map(k => ({
+              id: k.id,
+              kind: detail.classifyFootball(k.typeText) || 'other',
+              typeText: k.typeText,
+              text: k.shortText || k.text,
+              clock: k.clock,
+              teamId: k.teamId,
+              players: k.players,
+            })).reverse();
+          } catch { out.timeline = null; }
+        }
+
+        if (ev.sport === 'cricket' && ev.state !== 'pre') {
+          try {
+            const { items } = await detail.cricketBalls(league, ev.id);
+            out.balls = items.slice(-30).reverse().map(b => ({
+              seq: Number(b.sequence || 0),
+              over: (b.over || {}).overs || (b.over || {}).displayValue || '',
+              runs: b.scoreValue === undefined || b.scoreValue === null ? null : Number(b.scoreValue),
+              play: ((b.playType || {}).description || ''),
+              wicket: /^out$|wicket/i.test((b.playType || {}).description || ''),
+              text: b.shortText || b.text || '',
+              score: detail.battingScore(b),
+              team: (b.team || {}).abbreviation || (b.team || {}).displayName || '',
+              innings: b.periodText || '',
+              batter: ((b.batsman || {}).athlete || {}).displayName || '',
+              batterRuns: (b.batsman || {}).totalRuns,
+              batterBalls: (b.batsman || {}).faced,
+              bowler: ((b.bowler || {}).athlete || {}).displayName || '',
+            }));
+          } catch { out.balls = null; }
+        }
+
+        res.json(out);
+      } catch (e) { res.status(502).json({ error: e.message }); }
+    });
+
     app.post('/sports/poll-now', async (_req, res) => res.json({ ok: true, ...(await poll()) }));
   }
 
