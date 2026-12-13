@@ -272,6 +272,19 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .gr .p{width:22px;text-align:center;font-family:var(--font-d);font-weight:700;font-size:calc(14px * var(--ts));font-variant-numeric:tabular-nums;color:var(--label-2)}
 .gr .w{color:var(--warn)}
 .gr .dn{font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gr .flg{width:22px;height:15px;object-fit:cover;border-radius:2px;flex:0 0 22px}
+.f1r{gap:8px;align-items:center}
+.f1r .tc{flex:0 0 3px;align-self:stretch;min-height:30px;border-radius:2px;background:var(--sep)}
+.f1r .dcol{flex:1 1 auto;min-width:0}
+.f1r .dtop{display:flex;align-items:center;gap:7px;min-width:0}
+.f1r .fl{font-style:normal;font-weight:700;color:#a855f7}
+.f1r .dsub{font-size:calc(11.5px * var(--ts));color:var(--label-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f1r .dseg{display:flex;gap:8px;margin-top:3px;font-size:calc(10.5px * var(--ts));color:var(--label-2);opacity:.75;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.f1r .dseg .best{opacity:1;font-weight:600;color:var(--label)}
+.f1r .dt{flex:0 0 auto;text-align:right;max-width:46%}
+.f1r .dt b{display:block;font-size:calc(14px * var(--ts));font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.f1r .dt i{display:block;font-style:normal;font-size:calc(11px * var(--ts));color:var(--label-2);margin-top:2px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f1r .dt.bad b{color:var(--crit)}
 
 /* ---------- sheet: tabs, line-ups, stats, tables, scorecard ---------- */
 .sheet-h .bell{margin-left:auto;color:var(--label-2)}
@@ -355,13 +368,13 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .scz .meta{font-size:12.5px;color:var(--label-2);padding-bottom:8px}
 .scz .bn{display:block;font-weight:600}
 .scz .bo{display:block;font-size:11.5px;color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pship{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid var(--hair);font-size:calc(14px * var(--ts))}
+.pship{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid var(--sep);font-size:calc(14px * var(--ts))}
 .pship:first-of-type{border-top:0}
-.pship .pw{flex:0 0 30px;color:var(--dim);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
+.pship .pw{flex:0 0 30px;color:var(--label-2);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
 .pship .pp{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pship .pp i{font-style:normal;color:var(--dim)}
+.pship .pp i{font-style:normal;color:var(--label-2)}
 .pship b{font-variant-numeric:tabular-nums}
-.pship .po{flex:0 0 52px;text-align:right;color:var(--dim);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
+.pship .po{flex:0 0 52px;text-align:right;color:var(--label-2);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
 .chase{background:var(--fill-2);border-radius:10px;padding:9px 12px;font-size:calc(13.5px * var(--ts));margin:2px 0 10px}
 .chase b{font-weight:700;font-variant-numeric:tabular-nums}
 
@@ -1111,7 +1124,7 @@ function renderTab(tab, e, d) {
   if (tab === 'table') return tabTable(e);
   if (tab === 'card') return tabCard(e, d);
   if (tab === 'comm') return tabComm(e, d);
-  if (tab === 'order') return tabOrder(e);
+  if (tab === 'order') return tabOrder(e, d);
   if (tab === 'champ') return tabTable(e);
   return '';
 }
@@ -1395,13 +1408,66 @@ function tabComm(e, d) {
 }
 
 /* ---------------------------------------------------------------- f1 --- */
-function tabOrder(e) {
+const flagImg = src => (src
+  ? '<img class="flg" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
+
+function tabOrder(e, d) {
   const drivers = (e.drivers || []).filter(x => x.order > 0);
   if (!drivers.length) return note('No running order yet. It appears once the session goes green.');
-  return '<div class="panel"><div class="grid-list">' +
-    drivers.map(x => '<div class="gr"><span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
-      (x.flag ? '<img src="' + esc(x.flag) + '" alt="" loading="lazy" style="width:22px;height:15px;object-fit:cover;border-radius:2px;flex:0 0 22px" onerror="this.remove()">' : '') +
-      '<span class="dn">' + esc(x.name) + '</span></div>').join('') + '</div></div>';
+
+  // ESPN's site feed gives the order and nothing else. The gaps, lap times,
+  // pit stops and qualifying segments come off the core API, so they arrive a
+  // moment later than the order does — the plain list stands in until then.
+  const f1 = d && d.f1;
+  const by = new Map(((f1 || {}).rows || []).map(r => [String(r.id), r]));
+  if (!by.size) {
+    return '<div class="panel"><div class="grid-list">' +
+      drivers.map(x => '<div class="gr"><span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
+        flagImg(x.flag) + '<span class="dn">' + esc(x.name) + '</span></div>').join('') + '</div></div>';
+  }
+
+  const race = f1.kind === 'race';
+  const rows = drivers.map(x => {
+    const r = by.get(String(x.id)) || {};
+    const left = [];
+    if (r.car) left.push('#' + esc(r.car));
+    if (r.make) left.push(esc(r.make));
+    if (race && r.pits !== null && r.pits !== undefined) left.push(r.pits + (r.pits === 1 ? ' stop' : ' stops'));
+
+    // Qualifying is three runs, and which one a driver survived to is half the
+    // story, so all three get a line of their own rather than being squeezed
+    // in beside the gap, where they would push the names out.
+    const segs = [['Q1', r.q1], ['Q2', r.q2], ['Q3', r.q3]].filter(x => x[1]);
+    const sub = race && r.points ? r.points + (r.points === 1 ? ' pt' : ' pts') : '';
+
+    let big, small = '';
+    if (r.out) { big = 'OUT'; small = r.laps ? 'lap ' + r.laps : 'no laps'; }
+    else if (r.lapped) { big = '+' + r.lapped + (r.lapped === 1 ? ' lap' : ' laps'); }
+    else if (x.order === 1) { big = esc(r.time || ''); }
+    else { big = esc(r.gap || r.time || ''); }
+
+    return '<div class="gr f1r">' +
+      '<span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
+      (r.colour ? '<i class="tc" style="background:#' + esc(r.colour) + '"></i>' : '<i class="tc"></i>') +
+      '<div class="dcol">' +
+        '<div class="dtop">' + flagImg(x.flag) + '<span class="dn">' + esc(x.name) + '</span></div>' +
+        (left.length ? '<div class="dsub">' + left.join(' · ') + '</div>' : '') +
+        (segs.length ? '<div class="dseg">' + segs.map(([k, v], i) =>
+          '<span' + (i === segs.length - 1 ? ' class="best"' : '') + '>' + k + ' ' + esc(v) + '</span>').join('') + '</div>' : '') +
+      '</div>' +
+      '<div class="dt' + (r.out ? ' bad' : '') + '"><b>' + big + '</b>' +
+        (small || sub || r.fastest
+          ? '<i>' + esc(small) + (small && sub ? ' · ' : '') + (sub || '') +
+            // The session's fastest lap is a purple sector on every F1 graphic
+            // there is, so it is purple here too rather than labelled twice.
+            (r.fastest ? ((small || sub) ? ' · ' : '') + '<em class="fl">FL ' + esc(r.fastest) + '</em>' : '') +
+            '</i>'
+          : '') + '</div>' +
+      '</div>';
+  }).join('');
+
+  const head = race && f1.laps ? '<div class="meta" style="padding:0 0 8px">' + f1.laps + ' laps</div>' : '';
+  return '<div class="panel">' + head + '<div class="grid-list">' + rows + '</div></div>';
 }
 
 /* ------------------------------------------------- one-match alerts ---- */

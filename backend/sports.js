@@ -1027,8 +1027,23 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     });
 
     // One match in full: the scoreboard entry plus whatever detail its sport has.
+    // One F1 session means one request for the grid and one per car, so it is
+    // cached: a finished session never changes again, and a live one is only
+    // worth re-reading as often as the board itself moves.
+    const f1Cache = new Map();
+    async function f1For(league, compositeId, live) {
+      const [eventId, compId] = String(compositeId).split('.');
+      if (!eventId || !compId) return null;
+      const hit = f1Cache.get(compositeId);
+      const ttl = live ? 20 * 1000 : 10 * 60 * 1000;
+      if (hit && Date.now() - hit.at < ttl) return hit.body;
+      const body = await detail.f1Session(league, eventId, compId);
+      f1Cache.set(compositeId, { at: Date.now(), body });
+      return body;
+    }
+
     // Football gets the key-event timeline, cricket the most recent balls, F1
-    // carries its driver order on the scoreboard already.
+    // its classification from the core API.
     app.get('/sports/match', async (req, res) => {
       const league = String(req.query.league || '');
       const id = String(req.query.id || '');
@@ -1115,6 +1130,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
               bowler: ((b.bowler || {}).athlete || {}).displayName || '',
             }));
           } catch { out.balls = null; }
+        }
+
+        if (ev.sport === 'f1' && ev.state !== 'pre') {
+          try { out.f1 = await f1For(league, ev.id, ev.state === 'in'); } catch { out.f1 = null; }
         }
 
         res.json(out);

@@ -168,7 +168,7 @@ Two tiers of data from [ESPN's public feed](https://site.api.espn.com) (no API k
    scheduled → live → finished transitions.
 2. **Detail feed**: one request per *live* match, football `keyEvents` (scorers, cards,
    subs) and cricket ball-by-ball (wickets, every batter's running total, bowler figures).
-   F1 needs no second tier, the scoreboard carries live positions and the lap count.
+   F1 reads its timing from a third feed, the core API, a request per car.
 
 Polling runs **every 20 seconds while a followed match is live** and drops to every 3
 minutes when nothing is on, so an idle day costs almost nothing. End to end you should see
@@ -238,9 +238,24 @@ ten team stats, and each side's last five results plus the head-to-head. For cri
 returns `{ event, balls, card }`: the last 30 balls newest first, and a scorecard built
 from ESPN's match cards — batting (runs, balls, fours, sixes, dismissal, strike rate) and
 bowling (overs, maidens, runs, wickets, economy) per innings, with run rate, the
-partnerships, and the projected or required rate while an innings is live. For F1 it
-returns `{ event }`, whose driver order already rides on the scoreboard. One `/summary`
-call feeds all of it.
+partnerships, and the projected or required rate while an innings is live. One `/summary`
+call feeds all of that.
+
+For F1 it returns `{ event, f1 }`. The site API has no `/summary` for motorsport at all,
+which is why a session used to be a bare list of names in finishing order. The detail is
+on ESPN's *core* API instead, and only one car at a time: a list of the competitors, then
+each car's statistics behind its own `$ref`. So `/sports/match` fans out — eight requests
+in flight at once, about 300 ms for a 22-car grid — and returns the gap, the total time,
+the laps, the pit stops, the fastest lap and the points for a race, Q1/Q2/Q3 for
+qualifying, and the best lap for practice, each row keyed by the competitor id the
+scoreboard already carries so the two join without guessing. A finished session is cached
+for ten minutes and a live one for twenty seconds, because that grid is 23 requests.
+
+Classifying the back of the field takes one more call, and only for the cars that need
+it. ESPN's `behindLaps` is set both for a car still circulating a lap down and for one
+that stopped on lap three, so it cannot tell a lapped runner from a retirement; only the
+competitor's status can. That status is fetched just for the cars off the lead lap —
+often none — which is how P18 shows "+1 lap" and P20 shows "OUT, lap 36".
 
 A match only sits on its league's scoreboard for about a day, but the summary outlives it,
 and it carries the same header the scoreboard would have given. So when an id is not on
@@ -260,9 +275,14 @@ scorecard with blank rows. ESPN's own quirks are smoothed over on the way out: `
 arrives as `52.5` but `passPct` as `0.8`, pass accuracy is recomputed from the raw pass
 counts, and `48.3` overs means 48 overs and 3 balls, not 48.3.
 
-`/sports/standings` works for all three sports off ESPN's `apis/v2` base, which is a
-different host path from every other feed here. It returns every group, so Formula 1
-gives both the drivers' and the constructors' championships, and the stat names are
+Three ESPN bases are in play, and which one holds what is not guessable: the scoreboards
+and summaries on `site.api.espn.com/apis/site/v2`, the standings on
+`site.api.espn.com/apis/v2`, and everything F1 beyond the running order on
+`sports.core.api.espn.com/v2`.
+
+`/sports/standings` works for all three sports off the `apis/v2` base. It returns every
+group, so Formula 1 gives both the drivers' and the constructors' championships, and the
+stat names are
 normalised across sports (football says `wins`, cricket says `matchesWon`, F1 says
 `championshipPts`).
 Each sport block holds one boolean per moment; the F1 block also holds one per session
@@ -305,6 +325,10 @@ content scrolls, in the usual iOS way:
   off the running total so byes and wides count the way the scoreboard counts them, with
   wickets marked in red.
 - **Formula 1** — Classification and Championship (drivers and constructors).
+  Classification is a full timing screen: team colour, car number and constructor, the
+  gap to the leader, pit stops and points after a race, all three qualifying runs with
+  the one that counted picked out, and the session's fastest lap in the usual purple.
+  Retirements show the lap they stopped on.
 
 A live match refreshes its sheet every 20 seconds, keeping your place and your tab.
 
