@@ -234,8 +234,12 @@ commentary; the full F1 classification. A live match refreshes its sheet every 2
 `node server.js`). It serves the `frontend/` folder too, so the page and the push server
 share one origin.
 
-Set these in the Render dashboard so phones don't have to re-subscribe after every deploy
-the server prints a fresh pair on first boot if they're missing:
+Set these in the Render dashboard so phones don't have to re-subscribe after every deploy,
+the server prints a fresh pair on first boot if they're missing. A subscription is bound to
+the key it was made with, so a rotated pair makes every existing one undeliverable; the
+page compares the server's public key against the one its subscription holds and
+re-subscribes when they differ, which repairs it the next time you open the app. Setting
+the pair below means it never breaks in the first place:
 
 ```
 VAPID_PUBLIC_KEY          = ...

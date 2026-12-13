@@ -1138,6 +1138,36 @@ function b64ToU8(b64) {
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
+const u8ToB64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * Returns a subscription that the server can actually deliver to.
+ *
+ * A subscription is bound to the VAPID key it was made with. If the server
+ * comes back with a different public key — which happens whenever it is
+ * redeployed without VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY set, because the
+ * generated pair lives on a disk that is wiped — then the subscription held by
+ * this browser is undeliverable for good. Nothing reports that: pushes are just
+ * rejected, and alerts stop without a word. So compare the keys and start over
+ * when they differ.
+ */
+async function liveSubscription(r) {
+  const { key } = await api('/vapid-public-key');
+  let sub = await r.pushManager.getSubscription();
+  if (sub) {
+    const bound = sub.options && sub.options.applicationServerKey
+      ? u8ToB64(new Uint8Array(sub.options.applicationServerKey)) : '';
+    if (bound && bound !== key) {
+      try { await sub.unsubscribe(); } catch (_) {}
+      sub = null;
+    }
+  }
+  if (!sub) {
+    if (Notification.permission !== 'granted') return null;
+    sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+  }
+  return sub;
+}
 function tellWorker(r) {
   // Handed to the service worker so it can re-register a dropped subscription
   // with no page open. Nothing secret: it is this install's own random id.
@@ -1167,9 +1197,8 @@ async function enablePush() {
     }
     if (await Notification.requestPermission() !== 'granted') throw new Error('Notification permission was not granted.');
     const r = await ensureSW();
-    const { key } = await api('/vapid-public-key');
-    let sub = await r.pushManager.getSubscription();
-    if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+    const sub = await liveSubscription(r);
+    if (!sub) throw new Error('This browser would not hand out a push subscription. Try again, or reopen from the Home Screen icon.');
     const res = await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
     tellWorker(r);
     prefs = { ...prefs, ...res.prefs };
@@ -1272,8 +1301,10 @@ function applyTheme(t) {
   if ('serviceWorker' in navigator) {
     try {
       const r = await ensureSW();
-      const sub = await r.pushManager.getSubscription();
-      if (sub && Notification.permission === 'granted') {
+      // Re-registers every open, which also repairs the two ways a subscription
+      // dies quietly: the server's keys rotated, or its stored copy was wiped.
+      const sub = Notification.permission === 'granted' ? await liveSubscription(r) : null;
+      if (sub) {
         await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
         subscribed = true;
         tellWorker(r);
