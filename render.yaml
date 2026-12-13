@@ -11,3 +11,12 @@ services:
       # derived from it never changes and phones stay subscribed.
       - key: VAPID_SEED
         generateValue: true
+      # The free tier wipes the disk on every deploy, taking backend/.data and
+      # every phone's push subscription with it. Paste the REST URL and token of
+      # a free Upstash Redis database here and subscriptions survive instead.
+      # sync: false means Render asks for the value rather than storing it in
+      # this file, and an empty value simply leaves the feature off.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
