@@ -126,6 +126,9 @@ h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.08;l
 .state{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--label-2)}
 .state.live{color:var(--live)}
 .state.done{color:var(--label-3)}
+/* The day, set a shade back from the time or the result it follows. */
+.state .on{color:var(--label-3);font-weight:500}
+.state .on::before{content:"\00b7";margin:0 4px;opacity:.7}
 .pulse{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
 .mnote{color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -788,14 +791,42 @@ function dayLabel(d) {
   return x.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 }
 const kickoff = d => d ? new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const sameDay = d => d && dayKey(d) === dayKey(Date.now());
+// The date in as few characters as a row can spare: "Sat 13 Dec".
+const shortDay = d => d ? new Date(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+
+// Mirrors the server's own rule. The board is painted from the last cached
+// response before the fresh one lands, and that cache can be a week old if the
+// app has not been opened — last week's results must not be the first thing on
+// screen, however briefly.
+const RESULT_HOURS = 30, CRICKET_RESULT_HOURS = 24 * 6, FIXTURE_DAYS = 16;
+function stale(e, now = Date.now()) {
+  const at = e && e.date ? Date.parse(e.date) : NaN;
+  if (!Number.isFinite(at)) return false;
+  if (e.state === 'post') {
+    // A Test is dated from its first morning, so its result is still fresh
+    // several days on.
+    return now - at > (e.sport === 'cricket' ? CRICKET_RESULT_HOURS : RESULT_HOURS) * 3600 * 1000;
+  }
+  if (e.state === 'pre') return at - now > FIXTURE_DAYS * 86400000;
+  return false;
+}
 
 function stateChip(e) {
   if (e.state === 'in') {
     const t = e.clock || e.detail || 'Live';
     return '<span class="state live"><span class="pulse"></span>' + esc(t) + '</span>';
   }
-  if (e.state === 'post') return '<span class="state done">' + esc(e.detail || 'Final') + '</span>';
-  return '<span class="state">' + esc(kickoff(e.date) || e.detail || 'Scheduled') + '</span>';
+  // Anything not from today says which day it is. A live match is always now,
+  // and today's needs no date, so only the rest carry one — which is what tells
+  // last night's result from this afternoon's at a glance.
+  const day = sameDay(e.date) ? '' : shortDay(e.date);
+  if (e.state === 'post') {
+    return '<span class="state done">' + esc(e.detail || 'Final') +
+      (day ? '<span class="on">' + esc(day) + '</span>' : '') + '</span>';
+  }
+  return '<span class="state">' + esc(kickoff(e.date) || e.detail || 'Scheduled') +
+    (day ? '<span class="on">' + esc(day) + '</span>' : '') + '</span>';
 }
 function logoOf(t) {
   if (t.logo) return '<img class="logo" src="' + esc(t.logo) + '" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'logo-ph\',textContent:' + JSON.stringify(String(t.abbr || '').slice(0, 3)) + '}))">';
@@ -895,7 +926,7 @@ function drawBoard() {
     return;
   }
 
-  let list = events;
+  let list = events.filter(e => !stale(e));
   if (sportFilter !== 'all') list = list.filter(e => e.sport === sportFilter);
   if (!list.length) {
     host.innerHTML = '<div class="empty"><b>Nothing here</b>No matches for this filter in the next two weeks.</div>';
@@ -903,15 +934,27 @@ function drawBoard() {
   }
 
   const live = list.filter(e => e.state === 'in');
-  const done = list.filter(e => e.state === 'post');
+  const done = list.filter(e => e.state === 'post').sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const soon = list.filter(e => e.state === 'pre').sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+  const groupByDay = rows => {
+    const by = new Map();
+    rows.forEach(e => { const k = e.date ? dayKey(e.date) : 'later'; if (!by.has(k)) by.set(k, []); by.get(k).push(e); });
+    return [...by.values()];
+  };
 
   const sections = [];
   if (live.length) sections.push({ title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''), rows: live });
-  const byDay = new Map();
-  soon.forEach(e => { const k = e.date ? dayKey(e.date) : 'later'; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); });
-  byDay.forEach(rows => sections.push({ title: rows[0].date ? dayLabel(rows[0].date) : 'Scheduled', n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows }));
-  if (done.length) sections.push({ title: 'Results', n: '', rows: done });
+  groupByDay(soon).forEach(rows => sections.push({
+    title: rows[0].date ? dayLabel(rows[0].date) : 'Scheduled',
+    n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
+  }));
+  // Results get a day heading of their own too, newest first, so a board that
+  // spans a weekend does not read as one undated pile.
+  groupByDay(done).forEach(rows => sections.push({
+    title: rows[0].date ? 'Results · ' + dayLabel(rows[0].date) : 'Results',
+    n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
+  }));
 
   host.innerHTML = '';
   if (pc) host.appendChild(pc);
@@ -2220,7 +2263,7 @@ function applyTheme(t) {
     if (cached) prefs = mergePrefs(prefs, cached);
     Object.assign(teamNames, JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'));
     const cb = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
-    if (cb && cb.events) { events = cb.events.filter(e => ourSport(e.league)); boardAt = cb.at; loadingBoard = false; }
+    if (cb && cb.events) { events = cb.events.filter(e => ourSport(e.league) && !stale(e)); boardAt = cb.at; loadingBoard = false; }
   } catch (_) {}
 
   setView('scores');

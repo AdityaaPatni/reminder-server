@@ -289,6 +289,20 @@ the app never shows a blank screen. A score that changes while you are looking f
 row, and a goal or a wicket also raises a small banner above the tab
 bar. Everything else stays quiet, because a cricket score ticks over on nearly every ball.
 
+Matches are grouped under day headings — Live now, then Today, Tomorrow and the days
+after, then Results newest first under a day of their own. Every row that is not from
+today carries its date beside the kick-off time or the result, so last night's 2-1 is
+never mistaken for this afternoon's.
+
+What is too old to matter does not reach the board at all. A football result drops off
+after 30 hours; a cricket one after six days, because a Test is dated from its first
+morning and its result is still fresh four days later. Fixtures more than sixteen days out
+go too, and so do the placeholder rounds a competition publishes before anyone has
+qualified — "TBA v TBA", both sides the same id, two years away. The page applies the same
+rule to its own cached board, so a week-old result cannot flash up while the fresh one
+loads. `SPORTS_RESULT_HOURS`, `SPORTS_CRICKET_RESULT_HOURS` and `SPORTS_FIXTURE_DAYS`
+move the lines.
+
 Tapping any match opens its detail sheet. The score and the tab bar stay pinned while the
 content scrolls, in the usual iOS way:
 

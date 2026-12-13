@@ -191,6 +191,43 @@ function migratePrefs(p = {}) {
   return out;
 }
 
+/* --------------------------------------------------- what is worth showing */
+
+/**
+ * ESPN's scoreboard only carries about a day, but fixture discovery reaches
+ * much further, and a competition's unplayed rounds come back as placeholders —
+ * "TBA v TBA", both sides the same id, two years out. Neither a result from
+ * last week nor a fixture nobody has qualified for belongs on a board you
+ * glance at over breakfast.
+ */
+const RESULT_HOURS = Number(process.env.SPORTS_RESULT_HOURS || 30);
+const CRICKET_RESULT_HOURS = Number(process.env.SPORTS_CRICKET_RESULT_HOURS || 24 * 6);
+const FIXTURE_DAYS = Number(process.env.SPORTS_FIXTURE_DAYS || 16);
+
+function tooOld(ev, now = Date.now()) {
+  const at = ev && ev.date ? Date.parse(ev.date) : NaN;
+  if (!Number.isFinite(at)) return false;          // undated: leave it alone
+  if (ev.state === 'post') {
+    // A Test is dated from its first morning, so its result is still fresh four
+    // days later. A football result from the day before yesterday is not.
+    const hours = ev.sport === 'cricket' ? CRICKET_RESULT_HOURS : RESULT_HOURS;
+    return now - at > hours * 3600 * 1000;
+  }
+  if (ev.state === 'pre') return at - now > FIXTURE_DAYS * 86400000;
+  return false;                                    // never hide a live match
+}
+
+/** Both sides still to be decided: a bracket slot, not a match. */
+const unplayable = ev => {
+  const teams = (ev && ev.teams) || [];
+  if (!teams.length) return true;
+  const named = teams.filter(t => String((t || {}).name || '').trim()
+    && !/^(tba|tbc|tbd)$/i.test(String(t.name).trim()));
+  return named.length < 2;
+};
+
+const worthShowing = (ev, now = Date.now()) => !tooOld(ev, now) && !unplayable(ev);
+
 /* ------------------------------------------------------------ HTTP helper */
 
 async function getJson(url, timeoutMs = 12000) {
@@ -880,7 +917,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         });
       }
 
-      const mine = out.filter(ev => onBoard(prefs, ev));
+      const mine = out.filter(ev => onBoard(prefs, ev) && worthShowing(ev));
       const rank = { in: 0, pre: 1, post: 2 };
       mine.sort((a, b) => (rank[a.state] - rank[b.state]) || String(a.date).localeCompare(String(b.date)));
       res.json({
@@ -1022,6 +1059,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
 module.exports = {
   createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS,
+  tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor,
 };
