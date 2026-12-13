@@ -40,13 +40,13 @@ arriving, and why: off, blocked in phone settings, or iOS needing the Home Scree
 
 | Moment | Example notification |
 |---|---|
-| Goal | `⚽ Goal! CRY 0 – 2 LIV` · *Florian Wirtz 54' (assist: Bradley Barcola)* |
-| Penalty / own goal | `⚽ Penalty! CRY 1 – 3 LIV` |
+| Goal | `⚽ Goal! Crystal Palace 0-2 Liverpool` · *Florian Wirtz 54' (assist: Bradley Barcola)* |
+| Penalty / own goal | `⚽ Penalty! Crystal Palace 1-3 Liverpool` |
 | Red card | `🟥 Red card, Ronald Araujo` · *Liverpool 71'* |
 | Substitution | `🔄 Crystal Palace 60'` · *Darío Osorio replaces Quinten Timber* |
-| Kick-off | `🔴 Kick-off: LIV @ CRY` |
-| Half-time / restarts | `⏸ Halftime: CRY 0 – 1 LIV` |
-| Full time | `🏁 Full time: CRY 1 – 3 LIV` |
+| Kick-off | `🔴 Kick-off: Crystal Palace v Liverpool` |
+| Half-time / restarts | `⏸ Halftime: Crystal Palace 0-1 Liverpool` |
+| Full time | `🏁 Full time: Crystal Palace 1-3 Liverpool` |
 | Yellow card | off by default, there are a lot of them |
 | Missed penalty, VAR call | `⚠️ Penalty - Saved 63'` |
 
@@ -56,16 +56,21 @@ arriving, and why: off, blocked in phone settings, or iOS needing the Home Scree
 |---|---|
 | Wicket | `🏏 WICKET, Hugo Burdon 70 (148)` · *QLD 138/3 · Riley Meredith* |
 | Batter 50 / 100 / 150 / 200 | `💯 HUNDRED, Jack Clayton` · *104 off 142 (12x4, 1x6)* |
-| Team total past each 50 | `🏏 QLD past 150` |
+| Team total past each 50 | `🏏 Queensland past 150` |
 | Bowling haul (3/5/7/10) | `🎯 Riley Meredith, 5 wickets` |
-| First ball | `🔴 Play underway: QLD v TAS` |
-| Innings break | `🏏 2nd innings: TAS 0/0` |
-| Result | `🏁 QLD 348 & 19/0 | TAS 133 & 233` · *Queensland won by 10 wickets* |
+| First ball | `🔴 Play underway: Queensland v Tasmania` |
+| Innings break | `🏏 2nd innings: Tasmania 0/0` |
+| Result | `🏁 Queensland 348 & 19/0 | Tasmania 133 & 233` · *Queensland won by 10 wickets* |
 | Fours & sixes | off by default, a T20 would buzz 30 times |
 
 Every moment is a separate switch on the page, so you can keep goals and wickets and drop
 the rest. There is also an optional score summary every 5–60 minutes while your matches
 are live.
+
+Notifications name teams in full. A board row can afford `ARS 4-1 BOU`, because it prints
+both sides underneath with their crests; a lock screen has none of that, so it says
+`Arsenal 4-1 AFC Bournemouth`. The two come from the same function, `scoreline(ev)`, with
+the long form asked for explicitly.
 
 **One match, one notification.** When several things happen inside one poll, the most
 important leads (a goal outranks a substitution) and the rest follow as extra lines in

@@ -55,17 +55,24 @@ function classifyFootball(text = '') {
  * "Goal! Crystal Palace 0, Liverpool 1. Alexis Mac Allister (Liverpool) header..."
  * Use that rather than the scoreboard, which can lag a goal by a poll cycle.
  */
+/**
+ * ESPN's goal commentary carries the new score: "Goal! Arsenal 2, Chelsea 1."
+ * It is the quickest thing on the feed, which is why it is preferred over the
+ * scoreboard. The names are matched against the event's own so that whatever
+ * the commentary calls a side, the notification calls it what the rest of the
+ * app does.
+ */
 function scoreFromGoalText(ev, text) {
   const m = /goal!\s*(.+?)\s+(\d+),\s*(.+?)\s+(\d+)\./i.exec(text || '');
   if (!m) return null;
   const [, n1, s1, n2, s2] = m;
-  const abbr = name => {
+  const known = name => {
     const hit = ev.teams.find(t => t.name.toLowerCase() === name.trim().toLowerCase())
              || ev.teams.find(t => name.trim().toLowerCase().includes(t.name.toLowerCase()))
              || ev.teams.find(t => t.name.toLowerCase().includes(name.trim().toLowerCase()));
-    return hit ? hit.abbr : name.trim();
+    return hit ? hit.name : name.trim();
   };
-  return `${abbr(n1)} ${s1}-${s2} ${abbr(n2)}`;
+  return `${known(n1)} ${s1}-${s2} ${known(n2)}`;
 }
 
 // "Assisted by Bradley Barcola with a cross." -> "Bradley Barcola"
@@ -128,7 +135,9 @@ function diffFootball(ev, state, scoreline, keyEvents) {
       });
     } else if (kind === 'final') {
       const word = /end regular time|full-?time|match ends/i.test(k.typeText) ? 'Full time' : k.typeText;
-      alerts.push({ kind: 'final', head: `🏁 ${word}: ${scoreline}`, sub: `${ev.name} · ${league}` });
+      // The head already names both sides and the score, so repeating the
+      // fixture underneath it says nothing.
+      alerts.push({ kind: 'final', head: `🏁 ${word}: ${scoreline}`, sub: league });
     } else if (kind === 'red') {
       alerts.push({
         kind: 'red',
@@ -149,7 +158,7 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         sub: on && off ? `${on} replaces ${off} · ${league}` : (k.text || k.shortText || league),
       });
     } else if (kind === 'start') {
-      alerts.push({ kind: 'start', head: `🔴 Kick-off: ${ev.name}`, sub: `${scoreline} · ${league}` });
+      alerts.push({ kind: 'start', head: `🔴 Kick-off: ${ev.fixture || ev.name}`, sub: `${scoreline} · ${league}` });
     } else if (kind === 'break') {
       alerts.push({ kind: 'break', head: `⏸ ${k.typeText}: ${scoreline}`, sub: league });
     } else {
@@ -247,9 +256,9 @@ function diffCricket(ev, state, balls, pageCount) {
   for (const b of fresh) {
     const period = Number(b.period || 1);
     const battingId = String((b.team || {}).id || '');
-    const battingAbbr = (b.team || {}).abbreviation || (b.team || {}).displayName || '';
+    const batting = (b.team || {}).displayName || (b.team || {}).abbreviation || '';
     const teamScore = battingScore(b);
-    const line = `${battingAbbr} ${teamScore || ''}`.trim();
+    const line = `${batting} ${teamScore || ''}`.trim();
     const play = ((b.playType || {}).description || '').toLowerCase();
     const bat = b.batsman || {};
     const batName = (bat.athlete || {}).displayName || '';
@@ -258,7 +267,7 @@ function diffCricket(ev, state, balls, pageCount) {
 
     // Innings change
     if (b.periodText && st.period && b.periodText !== st.period && !seeding) {
-      alerts.push({ kind: 'innings', head: `🏏 ${b.periodText}: ${line}`, sub: `${ev.name} · ${league}` });
+      alerts.push({ kind: 'innings', head: `🏏 ${b.periodText}: ${line}`, sub: `${ev.fixture || ev.name} · ${league}` });
     }
     if (b.periodText) st.period = b.periodText;
 
@@ -297,7 +306,7 @@ function diffCricket(ev, state, balls, pageCount) {
       const mark = before === undefined ? null : crossed(TEAM_MARKS, Number(before), runs);
       st.teams[key] = runs;
       if (!seeding && mark) {
-        alerts.push({ kind: 'teamMilestone', head: `🏏 ${battingAbbr} past ${mark}`, sub: `${line} · ${ev.name} · ${league}` });
+        alerts.push({ kind: 'teamMilestone', head: `🏏 ${batting} past ${mark}`, sub: `${line} · ${ev.fixture || ev.name} · ${league}` });
       }
     }
 
