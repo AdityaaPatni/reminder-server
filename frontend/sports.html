@@ -169,6 +169,19 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .chip img{width:17px;height:17px;object-fit:contain;border-radius:3px}
 .chip .x{opacity:.75;font-size:calc(14px * var(--ts));line-height:1;margin-left:1px}
 .chip .live-n{font-size:11px;font-weight:700;color:var(--live)}
+.chip .n{font-size:calc(11px * var(--ts));font-weight:700;background:rgba(255,255,255,.26);border-radius:999px;padding:1px 6px;line-height:1.35}
+.chip.open{box-shadow:0 0 0 2px var(--accent),0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
+.cfilter{margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)}
+.cfilter .note{margin-bottom:10px}
+.tpick{display:flex;flex-direction:column}
+.tp{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border-bottom:1px solid var(--sep);font-size:calc(15px * var(--ts));color:var(--label);text-align:left}
+.tp:last-child{border-bottom:0}
+.tp:active{background:var(--fill-2)}
+.tp img{width:20px;height:20px;object-fit:contain;flex:0 0 20px}
+.tp .tpd{width:20px;height:20px;border-radius:50%;background:var(--fill);flex:0 0 20px}
+.tp span:first-of-type{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp.on span:first-of-type{font-weight:600}
+.tp .tick{flex:0 0 18px;text-align:right;color:var(--accent);font-weight:700}
 .chip.on .live-n{color:#fff;opacity:.85}
 
 .res{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 6px;border-radius:10px;border-bottom:1px solid var(--sep)}
@@ -385,6 +398,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
   color:var(--label-3);letter-spacing:.01em;pointer-events:none}
 .mrow.spoiled .chev{opacity:0}
 .belled{display:inline-flex;align-items:center;color:var(--accent);flex:0 0 auto}
+.muted-b{display:inline-flex;align-items:center;color:var(--label-2);opacity:.6;flex:0 0 auto}
 
 #ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;margin-left:-15px;width:30px;height:30px;border-radius:50%;
   background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--label-2);
@@ -808,7 +822,8 @@ function matchRow(e) {
   if (hid) row.classList.add('spoiled');
   const note = e.state === 'in' ? (e.summary || e.title || '') : (e.state === 'pre' ? (e.title || '') : (e.summary || e.title || ''));
   let inner = '<div class="mtop">' + stateChip(e) +
-    (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>' : '') +
+    (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>'
+      : !willAlert(e) ? '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>' : '') +
     (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
@@ -982,7 +997,7 @@ async function loadBoard(manual) {
     events = fresh; boardAt = data.at || new Date().toISOString();
     boardErr = null; offline = false; loadingBoard = false;
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
-    drawBoard(); syncHeaderSub(); flashChanged();
+    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh);
   } catch (e) {
     if (token !== boardToken) return;
     loadingBoard = false;
@@ -1063,6 +1078,39 @@ function showSheet(on) {
   if (on) $('#sheetClose').focus();
   else { openEvent = null; openDetail = null; clearInterval(sheetTimer); sheetTimer = null; }
 }
+// A sheet polls only while its match is live. That has to be re-decided every
+// time the match changes, not once when the sheet opens: a match you open ten
+// minutes before kick-off used to sit there for the whole game, never
+// refreshing, because it was not live at the moment you tapped it.
+function armSheet() {
+  const live = !!openEvent && openEvent.state === 'in';
+  if (live && !sheetTimer) {
+    sheetTimer = setInterval(() => { if (openEvent) loadDetail(openEvent); }, 20000);
+  } else if (!live && sheetTimer) {
+    clearInterval(sheetTimer);
+    sheetTimer = null;
+  }
+}
+
+// The board refreshes every 30 seconds whether or not a sheet is open, and it
+// already knows the new score. Handing it to the open sheet means the score
+// you are looking at changes with the one behind it, instead of waiting for
+// the sheet's own slower poll.
+function syncSheet(fresh) {
+  if (!openEvent) return;
+  const now = (fresh || []).find(x => String(x.id) === String(openEvent.id));
+  if (!now) return;
+  const was = openEvent.line + '|' + openEvent.state + '|' + (openEvent.clock || '');
+  openEvent = { ...openEvent, ...now };
+  armSheet();
+  if (was !== openEvent.line + '|' + openEvent.state + '|' + (openEvent.clock || '')) {
+    drawSheet(openEvent, openDetail);
+    // A score that moved is worth one fresh detail read: the timeline, the
+    // scorecard and the stats behind it have moved too.
+    loadDetail(openEvent);
+  }
+}
+
 // pre is a /sports/match payload the caller has already fetched, so a match
 // opened from a link does not pay for the same request twice.
 function openMatch(e, pre) {
@@ -1074,8 +1122,7 @@ function openMatch(e, pre) {
   showSheet(true);
   drawSheet(openEvent, openDetail);
   if (!pre) loadDetail(e);
-  clearInterval(sheetTimer);
-  if (e.state === 'in') sheetTimer = setInterval(() => openEvent && loadDetail(openEvent), 20000);
+  armSheet();
 }
 async function loadDetail(e) {
   try {
@@ -1083,6 +1130,7 @@ async function loadDetail(e) {
     if (!openEvent || String(openEvent.id) !== String(e.id)) return;
     openEvent = { ...e, ...d.event };
     openDetail = d;
+    armSheet();
     drawSheet(openEvent, d);
   } catch (err) {
     if (!openEvent || String(openEvent.id) !== String(e.id)) return;
@@ -1501,6 +1549,83 @@ function toggleMatchFollow(e) {
 }
 
 /* =============================== following =============================== */
+/**
+ * Mirrors the server's own rule for whether a match may buzz the phone. The
+ * board shows every match in a tournament you follow, so without this there
+ * is no way to see which of them a team filter has quietly silenced.
+ */
+function willAlert(e) {
+  if (matchFollowed(e)) return true;
+  const byTeam = (prefs.follow || {})[e.sport] || [];
+  if (byTeam.length && (e.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
+  if (e.sport === 'f1') return true;
+  const picked = ((prefs.teams || {})[e.league] || []).map(String);
+  if (!picked.length) return true;
+  if ((prefs.teamMode || {})[e.league] === 'all') return true;
+  const hit = (e.teams || []).some(t => picked.includes(String(t.id)));
+  return (prefs.teamMode || {})[e.league] === 'except' ? !hit : hit;
+}
+
+// Which tournament's alert filter is showing, if any.
+let compOpen = null;
+const leagueTeams = new Map();   // league -> [{id, abbr, name, logo}]
+
+/**
+ * Following a tournament puts all of its matches on the board. This decides
+ * which of them are allowed to buzz the phone: everything by default, or only
+ * the teams picked here. Nothing is hidden either way.
+ */
+function filterPanel(league) {
+  const wrap = el('div', 'cfilter');
+  const picked = new Set((prefs.teams[league] || []).map(String));
+  const some = picked.size > 0;
+
+  wrap.appendChild(el('p', 'note', some
+    ? 'Only these teams will alert you. Every other ' + compLabel(league) + ' match still shows on your board, quietly.'
+    : 'Every ' + compLabel(league) + ' match alerts you. Pick teams below to narrow it down.'));
+
+  const list = el('div', 'tpick');
+  const teams = leagueTeams.get(league);
+  if (!teams) {
+    list.appendChild(el('p', 'note', 'Loading teams…'));
+    api('/sports/teams?league=' + encodeURIComponent(league))
+      .then(d => { leagueTeams.set(league, d.teams || []); if (compOpen === league) renderFollow(); })
+      .catch(() => { leagueTeams.set(league, []); if (compOpen === league) renderFollow(); });
+  } else if (!teams.length) {
+    list.appendChild(el('p', 'note', 'No team list for this competition, so every match alerts you.'));
+  } else {
+    teams.forEach(t => {
+      const on = picked.has(String(t.id));
+      const b = el('button', 'tp' + (on ? ' on' : ''),
+        (t.logo ? '<img src="' + esc(t.logo) + '" alt="" onerror="this.remove()">' : '<i class="tpd"></i>') +
+        '<span>' + esc(t.name || t.abbr || t.id) + '</span>' +
+        '<span class="tick">' + (on ? '✓' : '') + '</span>');
+      b.setAttribute('aria-pressed', String(on));
+      b.onclick = () => {
+        const cur = new Set((prefs.teams[league] || []).map(String));
+        if (cur.has(String(t.id))) cur.delete(String(t.id)); else cur.add(String(t.id));
+        if (cur.size) { prefs.teams[league] = [...cur]; prefs.teamMode[league] = 'only'; }
+        else { delete prefs.teams[league]; delete prefs.teamMode[league]; }
+        savePrefs(); renderFollow(); drawBoard();
+      };
+      list.appendChild(b);
+    });
+  }
+  wrap.appendChild(list);
+
+  if (some) {
+    const row = el('div', 'btnrow');
+    const clear = el('button', 'btn sec', 'Alert me about every match');
+    clear.onclick = () => {
+      delete prefs.teams[league]; delete prefs.teamMode[league];
+      savePrefs(); renderFollow(); drawBoard();
+    };
+    row.appendChild(clear);
+    wrap.appendChild(row);
+  }
+  return wrap;
+}
+
 function renderFollow() {
   // teams
   const host = $('#myTeams');
@@ -1532,15 +1657,26 @@ function renderFollow() {
     const chips = el('div', 'chips');
     prefs.leagues.forEach(id => {
       const label = compLabel(id);
-      const c = el('button', 'chip on', esc(label) + '<span class="x">✕</span>');
-      c.setAttribute('aria-label', 'Stop following ' + label);
-      c.onclick = () => {
-        prefs.leagues = prefs.leagues.filter(x => x !== id);
-        savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
+      const picked = (prefs.teams[id] || []).length;
+      const c = el('button', 'chip on' + (compOpen === id ? ' open' : ''),
+        esc(label) + (picked ? '<span class="n">' + picked + '</span>' : '') +
+        '<span class="x" data-x="1">✕</span>');
+      c.setAttribute('aria-label', label + ', choose which matches alert you');
+      c.onclick = ev => {
+        if (ev.target.dataset.x) {
+          prefs.leagues = prefs.leagues.filter(x => x !== id);
+          delete prefs.teams[id]; delete prefs.teamMode[id];
+          if (compOpen === id) compOpen = null;
+          savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
+          return;
+        }
+        compOpen = compOpen === id ? null : id;
+        renderFollow();
       };
       chips.appendChild(c);
     });
     comps.appendChild(chips);
+    if (compOpen && prefs.leagues.includes(compOpen)) comps.appendChild(filterPanel(compOpen));
   }
 
   // catalogue
@@ -2004,7 +2140,14 @@ navigator.serviceWorker?.addEventListener('message', e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) markSeen(); });
 addEventListener('online', () => { offline = false; loadBoard(); });
 addEventListener('offline', () => { offline = true; syncHeaderSub(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'scores') loadBoard(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (view === 'scores') loadBoard();
+  // Timers are throttled or stopped outright while the app is in the
+  // background, so whatever the sheet is showing after a spell on the lock
+  // screen is stale by definition.
+  if (openEvent) { loadDetail(openEvent); armSheet(); }
+});
 
 /* theme */
 // iOS exposes Dynamic Type to the web only through the -apple-system-body
@@ -2060,14 +2203,7 @@ function applyTheme(t) {
       .forEach(id => catalog.push({ id, group: 'Series', label: compLabels[id] || id }));
   } catch (_) {}
 
-  // This page follows teams and tournaments only. Older per-competition team
-  // filters are dropped so that what is on screen is what is applied; the F1
-  // driver picks stay, because position alerts are per driver.
-  const keepF1 = (prefs.teams || {})[F1_LEAGUE];
-  const hadFilters = Object.keys(prefs.teams || {}).some(k => k !== F1_LEAGUE);
-  prefs.teams = keepF1 && keepF1.length ? { [F1_LEAGUE]: keepF1 } : {};
-  prefs.teamMode = keepF1 && keepF1.length ? { [F1_LEAGUE]: 'only' } : {};
-  if (hadFilters | syncTz()) savePrefs(); else cachePrefs();
+  if (syncTz()) savePrefs(); else cachePrefs();
 
   if ('serviceWorker' in navigator) {
     try {

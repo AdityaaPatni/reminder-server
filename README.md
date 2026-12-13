@@ -142,10 +142,14 @@ Two things, and only two: **teams** and **tournaments**.
 - Both show as a chip with a ✕ to drop it, on the **Following** tab. Series running right
   now are listed there with their live match counts, then the fixed catalogue, then a box
   for any other ESPN competition id.
-- The older per-competition team filters (*only these* / *all except these*) are gone: a
-  tournament you follow means every match in it. Any filter left over from that era is
-  cleared on load, so what is on screen is what is applied. Picking **F1 drivers** stays,
-  on the Alerts tab, because position alerts are per driver.
+- Tapping a tournament chip opens **who may interrupt you**. By default every match in
+  that competition alerts you; pick teams inside it and only those do. The rest stay on
+  your board, live and up to date, with a struck-through bell on the row — so a
+  tournament can be something you watch without being something that buzzes. Being on
+  the board and being allowed to alert are two separate questions in the server, which
+  is what makes that possible: a muted match still keeps its league polled, because a
+  score you can see has to be a score that is current.
+- Picking **F1 drivers** is on the Alerts tab, because position alerts are per driver.
 - Moment switches are per sport, and a sport's switches only appear once you follow
   something in it.
 - Choices are kept in the browser as well as on the server, so they survive a reload even
@@ -228,9 +232,10 @@ load so travel and daylight saving take care of themselves. `follow` is competit
 wherever they play. `matches` is a one-off follow of a single match — it carries its
 league so the poller knows which scoreboard to ask, it outranks every other filter, and
 the server drops an entry after seven days in case a client never cleans up (the page
-clears its own two hours after full time). `teams`/`teamMode` still accept a
-per-competition shortlist from any client that sends one, but the page uses them only to
-pick F1 drivers.
+clears its own two hours after full time). `teams`/`teamMode` are the per-competition
+alert shortlist: `teams[league]` holds the ids and `teamMode[league]` is `only` or
+`except`. They never remove a match from `/sports/my-board` — that is `onBoard()` — they
+only decide what `notifies()` lets through to a push.
 
 `/sports/match` returns, for football, `{ event, timeline, lineups, stats, form }`:
 ESPN key events with the clock, both XIs with their formation and who came on or off,
@@ -330,7 +335,12 @@ content scrolls, in the usual iOS way:
   the one that counted picked out, and the session's fastest lap in the usual purple.
   Retirements show the lap they stopped on.
 
-A live match refreshes its sheet every 20 seconds, keeping your place and your tab.
+A live match refreshes its sheet every 20 seconds, keeping your place and your tab, and
+the board hands the sheet each new score as it arrives rather than making it wait for
+its own turn. Whether to poll at all is re-decided every time the match changes, not
+once when the sheet opens, so a match you open ten minutes before kick-off follows the
+whole game instead of sitting at the teamsheet. Coming back from the lock screen
+refreshes whatever is on screen, because background timers are throttled or stopped.
 
 **Alert me about this match.** The bell in the sheet's header follows one match on its
 own, whatever else you follow — a final you care about on a channel you otherwise ignore.

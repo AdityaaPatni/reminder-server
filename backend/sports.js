@@ -525,7 +525,13 @@ async function leagueTeams(leagueId) {
     const json = await getJson(`${ESPN}/${leagueId}/teams`);
     const list = (((json.sports || [])[0] || {}).leagues || [])[0] || {};
     teams = (list.teams || []).map(w => w.team || w)
-      .map(t => ({ id: String(t.id), abbr: t.abbreviation || t.shortDisplayName || '', name: t.displayName || t.name, logo: t.logo || '' }));
+      // /teams spells the crest logos[], the same way a match summary does.
+      .map(t => ({
+        id: String(t.id),
+        abbr: t.abbreviation || t.shortDisplayName || '',
+        name: t.displayName || t.name,
+        logo: t.logo || (((t.logos || [])[0] || {}).href) || '',
+      }));
   } catch { teams = []; }
 
   if (!teams.length) {
@@ -592,21 +598,39 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     return [...set];
   }
 
-  function follows(prefs, ev) {
-    // A match followed by hand outranks every other filter.
+  /** Followed outright: by hand, by team, or by the competition it is in. */
+  function onBoard(prefs, ev) {
     if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
     const byTeam = (prefs.follow || {})[ev.sport] || [];
     if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
-    if (!(prefs.leagues || []).includes(ev.league)) return false;
+    return (prefs.leagues || []).includes(ev.league);
+  }
+
+  /**
+   * Whether a match is allowed to interrupt you, which is a narrower question
+   * than whether it belongs on your board. Following a competition puts every
+   * one of its matches on the board; a team filter inside that competition
+   * decides which of them are worth a buzz, and silences the rest without
+   * hiding them.
+   */
+  function notifies(prefs, ev) {
+    if (!onBoard(prefs, ev)) return false;
+    // Followed by hand, or a team you follow everywhere: always worth a buzz.
+    if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
+    const byTeam = (prefs.follow || {})[ev.sport] || [];
+    if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
     if (ev.sport === 'f1') return true;            // a session involves every driver
-    const picked = (prefs.teams || {})[ev.league] || [];
-    const mode = (prefs.teamMode || {})[ev.league] || (picked.length ? 'only' : 'all');
-    if (mode === 'all' || !picked.length) return true;
-    const hit = ev.teams.some(t => picked.includes(t.id));
+    const picked = ((prefs.teams || {})[ev.league] || []).map(String);
+    if (!picked.length) return true;
+    const mode = (prefs.teamMode || {})[ev.league] || 'only';
+    if (mode === 'all') return true;
+    const hit = (ev.teams || []).some(t => picked.includes(String(t.id)));
     return mode === 'except' ? !hit : hit;
   }
 
-  const anyoneFollows = ev => activeSubs().some(([, prefs]) => follows(prefs, ev));
+  // A league is worth polling if the match is on anyone's board, muted or not:
+  // a score you can see has to be a score that is kept up to date.
+  const anyoneFollows = ev => activeSubs().some(([, prefs]) => onBoard(prefs, ev));
 
   /** Does this subscriber want this particular alert? */
   function wants(prefs, ev, alert) {
@@ -735,7 +759,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       for (const [userId, prefs, rec] of activeSubs()) {
         const mine = [];
         for (const { ev, alerts } of perEvent) {
-          if (!follows(prefs, ev)) continue;
+          if (!notifies(prefs, ev)) continue;
           const keep = alerts.filter(a => wants(prefs, ev, a));
           if (keep.length) mine.push({ ev, alerts: keep });
         }
@@ -780,7 +804,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
         const every = Number(prefs.digestMinutes || 0);
         if (every > 0 && (!rec.lastDigest || Date.now() - rec.lastDigest >= every * 60 * 1000)) {
-          const live = liveFollowed.filter(ev => follows(prefs, ev));
+          const live = liveFollowed.filter(ev => notifies(prefs, ev));
           if (live.length) {
             const one = live.length === 1 ? live[0] : null;
             const ok = await send(userId, {
@@ -1017,7 +1041,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         });
       }
 
-      const mine = out.filter(ev => follows(prefs, ev));
+      const mine = out.filter(ev => onBoard(prefs, ev));
       const rank = { in: 0, pre: 1, post: 2 };
       mine.sort((a, b) => (rank[a.state] - rank[b.state]) || String(a.date).localeCompare(String(b.date)));
       res.json({
@@ -1157,7 +1181,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     app.post('/sports/poll-now', async (_req, res) => res.json({ ok: true, ...(await poll()) }));
   }
 
-  return { register, start, poll, leagueEvents, leagueTeams, status: () => ({ live: lastLiveCount }) };
+  return {
+    register, start, poll, leagueEvents, leagueTeams,
+    status: () => ({ live: lastLiveCount }),
+    __onBoard: onBoard, __notifies: notifies,
+  };
 }
 
 module.exports = {
