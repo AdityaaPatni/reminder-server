@@ -157,12 +157,15 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-The whole app is about **134 KB on disk, and 57 KB over the wire** once gzipped — of
-which 25 KB is the two PNG icons: one HTML file (29 KB gzipped), one 5.8 KB service
-worker, a manifest and those icons. There is no app store
-download, no framework and no bundle. The service worker deliberately caches nothing, so
-it never grows and never serves you a stale page. Adding it to the Home Screen stores a
-shortcut, not an application.
+An iPhone fetches about **70 KB**: one HTML file (29 KB gzipped), a 5.8 KB service
+worker, a manifest, and a single 35 KB icon. The icon set on disk is larger — four PNGs
+of 35, 38, 165 and 224 KB, at 180, 192 and 512 px plus an Android maskable variant — but
+a device only ever asks for the size it needs, so the rest never crosses the wire. The
+artwork is a photographic gradient: quantising it to a 256-colour palette halves every
+file, but it dithers the navy and loses the glow under the pill, so it stays full
+colour. There is no app store download, no framework and no bundle. The service worker
+deliberately caches nothing, so it never grows and never serves you a stale page.
+Adding it to the Home Screen stores a shortcut, not an application.
 
 ### How "real time" works
 

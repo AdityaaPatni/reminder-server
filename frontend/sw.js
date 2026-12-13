@@ -3,7 +3,7 @@
    tens of KB on the phone and never serves a stale page. The one thing it does keep
    is two scratch values: who this install is, and how many alerts are unread. */
 
-const ICON = '/icon-192.png';
+const ICON = '/scores-192.png';
 const CFG = 'sports-cfg';
 const UID_URL = '/__uid';
 const BADGE_URL = '/__badge';

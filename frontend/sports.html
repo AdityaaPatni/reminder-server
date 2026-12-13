@@ -18,8 +18,8 @@ try {
 <meta name="apple-mobile-web-app-title" content="Scores">
 <title>Live Scores</title>
 <link rel="manifest" href="sports-manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="scores-180.png">
+<link rel="icon" href="scores-192.png">
 <style>
 /* Layout: native iOS sports app — blurred large-title header, grouped inset cards
    in one scrolling column, fixed bottom tab bar, slide-up detail sheet. */
@@ -2205,6 +2205,7 @@ function applyTheme(t) {
 
   if (syncTz()) savePrefs(); else cachePrefs();
 
+  let pushErr = '';
   if ('serviceWorker' in navigator) {
     try {
       const r = await ensureSW();
@@ -2216,9 +2217,18 @@ function applyTheme(t) {
         subscribed = true;
         tellWorker(r);
       }
-    } catch (_) {}
+    } catch (e) { pushErr = (e && e.message) || String(e); }
   }
   if (subscribed) pushOn(true, '<span class="note ok">Updates are on.</span> You can close the app.');
+  // The server keeps its subscriber list on a disk that a redeploy wipes, so a
+  // phone registered yesterday can be a stranger today. Opening the app
+  // re-registers it, and that is usually the end of it — but when the attempt
+  // itself fails there is nothing to see, and silence looks exactly like
+  // working. Say so instead.
+  else if (Notification.permission === 'granted') {
+    pushOn(false, '<span class="note bad">This phone is not registered with the server' +
+      (pushErr ? ': ' + esc(pushErr) : '') + '.</span> Your choices are kept — tap below to reconnect.');
+  }
 
   // Catalogue, server prefs and the subscription have all landed by here.
   markSeen();
