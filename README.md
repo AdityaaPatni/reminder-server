@@ -7,11 +7,11 @@ It now does two things:
 
 | Path | What it is |
 |---|---|
-| `/sports.html` | **Live Scores**, real-time cricket, football & F1 updates as notifications |
+| `/sports.html` | **Live Scores**, real-time cricket & football updates as notifications |
 | `/` | Penalty Kings (the game) |
 | `/health` | status check |
 
-## Live cricket, football & F1 updates
+## Live cricket & football updates
 
 Open `https://<your-app>.onrender.com/sports.html`, pick the leagues (and optionally the
 exact teams) you care about, choose which moments should buzz, and tap **Turn on live
@@ -63,21 +63,6 @@ arriving, and why: off, blocked in phone settings, or iOS needing the Home Scree
 | Result | `🏁 QLD 348 & 19/0 | TAS 133 & 233` · *Queensland won by 10 wickets* |
 | Fours & sixes | off by default, a T20 would buzz 30 times |
 
-**Formula 1**
-
-A Grand Prix weekend is five sessions (FP1–FP3, Qualifying, Race) and each is tracked
-separately, so you can take the race and ignore practice.
-
-| Moment | Example notification |
-|---|---|
-| Session start | `🏁 Heineken Las Vegas GP · Race underway` |
-| Lead change | `🔴 New leader: Lando Norris` · *lap 24* |
-| Your drivers' positions | `⬇️ M. Verstappen P3` · *was P1 · lap 24* |
-| Result | `🏆 Lando Norris wins` · *1. L. Norris 2. M. Verstappen 3. I. Hadjar* |
-| Qualifying / practice | `🏆 … takes pole`, `⏱️ … fastest in FP1` (practice off by default) |
-
-Position alerts only fire for drivers you pick, all 20 moving around would be unusable.
-
 Every moment is a separate switch on the page, so you can keep goals and wickets and drop
 the rest. There is also an optional score summary every 5–60 minutes while your matches
 are live.
@@ -107,7 +92,7 @@ phone woken promptly; everything else is `normal`. Each carries a TTL — fiftee
 for live moments, an hour for a result — because a goal that arrives an hour late is
 worse than one that never arrives. Each also carries a `Topic` keyed to the match, so if
 the push service has an older update for that match still queued, it replaces it rather
-than delivering both. Yellow cards, boundaries, substitutions and driver positions are
+than delivering both. Yellow cards, boundaries and substitutions are
 delivered `silent`: they appear, they do not buzz.
 
 **Quiet hours.** An overnight pause, set in whole hours on the Alerts tab. The server
@@ -138,7 +123,7 @@ Two things, and only two: **teams** and **tournaments**.
 
 - A **team** brings its matches wherever they are, so you never have to know which
   competition a tour or a World Cup sits in.
-- A **tournament** brings every match in it. Formula 1 is followed this way.
+- A **tournament** brings every match in it.
 - Both show as a chip with a ✕ to drop it, on the **Following** tab. Series running right
   now are listed there with their live match counts, then the fixed catalogue, then a box
   for any other ESPN competition id.
@@ -149,7 +134,6 @@ Two things, and only two: **teams** and **tournaments**.
   the board and being allowed to alert are two separate questions in the server, which
   is what makes that possible: a muted match still keeps its league polled, because a
   score you can see has to be a score that is current.
-- Picking **F1 drivers** is on the Alerts tab, because position alerts are per driver.
 - Moment switches are per sport, and a sport's switches only appear once you follow
   something in it.
 - Choices are kept in the browser as well as on the server, so they survive a reload even
@@ -157,7 +141,7 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-An iPhone fetches about **70 KB**: one HTML file (29 KB gzipped), a 5.8 KB service
+An iPhone fetches about **70 KB**: one HTML file (30 KB gzipped), a 5.8 KB service
 worker, a manifest, and a single 35 KB icon. The icon set on disk is larger — four PNGs
 of 35, 38, 165 and 224 KB, at 180, 192 and 512 px plus an Android maskable variant — but
 a device only ever asks for the size it needs, so the rest never crosses the wire. The
@@ -175,7 +159,6 @@ Two tiers of data from [ESPN's public feed](https://site.api.espn.com) (no API k
    scheduled → live → finished transitions.
 2. **Detail feed**: one request per *live* match, football `keyEvents` (scorers, cards,
    subs) and cricket ball-by-ball (wickets, every batter's running total, bowler figures).
-   F1 reads its timing from a third feed, the core API, a request per car.
 
 Polling runs **every 20 seconds while a followed match is live** and drops to every 3
 minutes when nothing is on, so an idle day costs almost nothing. End to end you should see
@@ -196,13 +179,11 @@ FIFA World Cup + UEFA qualifying, AFCON, Indian Super League, MLS, Liga MX.
 Cricket: IPL, ICC Cricket World Cup, Champions Trophy, Big Bash, Sheffield Shield,
 Ranji Trophy, County Championship, T20 Blast.
 
-Motorsport: Formula 1.
-
 Beyond that fixed list, every cricket and football competition ESPN currently runs is
 discovered automatically, roughly 28 cricket competitions on a normal day, most of them
 bilateral tours and domestic series.
 
-No NBA, NFL, NHL or MLB, deliberate. Any other ESPN cricket, football or racing
+No NBA, NFL, NHL or MLB, deliberate. Any other ESPN cricket or football
 competition can be added in the page's **Other ESPN league** box using the id from its
 scoreboard URL, e.g. `cricket/8082` or `soccer/bra.1`.
 
@@ -227,8 +208,8 @@ POST /sports/poll-now                   force a poll cycle
 ```
 
 `prefs` is `{ leagues: [...], follow: { cricket: [teamId], football: [teamId] },
-matches: [{ id, league, at }], teams: { 'racing/f1': [driverId] },
-teamMode: { 'racing/f1': 'only' }, football: {...}, cricket: {...}, f1: {...},
+matches: [{ id, league, at }], teams: { '<league>': [teamId] },
+teamMode: { '<league>': 'only' }, football: {...}, cricket: {...},
 digestMinutes, hideScores, quiet: { on, from, to }, tz }`. `quiet` is in whole local
 hours and `tz` is what `getTimezoneOffset()` reports, refreshed by the page on every
 load so travel and daylight saving take care of themselves. `follow` is competition-agnostic: those teams are tracked
@@ -249,28 +230,11 @@ bowling (overs, maidens, runs, wickets, economy) per innings, with run rate, the
 partnerships, and the projected or required rate while an innings is live. One `/summary`
 call feeds all of that.
 
-For F1 it returns `{ event, f1 }`. The site API has no `/summary` for motorsport at all,
-which is why a session used to be a bare list of names in finishing order. The detail is
-on ESPN's *core* API instead, and only one car at a time: a list of the competitors, then
-each car's statistics behind its own `$ref`. So `/sports/match` fans out — eight requests
-in flight at once, about 300 ms for a 22-car grid — and returns the gap, the total time,
-the laps, the pit stops, the fastest lap and the points for a race, Q1/Q2/Q3 for
-qualifying, and the best lap for practice, each row keyed by the competitor id the
-scoreboard already carries so the two join without guessing. A finished session is cached
-for ten minutes and a live one for twenty seconds, because that grid is 23 requests.
-
-Classifying the back of the field takes one more call, and only for the cars that need
-it. ESPN's `behindLaps` is set both for a car still circulating a lap down and for one
-that stopped on lap three, so it cannot tell a lapped runner from a retirement; only the
-competitor's status can. That status is fetched just for the cars off the lead lap —
-often none — which is how P18 shows "+1 lap" and P20 shows "OUT, lap 36".
-
 A match only sits on its league's scoreboard for about a day, but the summary outlives it,
 and it carries the same header the scoreboard would have given. So when an id is not on
 the board, the event is rebuilt from that header instead of 404ing, and last night's
-result still opens with its line-ups, its stats and its scorecard intact. Only F1 cannot
-do this: ESPN publishes no summary endpoint for it at all, so a session that has rolled
-off the board is genuinely gone. The two feeds spell a crest differently — `logo` on the
+result still opens with its line-ups, its stats and its scorecard intact. The two feeds
+spell a crest differently — `logo` on the
 scoreboard, `logos[]` on the summary — and both are read, or a rebuilt match would lose
 its badges.
 
@@ -283,18 +247,14 @@ scorecard with blank rows. ESPN's own quirks are smoothed over on the way out: `
 arrives as `52.5` but `passPct` as `0.8`, pass accuracy is recomputed from the raw pass
 counts, and `48.3` overs means 48 overs and 3 balls, not 48.3.
 
-Three ESPN bases are in play, and which one holds what is not guessable: the scoreboards
-and summaries on `site.api.espn.com/apis/site/v2`, the standings on
-`site.api.espn.com/apis/v2`, and everything F1 beyond the running order on
-`sports.core.api.espn.com/v2`.
+Two ESPN bases are in play, and which one holds what is not guessable: the scoreboards
+and summaries on `site.api.espn.com/apis/site/v2`, and the standings on
+`site.api.espn.com/apis/v2`.
 
-`/sports/standings` works for all three sports off the `apis/v2` base. It returns every
-group, so Formula 1 gives both the drivers' and the constructors' championships, and the
-stat names are
-normalised across sports (football says `wins`, cricket says `matchesWon`, F1 says
-`championshipPts`).
-Each sport block holds one boolean per moment; the F1 block also holds one per session
-type (`race`, `sprint`, `qualifying`, `practice`). Older flat `events` prefs, and leagues
+`/sports/standings` works for both sports off the `apis/v2` base. It returns every
+group, and the stat names are
+normalised across sports (football says `wins`, cricket says `matchesWon`).
+Each sport block holds one boolean per moment. Older flat `events` prefs, and leagues
 from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
@@ -312,11 +272,11 @@ follow whichever is active.
 
 Real crests everywhere ESPN publishes them: both sides of every match row, the detail
 header, each line of the football timeline, the cricket innings rows, the team search and
-the followed-team chips. F1 rows and driver chips carry the driver's national flag.
+the followed-team chips.
 
 The board paints immediately from the last cached response and then refreshes, so opening
 the app never shows a blank screen. A score that changes while you are looking flashes its
-row, and a goal, a wicket or a new race leader also raises a small banner above the tab
+row, and a goal or a wicket also raises a small banner above the tab
 bar. Everything else stays quiet, because a cricket score ticks over on nearly every ball.
 
 Tapping any match opens its detail sheet. The score and the tab bar stay pinned while the
@@ -332,11 +292,6 @@ content scrolls, in the usual iOS way:
   chase line ("Need 16 from 9 balls, at 10.67 an over") while it is live. Commentary opens with an over-by-over momentum chart, read
   off the running total so byes and wides count the way the scoreboard counts them, with
   wickets marked in red.
-- **Formula 1** — Classification and Championship (drivers and constructors).
-  Classification is a full timing screen: team colour, car number and constructor, the
-  gap to the leader, pit stops and points after a race, all three qualifying runs with
-  the one that counted picked out, and the session's fastest lap in the usual purple.
-  Retirements show the lap they stopped on.
 
 A live match refreshes its sheet every 20 seconds, keeping your place and your tab, and
 the board hands the sheet each new score as it arrives rather than making it wait for

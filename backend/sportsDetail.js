@@ -631,7 +631,7 @@ async function standings(leagueId) {
           return {
             rank: Number(statOf(s, 'rank')) || i + 1,
             ...teamBits(who),
-            // Football says wins, cricket says matchesWon, F1 says championshipPts.
+            // Football says wins, cricket says matchesWon.
             played: statOf(s, 'gamesPlayed', 'matchesPlayed'),
             win: statOf(s, 'wins', 'matchesWon'),
             draw: statOf(s, 'ties', 'matchesTied'),
@@ -767,16 +767,6 @@ function cardFromBalls(items) {
   return out;
 }
 
-/* ================================================================ F1 ===== */
-
-/**
- * Formula 1 is the odd one out. There is no /summary for it on the site API,
- * which is why a session used to show nothing but the finishing order. The
- * core API does have the detail, but one request per car: a list of the
- * competitors, then each car's statistics behind its own $ref.
- */
-const ESPN_CORE = 'https://sports.core.api.espn.com/v2/sports/racing/leagues';
-
 /** Runs the jobs a few at a time, so a 22-car grid is not 22 sockets at once. */
 async function pooled(items, width, fn) {
   const out = new Array(items.length);
@@ -787,99 +777,9 @@ async function pooled(items, width, fn) {
   return out;
 }
 
-const F1_FIELDS = [
-  'place', 'totalTime', 'behindTime', 'behindLaps', 'lapsCompleted', 'lapsLead', 'pitsTaken',
-  'fastestLap', 'fastestLapNum', 'championshipPts',
-  'qual1TimeMS', 'qual2TimeMS', 'qual3TimeMS',
-];
-
-// A qualifying time of exactly 0.000 means the car never set one in that
-// segment, not that it went round in no time.
-const lapTime = v => (!v || /^0?[.:]?0+(\.0+)?$/.test(String(v).trim()) ? '' : String(v));
-
-/**
- * The classification for one session: gap, laps, pit stops and the fastest
- * lap after a race; Q1, Q2 and Q3 after qualifying; the best lap after
- * practice. Keyed by competitor id, which is what the scoreboard's driver
- * rows carry, so the caller can join the two without guessing.
- */
-async function f1Session(leagueId, eventId, compId) {
-  const base = `${ESPN_CORE}/${leagueId.split('/')[1] || 'f1'}/events/` +
-    `${encodeURIComponent(eventId)}/competitions/${encodeURIComponent(compId)}/competitors`;
-  const list = await getJson(`${base}?limit=40`);
-  const items = (list || {}).items || [];
-  if (!items.length) return null;
-
-  const rows = await pooled(items, 8, async it => {
-    const ref = String(it.$ref || '').split('?')[0] || `${base}/${it.id}`;
-    const stat = {};
-    try {
-      const js = await getJson(ref + '/statistics');
-      for (const c of (((js || {}).splits || {}).categories || [])) {
-        for (const x of (c.stats || [])) if (F1_FIELDS.includes(x.name)) stat[x.name] = x.displayValue;
-      }
-    } catch (_) { /* a car with no statistics is still on the grid */ }
-
-    const laps = Number(stat.lapsCompleted || 0);
-    return {
-      ref,
-      id: String(it.id || ''),
-      order: Number(it.order || 0),
-      car: String((it.vehicle || {}).number || ''),
-      make: (it.vehicle || {}).manufacturer || '',
-      colour: (it.vehicle || {}).teamColor || '',
-      winner: it.winner === true,
-      laps,
-      time: lapTime(stat.totalTime),
-      gap: stat.behindTime || '',
-      led: Number(stat.lapsLead || 0),
-      down: Number(stat.behindLaps || 0),
-      pits: stat.pitsTaken === undefined ? null : Number(stat.pitsTaken),
-      fastest: lapTime(stat.fastestLap),
-      fastestLap: Number(stat.fastestLapNum || 0),
-      points: stat.championshipPts === undefined ? null : Number(stat.championshipPts),
-      q1: lapTime(stat.qual1TimeMS),
-      q2: lapTime(stat.qual2TimeMS),
-      q3: lapTime(stat.qual3TimeMS),
-    };
-  });
-
-  rows.sort((a, b) => (a.order || 99) - (b.order || 99));
-
-  const kind = rows.some(r => r.q1 || r.q2 || r.q3) ? 'quali'
-    : rows.some(r => r.pits !== null) ? 'race'
-    : 'practice';
-
-  // Only in a race does a lap count mean distance covered. In qualifying and
-  // practice it is laps run, so a driver who did nine is not nine laps down.
-  const full = kind === 'race' ? Math.max(0, ...rows.map(r => r.laps)) : 0;
-
-  // behindLaps is set for anyone off the lead lap, and that covers both a car
-  // still running a lap down and a car that stopped on lap three, so it cannot
-  // tell them apart. Only the status says which, and it costs a request a car,
-  // so it is asked for exactly the cars in question — often none at all.
-  const off = kind === 'race' ? rows.filter(r => r.down > 0 || (!r.time && r.laps < full)) : [];
-  await pooled(off, 8, async r => {
-    try {
-      const js = await getJson(r.ref + '/status');
-      r.status = ((js || {}).type || {}).description || '';
-    } catch (_) { r.status = ''; }
-  });
-
-  for (const r of rows) {
-    delete r.ref;
-    const gone = /retir|accident|collis|withdraw|dns|dnf|disqual/i.test(r.status || '');
-    r.out = kind === 'race' && (gone || (!r.status && !r.time && !!full && r.laps < full));
-    r.lapped = kind === 'race' && !r.out ? (r.down || (r.time && r.laps < full ? full - r.laps : 0)) : 0;
-    if (kind !== 'race') { r.points = null; r.pits = null; r.led = 0; r.down = 0; r.status = ''; }
-  }
-
-  return { kind, laps: full, rows };
-}
-
 module.exports = {
   footballKeyEvents, keyEventsFrom, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
   matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
-  oversToDecimal, f1Session, cricketAllBalls, cardFromBalls,
+  oversToDecimal, cricketAllBalls, cardFromBalls,
 };

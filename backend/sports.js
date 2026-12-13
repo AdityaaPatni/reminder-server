@@ -53,7 +53,6 @@ const LEAGUES = [
   { id: 'cricket/8052',            group: 'Cricket',         label: 'County Championship' },
   { id: 'cricket/8053',            group: 'Cricket',         label: 'T20 Blast (ENG)' },
 
-  { id: 'racing/f1',               group: 'Formula 1',       label: 'Formula 1' },
 ];
 
 const LEAGUE_BY_ID = new Map(LEAGUES.map(l => [l.id, l]));
@@ -62,7 +61,6 @@ const labelFor = id => (LEAGUE_BY_ID.get(id) || {}).label || DISCOVERED_LABELS.g
 const sportOf = leagueId => {
   const s = String(leagueId);
   if (s.startsWith('cricket/')) return 'cricket';
-  if (s.startsWith('racing/')) return 'f1';
   return 'football';
 };
 
@@ -76,15 +74,13 @@ const normLeagueName = n => String(n || '')
 
 const FOOTBALL_KINDS = ['start', 'goal', 'red', 'yellow', 'sub', 'break', 'other', 'final'];
 const CRICKET_KINDS = ['start', 'wicket', 'batterMilestone', 'teamMilestone', 'bowlerMilestone', 'boundary', 'innings', 'final'];
-const F1_KINDS = ['start', 'lead', 'driverPosition', 'final'];
-const F1_SESSIONS = ['race', 'sprint', 'qualifying', 'practice'];
 
 // When several moments land in the same poll cycle, the most important one gets
 // the notification title; the rest go in a second, quieter one.
 const PRIORITY = {
   goal: 100, red: 90, final: 85, wicket: 80, batterMilestone: 70, bowlerMilestone: 65,
   teamMilestone: 60, other: 55, lead: 52, start: 50, innings: 45, sub: 40, break: 35,
-  driverPosition: 30, boundary: 20, yellow: 15,
+  boundary: 20, yellow: 15,
 };
 
 /* ---------------------------------------------------------- delivery ---- */
@@ -94,7 +90,6 @@ const SHEET_TAB = {
   batterMilestone: 'card', bowlerMilestone: 'card', teamMilestone: 'card', final: 'card',
 };
 function tabFor(ev, kind) {
-  if (ev.sport === 'f1') return 'order';
   if (ev.sport === 'cricket') return SHEET_TAB[kind] || 'comm';
   return 'timeline';
 }
@@ -106,7 +101,7 @@ const matchUrl = (ev, kind) => '/sports.html?i=' + encodeURIComponent(ev.id) +
 // that arrives an hour late is worse than one that never arrives.
 const URGENT = new Set(['goal', 'red', 'final', 'wicket', 'lead', 'start']);
 // Shown, but without a buzz: these are worth a glance, not an interruption.
-const LOWKEY = new Set(['yellow', 'boundary', 'driverPosition', 'sub']);
+const LOWKEY = new Set(['yellow', 'boundary', 'sub']);
 const deliveryFor = kind => ({
   urgency: URGENT.has(kind) ? 'high' : 'normal',
   TTL: kind === 'final' ? 3600 : URGENT.has(kind) ? 900 : 600,
@@ -141,7 +136,6 @@ const DEFAULT_PREFS = {
   teams: {},
   football: { start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
   cricket: { start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
-  f1: { start: true, lead: true, driverPosition: true, final: true, race: true, sprint: true, qualifying: true, practice: false },
   teamMode: {},                              // league -> 'all' | 'only' | 'except'
   follow: { cricket: [], football: [] },     // team ids followed across every competition
   matches: [],                               // one-off { id, league, at } follows
@@ -158,7 +152,6 @@ function migratePrefs(p = {}) {
     ...p,
     football: { ...DEFAULT_PREFS.football, ...(p.football || {}) },
     cricket: { ...DEFAULT_PREFS.cricket, ...(p.cricket || {}) },
-    f1: { ...DEFAULT_PREFS.f1, ...(p.f1 || {}) },
     teamMode: { ...(p.teamMode || {}) },
     follow: {
       cricket: [...((p.follow || {}).cricket || [])].map(String),
@@ -177,7 +170,7 @@ function migratePrefs(p = {}) {
       .map(m => (m && typeof m === 'object'
         ? { id: String(m.id || ''), league: String(m.league || ''), at: Number(m.at || 0) }
         : null))
-      .filter(m => m && m.id && /^(soccer|cricket|racing)\//.test(m.league))
+      .filter(m => m && m.id && /^(soccer|cricket)\//.test(m.league))
       .filter(m => !m.at || Date.now() - m.at < 7 * 24 * 60 * 60 * 1000)
       .slice(0, 50),
   };
@@ -187,8 +180,14 @@ function migratePrefs(p = {}) {
     out.cricket = { ...out.cricket, start: e.start !== false, wicket: e.score !== false, innings: e.period !== false, final: e.final !== false };
   }
   delete out.events;
-  // Drop leagues from the old multi-sport catalogue (NBA, NFL, ...).
-  out.leagues = (out.leagues || []).filter(id => /^(soccer|cricket|racing)\//.test(id));
+  delete out.f1;
+  // Drop leagues from sports no longer covered (NBA, NFL, Formula 1, ...), and
+  // the per-league team filters that went with them.
+  out.leagues = (out.leagues || []).filter(id => /^(soccer|cricket)\//.test(id));
+  for (const key of ['teams', 'teamMode']) {
+    out[key] = Object.fromEntries(Object.entries(out[key] || {})
+      .filter(([league]) => /^(soccer|cricket)\//.test(league)));
+  }
   return out;
 }
 
@@ -254,57 +253,6 @@ function normalizeEvent(leagueId, ev) {
   };
 }
 
-// A Grand Prix weekend is one ESPN event holding several sessions (FP1..Race).
-// Each session becomes its own entry, because each starts, runs and finishes.
-function sessionKind(abbr = '') {
-  const a = String(abbr).toLowerCase();
-  if (/^fp|practice/.test(a)) return 'practice';
-  if (/^sq|sprint q/.test(a)) return 'sprint';
-  if (/sprint|^sr$/.test(a)) return 'sprint';
-  if (/^q|qual/.test(a)) return 'qualifying';
-  return 'race';
-}
-
-const SESSION_LABEL = { practice: 'Practice', qualifying: 'Qualifying', sprint: 'Sprint', race: 'Race' };
-
-function normalizeF1(leagueId, ev) {
-  const gp = ev.shortName || ev.name || 'Grand Prix';
-  return (ev.competitions || []).map(comp => {
-    const st = comp.status || {};
-    const type = st.type || {};
-    const abbr = (comp.type || {}).abbreviation || '';
-    const kind = sessionKind(abbr);
-    const drivers = (comp.competitors || []).map(c => ({
-      id: String(c.id || (c.athlete || {}).id || ''),
-      name: (c.athlete || {}).displayName || (c.athlete || {}).fullName || '?',
-      short: (c.athlete || {}).shortName || (c.athlete || {}).displayName || '?',
-      flag: ((c.athlete || {}).flag || {}).href || '',
-      order: Number(c.order || 0),
-      winner: c.winner === true || c.winner === 'true',
-    })).sort((a, b) => a.order - b.order);
-
-    return {
-      id: `${ev.id}.${comp.id}`,
-      league: leagueId,
-      leagueLabel: labelFor(leagueId),
-      sport: 'f1',
-      session: kind,
-      sessionLabel: abbr || SESSION_LABEL[kind],
-      name: `${gp} · ${abbr || SESSION_LABEL[kind]}`,
-      circuit: (ev.circuit || {}).fullName || '',
-      date: comp.startDate || comp.date || ev.date || null,
-      state: type.state || 'pre',
-      desc: type.description || '',
-      detail: type.shortDetail || type.detail || type.description || '',
-      clock: '',
-      period: Number(st.period || 0),            // lap number during a race
-      summary: '',
-      teams: [],
-      drivers,
-    };
-  });
-}
-
 async function fetchLeague(leagueId) {
   const json = await getJson(`${ESPN}/${leagueId}/scoreboard`);
   // A scoreboard names itself. Without this, a discovered series shows as its
@@ -312,7 +260,6 @@ async function fetchLeague(leagueId) {
   const own = ((json.leagues || [])[0] || {}).name;
   if (own && !LEAGUE_BY_ID.has(leagueId)) DISCOVERED_LABELS.set(leagueId, own);
   const events = (json.events || []).filter(ev => ev && ev.id);
-  if (sportOf(leagueId) === 'f1') return events.flatMap(ev => normalizeF1(leagueId, ev));
   return events.map(ev => normalizeEvent(leagueId, ev)).filter(ev => ev.teams.length >= 2);
 }
 
@@ -328,19 +275,7 @@ async function leagueEvents(leagueId, maxAgeMs = 20000) {
 
 /* -------------------------------------------------------------- wording */
 
-function podium(ev) {
-  const top = (ev.drivers || []).filter(d => d.order > 0).slice(0, 3);
-  if (!top.length) return ev.circuit || '';
-  return top.map((d, i) => `${i + 1}. ${d.short}`).join('  ');
-}
-
 function scoreline(ev) {
-  if (ev.sport === 'f1') {
-    const leader = (ev.drivers || []).find(d => d.order === 1);
-    if (ev.state === 'post') return podium(ev);
-    if (ev.state === 'in') return `${leader ? 'Leader: ' + leader.short : 'Underway'}${ev.period ? ' · lap ' + ev.period : ''}`;
-    return ev.circuit || ev.name;
-  }
   const t = ev.teams;
   if (t.length < 2) return ev.name;
   if (ev.sport === 'cricket') {
@@ -364,11 +299,6 @@ function snapshotOf(ev) {
     scores: ev.teams.map(t => t.score),
     wickets: ev.teams.map(t => t.wickets),
   };
-  if (ev.sport === 'f1') {
-    const lead = (ev.drivers || []).find(d => d.order === 1);
-    snap.leader = lead ? lead.id : null;
-    snap.positions = Object.fromEntries((ev.drivers || []).map(d => [d.id, d.order]));
-  }
   return snap;
 }
 
@@ -381,54 +311,7 @@ function whoScored(prev, ev) {
   return '';
 }
 
-/**
- * Scoreboard-level alerts. Start and final always come from here (they are
- * reliable and cost nothing). Mid-match alerts are only produced when the
- * match's detail feed is unavailable, so nothing is announced twice.
- */
-function diffF1(prev, ev) {
-  const out = [];
-  const league = ev.leagueLabel;
-
-  if (prev.state === 'pre' && ev.state === 'in') {
-    out.push({ kind: 'start', session: ev.session, head: `🏁 ${ev.name} underway`, sub: `${ev.circuit || ''} · ${league}`.replace(/^ · /, '') });
-  }
-
-  if (prev.state === 'in' && ev.state === 'in') {
-    const lead = (ev.drivers || []).find(d => d.order === 1);
-    if (lead && prev.leader && lead.id !== prev.leader) {
-      out.push({ kind: 'lead', session: ev.session, head: `🔴 New leader: ${lead.name}`, sub: `${ev.name}${ev.period ? ' · lap ' + ev.period : ''} · ${league}` });
-    }
-    for (const d of ev.drivers || []) {
-      const before = prev.positions ? prev.positions[d.id] : undefined;
-      if (before && d.order && d.order !== before) {
-        out.push({
-          kind: 'driverPosition', session: ev.session, driverId: d.id,
-          head: `${d.order < before ? '⬆️' : '⬇️'} ${d.short} P${d.order}`,
-          sub: `was P${before}${ev.period ? ' · lap ' + ev.period : ''} · ${ev.name}`,
-        });
-      }
-    }
-  }
-
-  if (prev.state !== 'post' && ev.state === 'post') {
-    const winner = (ev.drivers || []).find(d => d.winner) || (ev.drivers || []).find(d => d.order === 1);
-    const verb = ev.session === 'qualifying' ? 'takes pole'
-      : ev.session === 'practice' ? `fastest in ${ev.sessionLabel}`
-      : ev.session === 'sprint' ? 'wins the sprint' : 'wins';
-    const icon = ev.session === 'practice' ? '⏱️' : '🏆';
-    out.push({
-      kind: 'final', session: ev.session,
-      head: winner ? `${icon} ${winner.name} ${verb}` : `🏁 ${ev.name} finished`,
-      sub: `${podium(ev)} · ${ev.name}`,
-    });
-  }
-
-  return out;
-}
-
 function diffEvent(prev, ev, enriched) {
-  if (ev.sport === 'f1') return diffF1(prev, ev);
   const out = [];
   const league = ev.leagueLabel;
 
@@ -474,51 +357,9 @@ function diffEvent(prev, ev, enriched) {
 
 const teamCache = new Map();
 
-async function f1Drivers() {
-  // Scheduled sessions carry no competitors, so fall back to the most recent
-  // session of the season that does.
-  const collect = events => {
-    const seen = new Map();
-    for (const ev of events) {
-      for (const comp of ev.competitions || []) {
-        for (const c of comp.competitors || []) {
-          const a = c.athlete || {};
-          const id = String(c.id || a.id || '');
-          if (id && !seen.has(id)) seen.set(id, { id, abbr: a.shortName || '', name: a.displayName || a.fullName || id, logo: (a.flag || {}).href || '' });
-        }
-      }
-    }
-    return [...seen.values()];
-  };
-
-  try {
-    const now = await getJson(`${ESPN}/racing/f1/scoreboard`);
-    let drivers = collect(now.events || []);
-    if (!drivers.length) {
-      const year = new Date().getFullYear();
-      const season = await getJson(`${ESPN}/racing/f1/scoreboard?dates=${year}`);
-      const done = (season.events || []).filter(ev => (ev.competitions || []).some(c => (c.competitors || []).length));
-      const latest = done[done.length - 1];
-      if (latest) {
-        // The race entry list is the actual grid; practice sessions add reserve
-        // drivers who never start.
-        const race = (latest.competitions || []).find(c => sessionKind((c.type || {}).abbreviation) === 'race' && (c.competitors || []).length);
-        drivers = collect([{ competitions: race ? [race] : latest.competitions }]);
-      }
-    }
-    return drivers;
-  } catch { return []; }
-}
-
 async function leagueTeams(leagueId) {
   const hit = teamCache.get(leagueId);
   if (hit && Date.now() - hit.at < 12 * 60 * 60 * 1000) return hit.teams;
-
-  if (sportOf(leagueId) === 'f1') {
-    const teams = (await f1Drivers()).sort((a, b) => a.name.localeCompare(b.name));
-    teamCache.set(leagueId, { at: Date.now(), teams });
-    return teams;
-  }
 
   let teams = [];
   try {
@@ -619,7 +460,6 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
     const byTeam = (prefs.follow || {})[ev.sport] || [];
     if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
-    if (ev.sport === 'f1') return true;            // a session involves every driver
     const picked = ((prefs.teams || {})[ev.league] || []).map(String);
     if (!picked.length) return true;
     const mode = (prefs.teamMode || {})[ev.league] || 'only';
@@ -636,15 +476,6 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   function wants(prefs, ev, alert) {
     const block = prefs[ev.sport] || {};
     if (block[alert.kind] === false) return false;
-    if (ev.sport === 'f1') {
-      if (alert.session && block[alert.session] === false) return false;
-      if (alert.kind === 'driverPosition') {
-        const picked = (prefs.teams || {})['racing/f1'] || [];
-        const mode = (prefs.teamMode || {})['racing/f1'] || (picked.length ? 'only' : 'all');
-        if (!picked.length) return false;          // every driver moving would be spam
-        return mode === 'except' ? !picked.includes(alert.driverId) : picked.includes(alert.driverId);
-      }
-    }
     return true;
   }
 
@@ -672,7 +503,6 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
   /** Fetch a live match's detail feed and turn it into alerts. */
   async function enrich(ev) {
-    if (ev.sport === 'f1') return null;            // no detail feed; scoreboard is the source
     const key = ev.id;
     const saved = store.sportsDetail[key];
     const prevState = saved && saved.state;
@@ -773,7 +603,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           // One notification per match per cycle. Everything else that just
           // happened goes in the body, so a busy minute is one buzz, not five.
           const lines = [];
-          if (ev.sport !== 'f1' && !hasScore(top.head)) {
+          if (!hasScore(top.head)) {
             lines.push(scoreline(ev) + (ev.clock ? ' · ' + ev.clock : ''));
           }
           if (top.sub) lines.push(top.sub);
@@ -861,13 +691,15 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   function register(app) {
     app.get('/sports/leagues', (_req, res) => res.json({
       leagues: LEAGUES,
-      kinds: { football: FOOTBALL_KINDS, cricket: CRICKET_KINDS, f1: F1_KINDS },
-      f1Sessions: F1_SESSIONS,
+      kinds: { football: FOOTBALL_KINDS, cricket: CRICKET_KINDS },
     }));
 
     app.get('/sports/teams', async (req, res) => {
       const league = String(req.query.league || '');
       if (!league) return res.status(400).json({ error: 'missing league' });
+      if (!/^(soccer|cricket)\//.test(league)) {
+        return res.status(400).json({ error: 'expected soccer/<slug> or cricket/<id>' });
+      }
       try { res.json({ league, teams: await leagueTeams(league) }); }
       catch (e) { res.status(502).json({ error: e.message }); }
     });
@@ -888,14 +720,14 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
     app.get('/sports/validate', async (req, res) => {
       const league = String(req.query.league || '').replace(/^\/+|\/+$/g, '');
-      if (!/^(soccer|cricket|racing)\/[a-z0-9._-]+$/i.test(league)) {
-        return res.status(400).json({ ok: false, error: 'expected soccer/<slug>, cricket/<id> or racing/<series>' });
+      if (!/^(soccer|cricket)\/[a-z0-9._-]+$/i.test(league)) {
+        return res.status(400).json({ ok: false, error: 'expected soccer/<slug> or cricket/<id>' });
       }
       try {
         const json = await getJson(`${ESPN}/${league}/scoreboard`);
         const name = ((json.leagues || [])[0] || {}).name;
         if (!name) return res.status(404).json({ ok: false, error: 'no such league' });
-        const group = sportOf(league) === 'cricket' ? 'Cricket' : sportOf(league) === 'f1' ? 'Formula 1' : 'Football';
+        const group = sportOf(league) === 'cricket' ? 'Cricket' : 'Football';
         res.json({ ok: true, league, label: name, group });
       } catch (e) { res.status(404).json({ ok: false, error: e.message }); }
     });
@@ -1051,12 +883,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     });
 
     // One match in full: the scoreboard entry plus whatever detail its sport has.
-    // One F1 session means one request for the grid and one per car, so it is
-    // cached: a finished session never changes again, and a live one is only
-    // worth re-reading as often as the board itself moves.
-    // A full innings is twenty-odd pages of ball-by-ball, so it is cached the
-    // same way an F1 grid is: briefly while the match is live, longer once it
-    // cannot change again.
+    // A full innings is twenty-odd pages of ball-by-ball, so it is cached:
+    // briefly while the match is live, longer once it cannot change again.
     const ballCache = new Map();
     async function ballsFor(league, id, live) {
       const key = league + '|' + id;
@@ -1067,20 +895,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       return items;
     }
 
-    const f1Cache = new Map();
-    async function f1For(league, compositeId, live) {
-      const [eventId, compId] = String(compositeId).split('.');
-      if (!eventId || !compId) return null;
-      const hit = f1Cache.get(compositeId);
-      const ttl = live ? 20 * 1000 : 10 * 60 * 1000;
-      if (hit && Date.now() - hit.at < ttl) return hit.body;
-      const body = await detail.f1Session(league, eventId, compId);
-      f1Cache.set(compositeId, { at: Date.now(), body });
-      return body;
-    }
-
-    // Football gets the key-event timeline, cricket the most recent balls, F1
-    // its classification from the core API.
+    // Football gets the key-event timeline, cricket the most recent balls.
     app.get('/sports/match', async (req, res) => {
       const league = String(req.query.league || '');
       const id = String(req.query.id || '');
@@ -1091,10 +906,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         // One /summary carries the timeline, the lineups, the stats, the form and
         // the cricket card, so the sheet costs ESPN a single request.
         let summary = null;
-        const sport = ev ? ev.sport : sportOf(league);
-        if (sport !== 'f1') {
-          try { summary = await detail.matchSummary(league, ev ? ev.id : id); } catch { summary = null; }
-        }
+        try { summary = await detail.matchSummary(league, ev ? ev.id : id); } catch { summary = null; }
 
         // Yesterday's match has dropped off the scoreboard, but its summary is
         // still there and carries the same header the board would have given
@@ -1103,13 +915,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (!ev && summary && summary.header) {
           try { ev = normalizeEvent(league, summary.header); } catch { ev = null; }
         }
-        if (!ev) {
-          return res.status(404).json({
-            error: sport === 'f1'
-              ? 'that session is no longer on the scoreboard'
-              : 'that match could not be found',
-          });
-        }
+        if (!ev) return res.status(404).json({ error: 'that match could not be found' });
         const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
 
         if (ev.sport === 'football' && summary) {
@@ -1178,10 +984,6 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           } catch { out.balls = null; }
         }
 
-        if (ev.sport === 'f1' && ev.state !== 'pre') {
-          try { out.f1 = await f1For(league, ev.id, ev.state === 'in'); } catch { out.f1 = null; }
-        }
-
         res.json(out);
       } catch (e) { res.status(502).json({ error: e.message }); }
     });
@@ -1211,8 +1013,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 }
 
 module.exports = {
-  createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS, F1_KINDS, F1_SESSIONS,
-  normalizeF1, diffF1, podium,
+  createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS,
   normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor,
 };

@@ -140,9 +140,6 @@ h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.08;l
 .bat{width:7px;height:7px;border-radius:50%;background:var(--live);flex:0 0 auto}
 .sc{margin-left:auto;font-family:var(--font-d);font-size:calc(19px * var(--ts));font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto;padding-left:8px}
 .sc.small{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:0}
-.f1row{display:flex;align-items:center;gap:10px;padding:4px 0}
-.f1nm{font-size:calc(16px * var(--ts));font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.podium{font-size:calc(13px * var(--ts));color:var(--label-2);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- forms, chips, lists ---------- */
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
@@ -279,25 +276,6 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .comm div:last-child{border-bottom:0}
 .comm b{color:var(--label);font-weight:600;font-variant-numeric:tabular-nums}
 
-.grid-list{display:flex;flex-direction:column}
-.gr{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--sep);font-size:calc(15px * var(--ts))}
-.gr:last-child{border-bottom:0}
-.gr .p{width:22px;text-align:center;font-family:var(--font-d);font-weight:700;font-size:calc(14px * var(--ts));font-variant-numeric:tabular-nums;color:var(--label-2)}
-.gr .w{color:var(--warn)}
-.gr .dn{font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gr .flg{width:22px;height:15px;object-fit:cover;border-radius:2px;flex:0 0 22px}
-.f1r{gap:8px;align-items:center}
-.f1r .tc{flex:0 0 3px;align-self:stretch;min-height:30px;border-radius:2px;background:var(--sep)}
-.f1r .dcol{flex:1 1 auto;min-width:0}
-.f1r .dtop{display:flex;align-items:center;gap:7px;min-width:0}
-.f1r .fl{font-style:normal;font-weight:700;color:#a855f7}
-.f1r .dsub{font-size:calc(11.5px * var(--ts));color:var(--label-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.f1r .dseg{display:flex;gap:8px;margin-top:3px;font-size:calc(10.5px * var(--ts));color:var(--label-2);opacity:.75;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
-.f1r .dseg .best{opacity:1;font-weight:600;color:var(--label)}
-.f1r .dt{flex:0 0 auto;text-align:right;max-width:46%}
-.f1r .dt b{display:block;font-size:calc(14px * var(--ts));font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.f1r .dt i{display:block;font-style:normal;font-size:calc(11px * var(--ts));color:var(--label-2);margin-top:2px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.f1r .dt.bad b{color:var(--crit)}
 
 /* ---------- sheet: tabs, line-ups, stats, tables, scorecard ---------- */
 .sheet-h .bell{margin-left:auto;color:var(--label-2)}
@@ -392,7 +370,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .chase b{font-weight:700;font-variant-numeric:tabular-nums}
 
 /* ---------- spoiler-free, pull to refresh, followed matches ---------- */
-.mrow.spoiled .sc,.mrow.spoiled .podium,.mrow.spoiled .mnote{filter:blur(7px);transition:filter .3s}
+.mrow.spoiled .sc,.mrow.spoiled .mnote{filter:blur(7px);transition:filter .3s}
 .mrow.spoiled{position:relative}
 .mrow.spoiled::after{content:"Tap to reveal";position:absolute;right:14px;bottom:11px;font-size:11px;font-weight:600;
   color:var(--label-3);letter-spacing:.01em;pointer-events:none}
@@ -468,7 +446,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
 
       <div class="panel">
         <h2>Tournaments</h2>
-        <p class="sub">Every match in a competition. Follow Formula 1 here too.</p>
+        <p class="sub">Every match in a competition.</p>
         <div id="myComps"></div>
         <h3>On now</h3>
         <div id="seriesNow"><p class="note">Loading…</p></div>
@@ -504,17 +482,6 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
         <h2>Cricket</h2>
         <p class="sub">Each one is its own notification.</p>
         <div id="swCricket"></div>
-      </div>
-
-      <div class="panel" data-alerts="f1" hidden>
-        <h2>Formula 1</h2>
-        <p class="sub">A Grand Prix weekend is five sessions, each tracked on its own.</p>
-        <div id="swF1"></div>
-        <h3>Sessions</h3>
-        <div id="swF1Sessions"></div>
-        <h3>My drivers</h3>
-        <p class="note" style="margin-bottom:10px">Position alerts need drivers picked. All twenty moving around would be unusable.</p>
-        <div id="f1Drivers"><p class="note">Loading drivers…</p></div>
       </div>
 
       <div class="panel">
@@ -621,7 +588,6 @@ let prefs = {
   hideScores: false,
   football: { start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
   cricket: { start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
-  f1: { start: true, lead: true, driverPosition: true, final: true, race: true, sprint: true, qualifying: true, practice: false },
   digestMinutes: 0, enabled: true,
   quiet: { on: false, from: 23, to: 7 },
   tz: new Date().getTimezoneOffset(),
@@ -637,8 +603,7 @@ const lastPulse = new Map();
 const revealed = new Set();
 const spoiled = e => !!prefs.hideScores && e.state !== 'pre' && !revealed.has(String(e.id));
 
-const F1_LEAGUE = 'racing/f1';
-const SPORT_LABEL = { football: 'Football', cricket: 'Cricket', f1: 'Formula 1' };
+const SPORT_LABEL = { football: 'Football', cricket: 'Cricket' };
 
 const FOOTBALL_SW = [
   ['goal', 'Goals', 'Scorer, assist and the minute'],
@@ -660,13 +625,6 @@ const CRICKET_SW = [
   ['final', 'Result', 'Who won, by how much'],
   ['boundary', 'Fours and sixes', 'Off by default. A T20 would send about 30.'],
 ];
-const F1_SW = [
-  ['start', 'Session start', 'Lights out, and qualifying going green'],
-  ['lead', 'Lead change', 'When the race lead changes hands'],
-  ['driverPosition', "My drivers' positions", 'Needs drivers picked below'],
-  ['final', 'Result', 'Winner, pole, podium'],
-];
-const F1_SESSION_SW = [['race', 'Race', ''], ['sprint', 'Sprint', ''], ['qualifying', 'Qualifying', ''], ['practice', 'Practice', 'Off by default']];
 
 const ICON = {
   goal: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2.2 3.1 2.26-1.19 3.65h-3.82L8.9 6.46 12 4.2ZM5.3 8.55l3.1 2.3-1.2 3.64-3.03.03A8 8 0 0 1 5.3 8.55Zm1.6 8.2 3.08-.02 1.2 3.66-2.6 1.9a8 8 0 0 1-1.68-5.54Zm8.2 5.54-2.6-1.9 1.2-3.66 3.08.02a8 8 0 0 1-1.68 5.54Zm1.72-7.77-1.2-3.65 3.1-2.3a8 8 0 0 1 1.13 5.98l-3.03-.03Z"/></svg>',
@@ -678,6 +636,12 @@ const ICON = {
 };
 
 /* =============================== prefs i/o =============================== */
+// Formula 1 was dropped, so a league or filter left in a cached blob from an
+// older build is ignored rather than resurrected.
+const ourSport = id => /^(soccer|cricket)\//.test(String(id));
+const onlyOurSports = obj =>
+  Object.fromEntries(Object.entries(obj || {}).filter(([league]) => ourSport(league)));
+
 function cachePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) {} }
 // The server decides quiet hours, so it has to know what time it is here.
 function syncTz() {
@@ -700,7 +664,7 @@ const followedSports = () => {
   const out = new Set();
   if ((prefs.follow.cricket || []).length) out.add('cricket');
   if ((prefs.follow.football || []).length) out.add('football');
-  prefs.leagues.forEach(id => out.add(id.startsWith('cricket/') ? 'cricket' : id.startsWith('racing/') ? 'f1' : 'football'));
+  prefs.leagues.forEach(id => out.add(id.startsWith('cricket/') ? 'cricket' : 'football'));
   return out;
 };
 
@@ -771,7 +735,7 @@ function buildSeg(host, thumb, items, current, onPick) {
 
 const sportSegKeys = () => {
   const have = followedSports();
-  return ['all', ...['football', 'cricket', 'f1'].filter(s => have.has(s))];
+  return ['all', ...['football', 'cricket'].filter(s => have.has(s))];
 };
 function syncSportSeg() {
   const items = sportSegKeys().map(k => [k, k === 'all' ? 'All' : SPORT_LABEL[k]]);
@@ -827,13 +791,8 @@ function matchRow(e) {
     (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
-  if (e.sport === 'f1') {
-    inner += '<div class="f1row"><span class="f1nm">' + esc(e.name) + '</span></div>' +
-      '<div class="podium">' + esc(e.line || e.circuit || '') + '</div>';
-  } else {
-    const [a, b] = orderSides(e);
-    inner += sideRow(e, a) + sideRow(e, b);
-  }
+  const [a, b] = orderSides(e);
+  inner += sideRow(e, a) + sideRow(e, b);
   row.innerHTML = inner;
   row.onclick = () => {
     // One tap lifts the blur, the next opens the match.
@@ -1011,15 +970,10 @@ async function loadBoard(manual) {
 function pulseKey(e) {
   if (e.sport === 'football') return (e.teams || []).map(t => t.score || '0').join('-');
   if (e.sport === 'cricket') return (e.teams || []).map(t => (t.wickets == null ? '' : t.wickets)).join('-');
-  if (e.sport === 'f1') { const l = (e.drivers || []).find(d => d.order === 1); return l ? l.id : ''; }
   return e.line;
 }
 function pulseText(e) {
   if (e.sport === 'cricket') return 'Wicket · <b>' + esc(e.line || e.name) + '</b>';
-  if (e.sport === 'f1') {
-    const l = (e.drivers || []).find(d => d.order === 1);
-    return 'New leader · <b>' + esc(l ? l.name : e.name) + '</b>';
-  }
   return 'Goal · <b>' + esc(e.line || e.name) + '</b>';
 }
 function flashChanged() {
@@ -1042,7 +996,7 @@ let openEvent = null, sheetTimer = null;
 /* ================================= the sheet ============================= */
 const TAB_LABEL = {
   preview: 'Preview', timeline: 'Timeline', lineups: 'Line-ups', stats: 'Stats',
-  table: 'Table', card: 'Scorecard', comm: 'Commentary', order: 'Classification', champ: 'Championship',
+  table: 'Table', card: 'Scorecard', comm: 'Commentary',
 };
 let sheetTab = '';
 let openDetail = null;
@@ -1053,7 +1007,6 @@ const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
 const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
 
 function tabsFor(e) {
-  if (e.sport === 'f1') return ['order', 'champ'];
   if (e.sport === 'cricket') return e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'table'];
   return e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'lineups', 'stats', 'table'];
 }
@@ -1117,7 +1070,7 @@ function openMatch(e, pre) {
   openEvent = pre ? { ...e, ...pre.event } : e;
   openDetail = pre || null;
   sheetTab = tabsFor(openEvent)[0];
-  $('#sheetTitle').textContent = e.sport === 'f1' ? e.name : (e.teams || []).map(t => t.abbr).join(' v ') || e.name;
+  $('#sheetTitle').textContent = (e.teams || []).map(t => t.abbr).join(' v ') || e.name;
   $('#sheetBody').innerHTML = pre ? '' : skel();
   showSheet(true);
   drawSheet(openEvent, openDetail);
@@ -1172,17 +1125,11 @@ function renderTab(tab, e, d) {
   if (tab === 'table') return tabTable(e);
   if (tab === 'card') return tabCard(e, d);
   if (tab === 'comm') return tabComm(e, d);
-  if (tab === 'order') return tabOrder(e, d);
-  if (tab === 'champ') return tabTable(e);
   return '';
 }
 
 /* ------------------------------------------------------------- hero ---- */
 function heroHtml(e) {
-  if (e.sport === 'f1') {
-    return '<div class="panel"><div class="bigscore"><div class="v" style="font-size:22px">' + esc(e.name) +
-      '<small>' + esc([e.circuit, e.detail].filter(Boolean).join(' · ')) + '</small></div></div></div>';
-  }
   const [a, b] = orderSides(e);
   const mid = e.sport === 'cricket'
     ? '<div class="v" style="font-size:16px;line-height:1.3">' + esc(e.summary || e.detail || '') +
@@ -1339,7 +1286,7 @@ function tabTable(e) {
   const mine = new Set((e.teams || []).map(x => String(x.id)));
   return t.table.groups.map(g => '<div class="panel">' +
     (g.name ? '<h3>' + esc(g.name) + '</h3>' : '') +
-    tableHtml(g, mine, /driver/i.test(g.name || '') ? 'Driver' : /construct/i.test(g.name || '') ? 'Team' : 'Team') +
+    tableHtml(g, mine, 'Team') +
     '</div>').join('');
 }
 
@@ -1465,69 +1412,6 @@ function tabComm(e, d) {
       (bl.score ? ' <b>' + esc(bl.score) + '</b>' : '') + '</div>').join('') + '</div></div>';
 }
 
-/* ---------------------------------------------------------------- f1 --- */
-const flagImg = src => (src
-  ? '<img class="flg" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
-
-function tabOrder(e, d) {
-  const drivers = (e.drivers || []).filter(x => x.order > 0);
-  if (!drivers.length) return note('No running order yet. It appears once the session goes green.');
-
-  // ESPN's site feed gives the order and nothing else. The gaps, lap times,
-  // pit stops and qualifying segments come off the core API, so they arrive a
-  // moment later than the order does — the plain list stands in until then.
-  const f1 = d && d.f1;
-  const by = new Map(((f1 || {}).rows || []).map(r => [String(r.id), r]));
-  if (!by.size) {
-    return '<div class="panel"><div class="grid-list">' +
-      drivers.map(x => '<div class="gr"><span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
-        flagImg(x.flag) + '<span class="dn">' + esc(x.name) + '</span></div>').join('') + '</div></div>';
-  }
-
-  const race = f1.kind === 'race';
-  const rows = drivers.map(x => {
-    const r = by.get(String(x.id)) || {};
-    const left = [];
-    if (r.car) left.push('#' + esc(r.car));
-    if (r.make) left.push(esc(r.make));
-    if (race && r.pits !== null && r.pits !== undefined) left.push(r.pits + (r.pits === 1 ? ' stop' : ' stops'));
-
-    // Qualifying is three runs, and which one a driver survived to is half the
-    // story, so all three get a line of their own rather than being squeezed
-    // in beside the gap, where they would push the names out.
-    const segs = [['Q1', r.q1], ['Q2', r.q2], ['Q3', r.q3]].filter(x => x[1]);
-    const sub = race && r.points ? r.points + (r.points === 1 ? ' pt' : ' pts') : '';
-
-    let big, small = '';
-    if (r.out) { big = 'OUT'; small = r.laps ? 'lap ' + r.laps : 'no laps'; }
-    else if (r.lapped) { big = '+' + r.lapped + (r.lapped === 1 ? ' lap' : ' laps'); }
-    else if (x.order === 1) { big = esc(r.time || ''); }
-    else { big = esc(r.gap || r.time || ''); }
-
-    return '<div class="gr f1r">' +
-      '<span class="p' + (x.winner ? ' w' : '') + '">' + x.order + '</span>' +
-      (r.colour ? '<i class="tc" style="background:#' + esc(r.colour) + '"></i>' : '<i class="tc"></i>') +
-      '<div class="dcol">' +
-        '<div class="dtop">' + flagImg(x.flag) + '<span class="dn">' + esc(x.name) + '</span></div>' +
-        (left.length ? '<div class="dsub">' + left.join(' · ') + '</div>' : '') +
-        (segs.length ? '<div class="dseg">' + segs.map(([k, v], i) =>
-          '<span' + (i === segs.length - 1 ? ' class="best"' : '') + '>' + k + ' ' + esc(v) + '</span>').join('') + '</div>' : '') +
-      '</div>' +
-      '<div class="dt' + (r.out ? ' bad' : '') + '"><b>' + big + '</b>' +
-        (small || sub || r.fastest
-          ? '<i>' + esc(small) + (small && sub ? ' · ' : '') + (sub || '') +
-            // The session's fastest lap is a purple sector on every F1 graphic
-            // there is, so it is purple here too rather than labelled twice.
-            (r.fastest ? ((small || sub) ? ' · ' : '') + '<em class="fl">FL ' + esc(r.fastest) + '</em>' : '') +
-            '</i>'
-          : '') + '</div>' +
-      '</div>';
-  }).join('');
-
-  const head = race && f1.laps ? '<div class="meta" style="padding:0 0 8px">' + f1.laps + ' laps</div>' : '';
-  return '<div class="panel">' + head + '<div class="grid-list">' + rows + '</div></div>';
-}
-
 /* ------------------------------------------------- one-match alerts ---- */
 const matchFollowed = e => (prefs.matches || []).some(m => String(m.id) === String(e.id));
 
@@ -1552,7 +1436,7 @@ function toggleMatchFollow(e) {
   savePrefs();
   syncBell(e);
   drawBoard();
-  const what = e.sport === 'f1' ? e.name : (e.teams || []).map(t => t.abbr || t.name).join(' v ');
+  const what = (e.teams || []).map(t => t.abbr || t.name).join(' v ');
   if (on) toast('Alerts off for <b>' + esc(what) + '</b>');
   else if (!subscribed) toast('Saved. Turn on live updates in Alerts to receive it.');
   else toast('Alerting you about <b>' + esc(what) + '</b>');
@@ -1568,7 +1452,6 @@ function willAlert(e) {
   if (matchFollowed(e)) return true;
   const byTeam = (prefs.follow || {})[e.sport] || [];
   if (byTeam.length && (e.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
-  if (e.sport === 'f1') return true;
   const picked = ((prefs.teams || {})[e.league] || []).map(String);
   if (!picked.length) return true;
   if ((prefs.teamMode || {})[e.league] === 'all') return true;
@@ -1828,10 +1711,8 @@ function renderAlerts() {
   const have = followedSports();
   $('[data-alerts="football"]').hidden = !have.has('football');
   $('[data-alerts="cricket"]').hidden = !have.has('cricket');
-  $('[data-alerts="f1"]').hidden = !have.has('f1');
   if (have.has('football')) fillSw($('#swFootball'), 'football', FOOTBALL_SW);
   if (have.has('cricket')) fillSw($('#swCricket'), 'cricket', CRICKET_SW);
-  if (have.has('f1')) { fillSw($('#swF1'), 'f1', F1_SW); fillSw($('#swF1Sessions'), 'f1', F1_SESSION_SW); loadDrivers(); }
   $('#digest').value = String(prefs.digestMinutes || 0);
   const sr = $('#spoilRow');
   sr.innerHTML = '';
@@ -1865,34 +1746,6 @@ function renderQuiet() {
       '<option value="' + h + '"' + (Number(q[key]) === h ? ' selected' : '') + '>' + label + '</option>').join('');
     node.onchange = () => { q[key] = Number(node.value); savePrefs(); };
   });
-}
-
-let driversCache = null;
-async function loadDrivers() {
-  const host = $('#f1Drivers');
-  if (!driversCache) {
-    try { driversCache = (await api('/sports/teams?league=' + encodeURIComponent(F1_LEAGUE))).teams; }
-    catch (e) { host.innerHTML = '<p class="note bad">Could not load drivers: ' + esc(e.message) + '</p>'; return; }
-  }
-  const picked = (prefs.teams || {})[F1_LEAGUE] || [];
-  host.innerHTML = '';
-  const chips = el('div', 'chips');
-  driversCache.forEach(d => {
-    const on = picked.includes(d.id);
-    const c = el('button', 'chip' + (on ? ' on' : ''),
-      (d.logo ? '<img src="' + esc(d.logo) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + esc(d.name));
-    c.setAttribute('aria-pressed', String(on));
-    c.onclick = () => {
-      const cur = (prefs.teams[F1_LEAGUE] || []).slice();
-      const i = cur.indexOf(d.id);
-      if (i >= 0) cur.splice(i, 1); else cur.push(d.id);
-      if (cur.length) { prefs.teams[F1_LEAGUE] = cur; prefs.teamMode[F1_LEAGUE] = 'only'; }
-      else { delete prefs.teams[F1_LEAGUE]; delete prefs.teamMode[F1_LEAGUE]; }
-      savePrefs(); loadDrivers();
-    };
-    chips.appendChild(c);
-  });
-  host.appendChild(chips);
 }
 
 /* =============================== push =============================== */
@@ -2199,7 +2052,7 @@ function applyTheme(t) {
     if (cached) prefs = mergePrefs(prefs, cached);
     Object.assign(teamNames, JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'));
     const cb = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
-    if (cb && cb.events) { events = cb.events; boardAt = cb.at; loadingBoard = false; }
+    if (cb && cb.events) { events = cb.events.filter(e => ourSport(e.league)); boardAt = cb.at; loadingBoard = false; }
   } catch (_) {}
 
   setView('scores');
@@ -2249,15 +2102,16 @@ function applyTheme(t) {
 })();
 
 function mergePrefs(base, got) {
+  const { f1, ...rest } = got || {};        // switches for a sport that is gone
+  got = rest;
   return {
     ...base, ...got,
     football: { ...base.football, ...(got.football || {}) },
     cricket: { ...base.cricket, ...(got.cricket || {}) },
-    f1: { ...base.f1, ...(got.f1 || {}) },
-    teams: { ...(got.teams || {}) },
-    teamMode: { ...(got.teamMode || {}) },
+    teams: onlyOurSports(got.teams),
+    teamMode: onlyOurSports(got.teamMode),
     follow: { cricket: [], football: [], ...(got.follow || {}) },
-    leagues: Array.isArray(got.leagues) ? got.leagues : base.leagues,
+    leagues: (Array.isArray(got.leagues) ? got.leagues : base.leagues).filter(ourSport),
   };
 }
 </script>
