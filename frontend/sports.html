@@ -200,6 +200,11 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .sw.on::after{transform:translateX(20px)}
 
 .btn{width:100%;padding:13px;font-size:calc(16px * var(--ts));font-weight:600;color:#fff;background:var(--accent);border-radius:12px;transition:opacity .15s}
+.btn.alt{background:var(--fill);color:var(--accent)}
+textarea.code{width:100%;padding:10px 12px;border-radius:11px;background:var(--fill-2);border:1px solid var(--sep);
+  color:var(--label-2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.45;
+  resize:none;word-break:break-all;-webkit-user-select:text;user-select:text}
+textarea.code:focus{outline:none;border-color:var(--accent);background:var(--surface)}
 .btn:active{opacity:.75}
 .btn:disabled{opacity:.45}
 .btn.sec{background:var(--fill);color:var(--accent);font-weight:500}
@@ -514,6 +519,23 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
         <div id="spoilRow" style="margin-top:6px"></div>
       </div>
+
+      <div class="panel">
+        <h2>Move to a new install</h2>
+        <p class="sub">Deleting the Home Screen icon wipes this app's storage with it. Copy this
+          first and your teams, tournaments, switches and quiet hours come back on the other side.</p>
+        <textarea id="setupCode" class="code" rows="3" readonly spellcheck="false" aria-label="Your setup code"></textarea>
+        <div class="btnrow" style="margin-top:8px">
+          <button class="btn" id="copySetup">Copy my setup</button>
+        </div>
+        <h3>Restore</h3>
+        <p class="note" style="margin-bottom:8px">Paste a setup code to put everything back as it was.</p>
+        <textarea id="restoreCode" class="code" rows="3" spellcheck="false" placeholder="Paste the code here" aria-label="Paste a setup code"></textarea>
+        <div class="btnrow" style="margin-top:8px">
+          <button class="btn alt" id="applySetup">Restore from code</button>
+        </div>
+        <p class="note" id="setupNote" style="margin-top:8px"></p>
+      </div>
     </div>
 
     <footer>Scores from ESPN. Checked every 20 seconds while a match you follow is live.</footer>
@@ -592,6 +614,9 @@ let prefs = {
   quiet: { on: false, from: 23, to: 7 },
   tz: new Date().getTimezoneOffset(),
 };
+// The shape a phone starts from. A restore rebuilds on this rather than on
+// whatever the install it is running in happens to hold.
+const BLANK_PREFS = JSON.parse(JSON.stringify(prefs));
 const teamNames = {};
 let catalog = [], subscribed = false, reg = null;
 let view = 'scores', sportFilter = 'all';
@@ -1731,6 +1756,7 @@ function renderAlerts() {
     v => { prefs.hideScores = v; revealed.clear(); savePrefs(); drawBoard(); },
   ));
   renderQuiet();
+  renderSetup();
   syncHeaderSub();
 }
 
@@ -1913,6 +1939,105 @@ async function enablePush() {
     btn.disabled = false; btn.textContent = 'Try again';
   }
 }
+
+/* ------------------------- moving to a new install --------------------- */
+/**
+ * Deleting a Home Screen app on iOS takes its storage with it, which means the
+ * user id as well — and the id is what the server files your choices under, so
+ * a reinstall would otherwise start from nothing even though the server still
+ * has them. The code below carries both: the id, so the server's copy is yours
+ * again, and the choices themselves, so a restore works even when the server
+ * has forgotten you. It is not a backup of the subscription; that is minted by
+ * the browser and cannot be moved.
+ */
+const SETUP_FIELDS = ['leagues', 'follow', 'teams', 'teamMode', 'matches', 'football',
+  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'tz'];
+
+const b64urlEncode = str => btoa(unescape(encodeURIComponent(str)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64urlDecode = code => decodeURIComponent(escape(atob(
+  code.replace(/[-]/g, '+').replace(/_/g, '/').replace(/\s+/g, ''))));
+
+function makeSetupCode() {
+  const out = { v: 1, uid };
+  SETUP_FIELDS.forEach(k => { if (prefs[k] !== undefined) out[k] = prefs[k]; });
+  return b64urlEncode(JSON.stringify(out));
+}
+
+function readSetupCode(code) {
+  let got;
+  // Anything that is not a code at all fails here, in several different ways
+  // depending on how it is wrong. None of them is worth showing.
+  try { got = JSON.parse(b64urlDecode(String(code || '').trim())); } catch (_) { got = null; }
+  if (!got || got.v !== 1 || !got.uid) throw new Error('That is not a setup code.');
+  return got;
+}
+
+async function applySetupCode(code) {
+  // Read it all before changing anything, so a code that turns out to be
+  // rubbish leaves this install exactly as it was.
+  const got = readSetupCode(code);
+  const incoming = {};
+  SETUP_FIELDS.forEach(k => { if (got[k] !== undefined) incoming[k] = got[k]; });
+  const next = mergePrefs(BLANK_PREFS, incoming);
+
+  uid = String(got.uid);
+  try { localStorage.setItem(UID_KEY, uid); } catch (_) {}
+  prefs = next;
+  revealed.clear();
+  cachePrefs();
+  // Hand the subscription over under the restored id, so the server files this
+  // phone where the choices already are rather than beside them.
+  if (Notification.permission === 'granted') { try { await registerPush(); } catch (_) {} }
+  // A restored competition the catalogue has never heard of would otherwise
+  // show as its bare ESPN id until the next cold start.
+  (prefs.leagues || []).filter(id => !catalog.some(l => l.id === id))
+    .forEach(id => catalog.push({ id, group: 'Series', label: compLabels[id] || id }));
+  renderAlerts(); renderFollow(); syncSportSeg(); syncHeaderSub();
+  await loadBoard();
+  return { comps: (prefs.leagues || []).length, teams: followedTeams().length };
+}
+
+function renderSetup() {
+  const box = $('#setupCode');
+  if (box) box.value = makeSetupCode();
+  const note = $('#setupNote');
+  if (note) note.textContent = '';
+}
+
+$('#copySetup').onclick = async () => {
+  const code = makeSetupCode();
+  $('#setupCode').value = code;
+  try {
+    await navigator.clipboard.writeText(code);
+    toast('Setup copied. Paste it somewhere safe before you delete the app.');
+  } catch (_) {
+    // Clipboard access can be refused; selecting it is still a copy away.
+    $('#setupCode').focus(); $('#setupCode').select();
+    $('#setupNote').innerHTML = '<span class="note">Could not reach the clipboard. The code is selected — copy it by hand.</span>';
+  }
+};
+
+$('#applySetup').onclick = async () => {
+  const note = $('#setupNote');
+  const btn = $('#applySetup');
+  const code = $('#restoreCode').value;
+  if (!code.trim()) { note.innerHTML = '<span class="note">Paste a code first.</span>'; return; }
+  btn.disabled = true; btn.textContent = 'Restoring…';
+  try {
+    const n = await applySetupCode(code);
+    $('#restoreCode').value = '';
+    const bits = [];
+    if (n.comps) bits.push(n.comps + (n.comps === 1 ? ' tournament' : ' tournaments'));
+    if (n.teams) bits.push(n.teams + (n.teams === 1 ? ' team' : ' teams'));
+    note.innerHTML = '<span class="note ok">Restored.</span> ' + (bits.join(' and ') || 'Your settings') + ' back' +
+      (subscribed ? ', and this phone is registered.' : '. Turn on live updates to start receiving them.');
+    toast('Your setup is back.');
+  } catch (e) {
+    note.innerHTML = '<span class="note bad">' + esc((e && e.message) || String(e)) + '</span>';
+  }
+  btn.disabled = false; btn.textContent = 'Restore from code';
+};
 
 /* =============================== wiring =============================== */
 $$('.tabbar button').forEach(b => {

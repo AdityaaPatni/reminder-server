@@ -138,6 +138,16 @@ Two things, and only two: **teams** and **tournaments**.
   something in it.
 - Choices are kept in the browser as well as on the server, so they survive a reload even
   before notifications are switched on.
+- **Move to a new install** on the Alerts tab prints a setup code. Deleting a Home Screen
+  app on iOS takes its storage with it, user id included, and the id is what the server
+  files your choices under — so without the code a reinstall starts from nothing even
+  though the server still has everything. The code carries both: the id, so the server's
+  copy is yours again, and the choices themselves, so a restore works even when the server
+  has forgotten you. Paste it into the new install and the teams, tournaments, team
+  filters, followed matches, moment switches, digest, quiet hours and spoiler setting all
+  come back. It is not a backup of the subscription — that is minted by the browser for
+  that install and cannot be moved — so the new install asks for notification permission
+  once, and registers itself under the restored id.
 
 ### Size on the phone
 
