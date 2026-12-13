@@ -1054,6 +1054,19 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     // One F1 session means one request for the grid and one per car, so it is
     // cached: a finished session never changes again, and a live one is only
     // worth re-reading as often as the board itself moves.
+    // A full innings is twenty-odd pages of ball-by-ball, so it is cached the
+    // same way an F1 grid is: briefly while the match is live, longer once it
+    // cannot change again.
+    const ballCache = new Map();
+    async function ballsFor(league, id, live) {
+      const key = league + '|' + id;
+      const hit = ballCache.get(key);
+      if (hit && Date.now() - hit.at < (live ? 20 * 1000 : 10 * 60 * 1000)) return hit.items;
+      const { items } = await detail.cricketAllBalls(league, id);
+      ballCache.set(key, { at: Date.now(), items });
+      return items;
+    }
+
     const f1Cache = new Map();
     async function f1For(league, compositeId, live) {
       const [eventId, compId] = String(compositeId).split('.');
@@ -1131,13 +1144,22 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           } catch { out.timeline = null; }
         }
 
+        // One full read of the ball feed serves both the scorecard and the
+        // commentary, so the sheet pays for it once.
+        let allBalls = null;
+        if (ev.sport === 'cricket' && ev.state !== 'pre') {
+          try { allBalls = await ballsFor(league, ev.id, ev.state === 'in'); } catch { allBalls = null; }
+        }
+
         if (ev.sport === 'cricket' && summary) {
-          try { out.card = detail.cricketScorecard(summary, { live: ev.state === 'in' }); } catch { out.card = null; }
+          try {
+            out.card = detail.cricketScorecard(summary, { live: ev.state === 'in', balls: allBalls });
+          } catch { out.card = null; }
         }
 
         if (ev.sport === 'cricket' && ev.state !== 'pre') {
           try {
-            const { items } = await detail.cricketBalls(league, ev.id);
+            const items = allBalls || (await detail.cricketBalls(league, ev.id)).items;
             out.balls = items.slice(-30).reverse().map(b => ({
               seq: Number(b.sequence || 0),
               over: (b.over || {}).overs || (b.over || {}).displayValue || '',

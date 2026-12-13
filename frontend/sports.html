@@ -1354,6 +1354,14 @@ function battingTable(bat) {
     '</tbody></table>' +
     (bat.extras ? '<div class="meta" style="padding-top:7px">Extras ' + esc(bat.extras) + (bat.total ? ' · ' + esc(bat.total) : '') + '</div>' : '');
 }
+// Runs the innings has that no batter is credited with: wides, byes, no-balls.
+function extrasLine(i) {
+  const b = i.batting || {};
+  if (b.extras || i.extras === null || i.extras === undefined) return '';
+  const off = (b.rows || []).reduce((t, r) => t + Number(r.runs || 0), 0);
+  return '<div class="meta" style="padding-top:7px">Extras ' + i.extras +
+    ' · off the bat ' + off + '</div>';
+}
 function bowlingTable(bowl) {
   if (!bowl || !(bowl.rows || []).length) return '';
   return '<h3 style="margin-top:14px">' + esc(bowl.team || 'Bowling') + '</h3>' +
@@ -1400,8 +1408,10 @@ function tabCard(e, d) {
     } else if (i.current && i.projected) {
       h += '<div class="chase">On this rate: <b>' + i.projected + '</b></div>';
     }
-    const tables2 = battingTable(i.batting) + bowlingTable(i.bowling) + pshipTable(i.partnerships);
-    h += tables2 || '<p class="note">Ball-by-ball detail for this innings is not published.</p>';
+    const tables2 = battingTable(i.batting) + extrasLine(i) + bowlingTable(i.bowling) + pshipTable(i.partnerships);
+    h += tables2 || '<p class="note">' + (i.runs || i.wickets
+      ? 'No scorecard published for this innings yet.'
+      : 'This innings has not started.') + '</p>';
     return h + '</div>';
   }).join('');
 }

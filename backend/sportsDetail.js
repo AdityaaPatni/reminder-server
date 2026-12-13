@@ -481,9 +481,10 @@ function oversToDecimal(o) {
   return Number(whole || 0) + Number(balls || 0) / 6;
 }
 
-function cricketScorecard(summary, { live = false } = {}) {
+function cricketScorecard(summary, { live = false, balls = null } = {}) {
   const cards = ((summary || {}).matchcards) || [];
-  if (!cards.length) return null;
+  const fromBalls = balls ? cardFromBalls(balls) : new Map();
+  if (!cards.length && !fromBalls.size) return null;
   const comp = ((((summary || {}).header || {}).competitions) || [])[0] || {};
   const competitors = comp.competitors || [];
 
@@ -556,7 +557,7 @@ function cricketScorecard(summary, { live = false } = {}) {
   // The linescores are the authority on who batted when: matchcards carry only
   // the innings ESPN calls current, so an innings with no card still earns its
   // summary line.
-  const periods = new Set(byInnings.keys());
+  const periods = new Set([...byInnings.keys(), ...fromBalls.keys()]);
   for (const c of competitors) for (const l of (c.linescores || [])) if (Number(l.period)) periods.add(Number(l.period));
 
   const innings = [...periods].sort((a, b) => a - b).map(n => {
@@ -566,17 +567,29 @@ function cricketScorecard(summary, { live = false } = {}) {
       || {};
     const ls = lineOf(who);
     const i = byInnings.get(n) || { innings: n, batting: null, bowling: null, partnerships: null };
+    // The ball feed is current and the match cards are not, so where both have
+    // an innings the ball feed wins. The cards keep the partnerships, which
+    // the ball feed has no equivalent for.
+    const fb = fromBalls.get(n);
+    if (fb && fb.batting) i.batting = { ...fb.batting, team: (i.batting || {}).team || '' };
+    if (fb && fb.bowling) i.bowling = { ...fb.bowling, team: (i.bowling || {}).team || '' };
     const runs = Number(ls.runs || (i.batting || {}).runs || 0);
     const overs = oversToDecimal(ls.overs);
     const rate = overs > 0 ? runs / overs : 0;
     const current = !!ls.isBatting && !!ls.isCurrent && live;
     const target = Number(ls.target || 0);
     const left = allotted && overs ? allotted - overs : 0;
+    // Extras are whatever the innings total has that the batters do not. The
+    // ball feed gives no extras line of its own, and this is exact.
+    const offBat = ((i.batting || {}).rows || []).reduce((t, r) => t + Number(r.runs || 0), 0);
+    const extras = (i.batting || {}).rows && runs > 0 ? Math.max(0, runs - offBat) : null;
+
     return {
       innings: n,
       batting: i.batting,
       bowling: i.bowling,
       partnerships: i.partnerships,
+      extras,
       ...teamBits(who.team),
       runs,
       wickets: Number(ls.wickets || 0),
@@ -593,7 +606,12 @@ function cricketScorecard(summary, { live = false } = {}) {
     };
   });
 
-  return innings.length ? { allotted, innings } : null;
+  // Both sides carry a linescore for both innings from the first ball of the
+  // match, so an innings nobody has batted in yet would otherwise show up as
+  // an empty 0/0 panel.
+  const real = innings.filter(i => i.runs > 0 || i.wickets > 0 || oversToDecimal(i.overs) > 0
+    || (i.batting && i.batting.rows.length));
+  return real.length ? { allotted, innings: real } : null;
 }
 
 /* --------------------------------------------------------- standings ---- */
@@ -631,6 +649,122 @@ async function standings(leagueId) {
   walk(json);
   if (!groups.length) return null;
   return { name: json.name || '', groups };
+}
+
+/* ================================================== CRICKET SCORECARD ==== */
+
+/**
+ * ESPN's match cards lag badly and often cover only one innings: mid-match
+ * they can be half an hour behind the scoreboard, which showed batters who
+ * were already out as "not out" on nought while the header read 340 all out.
+ *
+ * The ball-by-ball feed is the same data the commentary comes from and it is
+ * always current. Better still, every ball carries the batter's and bowler's
+ * *running* totals, so a card can be rebuilt by remembering the latest figure
+ * seen for each player rather than by adding anything up — no guessing about
+ * whether a wide counts to the striker.
+ */
+async function cricketAllBalls(leagueId, eventId, { maxPages = 60 } = {}) {
+  const url = p => `${ESPN}/${leagueId}/playbyplay?event=${encodeURIComponent(eventId)}&page=${p}`;
+  const first = await getJson(url(1));
+  const total = Number(((first || {}).commentary || {}).pageCount || 1);
+  const pages = Math.min(total, maxPages);
+  const rest = await pooled(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2), 6,
+    // A page that will not load is skipped rather than failing the sheet: a
+    // card missing one over still beats no card at all.
+    async p => { try { return await getJson(url(p)); } catch (_) { return null; } },
+  );
+  const items = [first, ...rest].flatMap(j => ((j || {}).commentary || {}).items || []);
+  return { items, pages, total, truncated: total > pages };
+}
+
+/** Innings number -> { batting, bowling }, rebuilt from those running totals. */
+function cardFromBalls(items) {
+  const inn = new Map();
+  const slot = n => {
+    if (!inn.has(n)) inn.set(n, { bat: new Map(), bowl: new Map(), seq: 0 });
+    return inn.get(n);
+  };
+
+  for (const b of items || []) {
+    const n = Number(b.period || 0);
+    if (!n) continue;
+    const s = slot(n);
+
+    // Both ends are named on every ball, so a batter is on the card from the
+    // moment they walk out, not from the first ball they happen to face.
+    for (const side of [b.batsman, b.otherBatsman]) {
+      const a = side && side.athlete;
+      if (!a || !a.id) continue;
+      const id = String(a.id);
+      const cur = s.bat.get(id) ||
+        { id, name: a.displayName || a.name || '', seen: s.seq++, runs: 0, balls: -1, fours: 0, sixes: 0, out: '' };
+      const faced = Number(side.faced || 0);
+      if (faced >= cur.balls) {
+        cur.runs = Number(side.totalRuns || 0);
+        cur.balls = faced;
+        cur.fours = Number(side.fours || 0);
+        cur.sixes = Number(side.sixes || 0);
+      }
+      s.bat.set(id, cur);
+    }
+
+    // A run-out can take the non-striker, so the dismissal names its own
+    // batter and that is the one to mark, not whoever faced the ball.
+    const d = b.dismissal || {};
+    if (d.dismissal === true) {
+      const a = (d.batsman || {}).athlete;
+      const row = a && a.id && s.bat.get(String(a.id));
+      if (row) row.out = d.type || d.text || 'out';
+    }
+
+    const bw = b.bowler && b.bowler.athlete;
+    if (bw && bw.id) {
+      const id = String(bw.id);
+      const cur = s.bowl.get(id) || { id, name: bw.displayName || bw.name || '', seen: s.seq++, balls: -1 };
+      const balls = Number(b.bowler.balls || 0);
+      if (balls >= cur.balls) {
+        cur.balls = balls;
+        cur.overs = String(b.bowler.overs === undefined ? '' : b.bowler.overs);
+        cur.maidens = String(b.bowler.maidens || '0');
+        cur.conceded = String(b.bowler.conceded || '0');
+        cur.wickets = String(b.bowler.wickets || '0');
+      }
+      s.bowl.set(id, cur);
+    }
+  }
+
+  const out = new Map();
+  for (const [n, s] of inn) {
+    const bats = [...s.bat.values()].sort((a, b) => a.seen - b.seen).map(r => ({
+      id: r.id,
+      name: r.name,
+      out: r.out,
+      notOut: !r.out,
+      runs: String(r.runs),
+      balls: String(Math.max(0, r.balls)),
+      fours: String(r.fours),
+      sixes: String(r.sixes),
+      sr: r.balls > 0 ? (r.runs * 100 / r.balls).toFixed(1) : '',
+    }));
+    const bowls = [...s.bowl.values()].sort((a, b) => a.seen - b.seen).map(r => ({
+      id: r.id,
+      name: r.name,
+      overs: r.overs,
+      maidens: r.maidens,
+      conceded: r.conceded,
+      wickets: r.wickets,
+      economy: Number(r.balls) > 0 ? (Number(r.conceded) * 6 / Number(r.balls)).toFixed(2) : '',
+      extras: '',
+    }));
+    out.set(n, {
+      batting: bats.length ? { team: '', runs: '', total: '', extras: '', rows: bats } : null,
+      bowling: bowls.length ? { team: '', rows: bowls } : null,
+      fromBalls: true,
+    });
+  }
+  return out;
 }
 
 /* ================================================================ F1 ===== */
@@ -747,5 +881,5 @@ module.exports = {
   footballKeyEvents, keyEventsFrom, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
   matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
-  oversToDecimal, f1Session,
+  oversToDecimal, f1Session, cricketAllBalls, cardFromBalls,
 };
