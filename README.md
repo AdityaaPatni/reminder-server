@@ -234,12 +234,20 @@ commentary; the full F1 classification. A live match refreshes its sheet every 2
 `node server.js`). It serves the `frontend/` folder too, so the page and the push server
 share one origin.
 
-Set these in the Render dashboard so phones don't have to re-subscribe after every deploy,
-the server prints a fresh pair on first boot if they're missing. A subscription is bound to
-the key it was made with, so a rotated pair makes every existing one undeliverable; the
-page compares the server's public key against the one its subscription holds and
-re-subscribes when they differ, which repairs it the next time you open the app. Setting
-the pair below means it never breaks in the first place:
+**You should not have to do anything here.** `render.yaml` declares a `VAPID_SEED` that
+Render generates once and keeps across deploys, and the server derives its VAPID pair from
+that seed, so the pair is identical on every boot and phones stay subscribed. Blueprint
+changes apply when Render next syncs `render.yaml`; `GET /health` reports `vapidKeys` so
+you can see which source is in play:
+
+| `vapidKeys` | Meaning |
+|---|---|
+| `seed` | Derived from `VAPID_SEED`. Survives redeploys. This is the normal case. |
+| `env` | An explicit pair you set by hand. Survives redeploys, and wins over the seed. |
+| `disk` | Read from `backend/.vapid`, which the free tier wipes. Phones re-subscribe on next open. |
+| `generated` | A fresh pair, printed in the logs with a warning. Dies on the next redeploy. |
+
+To pin a pair by hand instead, set both and they take precedence:
 
 ```
 VAPID_PUBLIC_KEY          = ...
@@ -247,6 +255,13 @@ VAPID_PRIVATE_KEY         = ...
 SPORTS_LIVE_POLL_SECONDS  = 20    # optional: cadence while a match is live
 SPORTS_IDLE_POLL_SECONDS  = 180   # optional: cadence when nothing is on
 ```
+
+A malformed pair does not take the service down: it is logged, and the seed or a generated
+pair is used instead, with `vapidKeys` saying so.
+
+A subscription is bound to the key it was made with, so if the pair ever does change, the
+page notices — it compares the server's public key against the one its subscription holds
+and re-subscribes when they differ, repairing itself the next time you open the app.
 
 ### Free-tier caveats
 

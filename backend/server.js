@@ -11,22 +11,74 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, '../frontend')));
 
-// VAPID keys — read from env vars (set these in Render dashboard to persist across redeploys)
+/**
+ * VAPID keys.
+ *
+ * A push subscription is bound to the public key it was made with, so the pair
+ * has to be the same on every boot. Anything else and every phone silently
+ * stops receiving until it next opens the app.
+ *
+ * In order of preference:
+ *   1. VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY, set by hand.
+ *   2. VAPID_SEED, one value Render generates once and keeps across deploys
+ *      (see render.yaml). The pair is derived from it, so it is stable without
+ *      anyone copying keys into a dashboard.
+ *   3. backend/.vapid on disk, which the free tier wipes on redeploy.
+ *   4. A fresh pair, printed so it can be pinned as 1.
+ */
+const crypto = require('crypto');
+const b64u = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function vapidFromSeed(seed) {
+  // SHA-256 of the seed is the private scalar; its curve point is the public
+  // key. A digest outside the curve order is vanishingly unlikely, so rehash
+  // with a counter rather than fail.
+  for (let i = 0; i < 100; i++) {
+    const d = crypto.createHash('sha256').update('vapid:' + seed + (i ? ':' + i : '')).digest();
+    try {
+      const ecdh = crypto.createECDH('prime256v1');
+      ecdh.setPrivateKey(d);
+      return { publicKey: b64u(ecdh.getPublicKey()), privateKey: b64u(d) };
+    } catch { /* out of range, try the next counter */ }
+  }
+  return null;
+}
+
 const KEYS_PATH = path.join(__dirname, '.vapid');
-let vapid;
+let vapid, vapidSource;
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  vapidSource = 'env';
+} else if (process.env.VAPID_SEED && vapidFromSeed(process.env.VAPID_SEED)) {
+  vapid = vapidFromSeed(process.env.VAPID_SEED);
+  vapidSource = 'seed';
 } else if (fs.existsSync(KEYS_PATH)) {
   vapid = JSON.parse(fs.readFileSync(KEYS_PATH, 'utf8'));
+  vapidSource = 'disk';
 } else {
   vapid = webpush.generateVAPIDKeys();
+  vapidSource = 'generated';
   try { fs.writeFileSync(KEYS_PATH, JSON.stringify(vapid)); } catch {}
-  console.log('\n=== SAVE THESE AS RENDER ENV VARS TO AVOID RE-SUBSCRIBING ON REDEPLOY ===');
+  console.log('\n=== NO VAPID_SEED OR KEY PAIR SET: THIS PAIR DIES ON THE NEXT REDEPLOY ===');
   console.log('VAPID_PUBLIC_KEY  =', vapid.publicKey);
   console.log('VAPID_PRIVATE_KEY =', vapid.privateKey);
+  console.log('Set those two, or a single VAPID_SEED, in the Render dashboard.');
   console.log('========================================================================\n');
 }
-webpush.setVapidDetails('mailto:adityapatni.patni@gmail.com', vapid.publicKey, vapid.privateKey);
+console.log('VAPID keys from:', vapidSource);
+// A malformed pair pasted into the dashboard would otherwise throw here and
+// crash-loop the service, taking the scores down with the notifications. Say
+// so loudly and carry on with a derived or generated pair instead.
+try {
+  webpush.setVapidDetails('mailto:adityapatni.patni@gmail.com', vapid.publicKey, vapid.privateKey);
+} catch (e) {
+  console.error('VAPID keys from ' + vapidSource + ' are not usable:', e.message);
+  const fallback = (process.env.VAPID_SEED && vapidFromSeed(process.env.VAPID_SEED)) || webpush.generateVAPIDKeys();
+  vapid = fallback;
+  vapidSource = process.env.VAPID_SEED ? 'seed (after bad keys)' : 'generated (after bad keys)';
+  webpush.setVapidDetails('mailto:adityapatni.patni@gmail.com', vapid.publicKey, vapid.privateKey);
+  console.error('Falling back to:', vapidSource, '— fix VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY or remove them.');
+}
 
 // Persistent storage
 const DATA_PATH = path.join(__dirname, '.data');
@@ -46,6 +98,9 @@ app.get('/health', (_, res) => res.json({
   reminders: store.reminders.length,
   sportsSubscribers: Object.keys(store.sportsSubs || {}).length,
   liveMatches: sports.status().live,
+  // 'env' or 'seed' survive a redeploy; 'disk' and 'generated' do not, and
+  // every phone has to reopen the app once to re-subscribe.
+  vapidKeys: vapidSource,
 }));
 app.get('/vapid-public-key', (_, res) => res.json({ key: vapid.publicKey }));
 

@@ -6,3 +6,8 @@ services:
     buildCommand: npm install
     startCommand: node server.js
     plan: free
+    envVars:
+      # Generated once by Render and kept across deploys, so the VAPID pair
+      # derived from it never changes and phones stay subscribed.
+      - key: VAPID_SEED
+        generateValue: true
