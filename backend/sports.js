@@ -933,15 +933,27 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
         if (ev.sport === 'football' && ev.state !== 'pre') {
           try {
-            out.timeline = (await detail.footballKeyEvents(league, ev.id)).map(k => ({
-              id: k.id,
-              kind: detail.classifyFootball(k.typeText) || 'other',
-              typeText: k.typeText,
-              text: k.shortText || k.text,
-              clock: k.clock,
-              teamId: k.teamId,
-              players: k.players,
-            })).reverse();
+            // classifyFootball answers "does this deserve a push?", which is not
+            // quite "is this worth a line on screen": kick-off belongs here, and
+            // injury-delay pairs are noise either way.
+            const shown = k => {
+              const t = (k.typeText || '').toLowerCase();
+              if (/delay/.test(t)) return null;
+              if (/kickoff|start 1st half|first half begins/.test(t)) return 'start';
+              return detail.classifyFootball(k.typeText) || 'other';
+            };
+            out.timeline = (await detail.footballKeyEvents(league, ev.id))
+              .map(k => ({
+                id: k.id,
+                kind: shown(k),
+                typeText: k.typeText,
+                text: k.shortText || k.text,
+                clock: k.clock,
+                teamId: k.teamId,
+                players: k.players,
+              }))
+              .filter(k => k.kind)
+              .reverse();
           } catch { out.timeline = null; }
         }
 
