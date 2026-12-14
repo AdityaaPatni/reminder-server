@@ -450,13 +450,17 @@ async function leagueTeams(leagueId) {
 
 /* ------------------------------------------------------------- service */
 
-function createSportsService({ store, persist, livePollSeconds = 20, idlePollSeconds = 180, maxDetailPerCycle = 10 }) {
+function createSportsService({ store, persist, livePollSeconds = 20, idlePollSeconds = 180,
+                               keenPollSeconds = 8, maxDetailPerCycle = 10 }) {
   store.sportsSubs = store.sportsSubs || {};
   store.sportsSnap = store.sportsSnap || {};
   store.sportsDetail = store.sportsDetail || {};   // eventId -> { sport, at, state }
   const discovery = createDiscovery({ store, persist });
 
   let lastLiveCount = 0;
+  // Live matches somebody follows by hand or by team — the ones a person is
+  // actually watching, as opposed to everything in a competition they follow.
+  let lastKeenCount = 0;
   let detailCursor = 0;                            // round-robin when many matches are live
 
   const activeSubs = () => Object.entries(store.sportsSubs)
@@ -530,6 +534,18 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   // a score you can see has to be a score that is kept up to date.
   const anyoneFollows = ev => activeSubs().some(([, prefs]) => onBoard(prefs, ev));
 
+  /**
+   * Picked out personally: this match by hand, or one of its teams followed
+   * everywhere. Following a whole competition does not count — a Tuesday night
+   * fixture you have no stake in should not make the server poll twice as hard.
+   */
+  function keenlyFollowed(prefs, ev) {
+    if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
+    const byTeam = (prefs.follow || {})[ev.sport] || [];
+    return byTeam.length > 0 && (ev.teams || []).some(t => byTeam.includes(String(t.id)));
+  }
+  const anyoneIsKeen = ev => activeSubs().some(([, prefs]) => keenlyFollowed(prefs, ev));
+
   /** Does this subscriber want this particular alert? */
   function wants(prefs, ev, alert) {
     const block = prefs[ev.sport] || {};
@@ -591,7 +607,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     running = true;
     try {
       const leagues = await followedLeagues();
-      if (!leagues.length) { lastLiveCount = 0; return { live: 0 }; }
+      if (!leagues.length) { lastLiveCount = lastKeenCount = 0; return { live: 0 }; }
 
       const byLeague = {};
       for (const leagueId of leagues) {
@@ -610,6 +626,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         for (const ev of events) if (ev.state === 'in' && anyoneFollows(ev)) liveFollowed.push(ev);
       }
       lastLiveCount = liveFollowed.length;
+      lastKeenCount = liveFollowed.filter(anyoneIsKeen).length;
 
       // Detail feeds, capped per cycle and rotated so nothing starves.
       const enrichedAlerts = new Map();            // eventId -> alerts[]
@@ -732,16 +749,28 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     }
   }
 
+  /**
+   * Three speeds: a match somebody picked themselves, any live match on a
+   * board, and nothing on. The fastest tier only runs while someone is
+   * genuinely watching, so an idle server still asks ESPN once every 3 minutes.
+   * The floor is there so a bad env var cannot turn this into a hot loop.
+   */
+  function cadenceSeconds(keen = lastKeenCount, live = lastLiveCount) {
+    const seconds = keen > 0 ? keenPollSeconds : live > 0 ? livePollSeconds : idlePollSeconds;
+    return Math.max(5, seconds);
+  }
+
   let timer = null;
   function loop() {
-    const wait = (lastLiveCount > 0 ? livePollSeconds : idlePollSeconds) * 1000;
+    const wait = cadenceSeconds() * 1000;
     timer = setTimeout(async () => { await poll(); loop(); }, wait);
     if (timer.unref) timer.unref();
   }
 
   function start() {
     setTimeout(async () => { await poll(); loop(); }, 4000);
-    console.log(`[sports] polling every ${livePollSeconds}s while live, ${idlePollSeconds}s otherwise`);
+    console.log(`[sports] polling every ${keenPollSeconds}s on a followed match, ` +
+      `${livePollSeconds}s while anything is live, ${idlePollSeconds}s otherwise`);
   }
 
   /* ---------------------------------------------------------- routes */
@@ -773,6 +802,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         events: out.map(ev => ({ ...ev, line: scoreline(ev) })),
         at: new Date().toISOString(),
         livePolling: lastLiveCount > 0,
+        keenPolling: lastKeenCount > 0,
       });
     });
 
@@ -1073,8 +1103,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
   return {
     register, start, poll, leagueEvents, leagueTeams,
-    status: () => ({ live: lastLiveCount }),
+    status: () => ({ live: lastLiveCount, keen: lastKeenCount }),
     __onBoard: onBoard, __notifies: notifies,
+    __keenlyFollowed: keenlyFollowed, __cadenceSeconds: cadenceSeconds,
   };
 }
 

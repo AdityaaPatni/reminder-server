@@ -156,14 +156,32 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-An iPhone fetches about **40 KB**: one HTML file (34 KB over the wire, Brotli'd from
-118 KB by Render), a 2.4 KB service worker, a manifest, and a single 2.6 KB icon. The
+An iPhone fetches about **42 KB**: one HTML file (35 KB over the wire, Brotli'd from
+122 KB by Render), a 3.5 KB service worker, a manifest, and a single 2.6 KB icon. The
 icon set on disk is four PNGs of 2.5, 2.7, 7.3 and 6.4 KB, at 180, 192 and 512 px plus
 an Android maskable variant, but a device only ever asks for the size it needs, so the
 rest never crosses the wire. There is no app store download, no framework and no
-bundle. The service worker deliberately caches nothing, so it never grows and never
-serves you a stale page. Adding it to the Home Screen stores a shortcut, not an
-application.
+bundle. Adding it to the Home Screen stores a shortcut, not an application.
+
+### Opening with no signal
+
+The service worker keeps a copy of the shell — the page, the manifest and the two small
+icons — so the app opens on the Tube, in a lift, or on a dead connection, and shows the
+last scores it saw from `localStorage` with **Offline · last update 4:12 PM** in the
+header instead of Safari's error page.
+
+It is **network-first**, so this never costs you freshness: an online phone always fetches
+the live page and the cache is only reached for when the network does not answer, with a
+4-second deadline so one bar does not mean a minute of staring at nothing. Score, table
+and subscription requests are never cached — a stale score is worse than no score.
+
+### While you were away
+
+Open the app after a few hours and a strip at the top says what moved on the matches you
+had on screen last time: finals first, then score changes with the old score beside them,
+then kick-offs. It appears only if the board you booted with was over twenty minutes old
+and something actually changed, shows at most four lines, and can be dismissed. In
+spoiler-free mode it names the fixtures without giving the scores away.
 
 ### The icon
 
@@ -189,10 +207,20 @@ Two tiers of data from [ESPN's public feed](https://site.api.espn.com) (no API k
 2. **Detail feed**: one request per *live* match, football `keyEvents` (scorers, cards,
    subs) and cricket ball-by-ball (wickets, every batter's running total, bowler figures).
 
-Polling runs **every 20 seconds while a followed match is live** and drops to every 3
-minutes when nothing is on, so an idle day costs almost nothing. End to end you should see
-a goal or wicket within roughly 20–60 seconds of it happening, ESPN's own feed adds a few
-seconds of its own.
+Polling has three speeds:
+
+| What is on | How often | Why |
+| --- | --- | --- |
+| A match you follow by hand, or one of your teams | **8 s** | Somebody is watching this one |
+| Any live match on a board, from a competition you follow | 20 s | Worth keeping current, not worth hurrying |
+| Nothing live | 3 min | An idle day should cost almost nothing |
+
+The fastest tier is deliberately narrow: following the Premier League puts thirty matches
+on your board, and a Tuesday night fixture you have no stake in should not make the server
+work twice as hard. End to end you should see a goal or wicket within roughly 10–30 seconds
+of it happening on a match you follow; ESPN's own feed adds a few seconds of its own.
+`SPORTS_KEEN_POLL_SECONDS`, `SPORTS_LIVE_POLL_SECONDS` and `SPORTS_IDLE_POLL_SECONDS`
+override the three, with a 5-second floor so a typo cannot turn it into a hot loop.
 
 If a detail request fails the scoreboard still produces goal and wicket alerts by itself,
 so a hiccup degrades the detail rather than going silent. On first contact with a match

@@ -1,15 +1,94 @@
-/* Service worker: receives Web Push while the page is closed, swiped away or killed.
-   It holds no fetch handler on purpose — nothing is cached, so the app stays a few
-   tens of KB on the phone and never serves a stale page. The one thing it does keep
-   is two scratch values: who this install is, and how many alerts are unread. */
+/* Service worker: receives Web Push while the page is closed, swiped away or killed,
+   and keeps a copy of the shell so the app opens with no signal. It also holds two
+   scratch values: who this install is, and how many alerts are unread.
+
+   The shell is served network-first, so an online phone always gets the live page and
+   never a stale one; the cache is only ever reached for when the network is not. */
 
 const ICON = '/scores-192.png';
 const CFG = 'sports-cfg';
+const SHELL = 'sports-shell-v1';
 const UID_URL = '/__uid';
 const BADGE_URL = '/__badge';
 
-self.addEventListener('install', e => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+/* Enough to render the app with nothing but the radio off. Scores come from
+   localStorage, which the page writes on every successful poll. */
+const PRECACHE = ['/sports.html', '/sports-manifest.json', '/scores-180.png', '/scores-192.png'];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    try {
+      const c = await caches.open(SHELL);
+      // One miss (a 404, a flaky first load) must not fail the whole install,
+      // so they are fetched one at a time rather than with addAll.
+      await Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+    } catch (_) {}
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    // Drop shells from older builds. CFG holds the uid and badge count and is
+    // never versioned, so it has to survive.
+    const keep = new Set([CFG, SHELL]);
+    for (const name of await caches.keys()) if (!keep.has(name)) await caches.delete(name);
+    await self.clients.claim();
+  })());
+});
+
+/* ------------------------------------------------------------- serving ---- */
+
+/** Scores, standings, subscriptions: always live, never cached. */
+const isApi = url =>
+  url.pathname.startsWith('/sports/') || url.pathname.startsWith('/__') ||
+  url.pathname === '/health' || url.pathname === '/vapid-public-key' ||
+  url.pathname === '/subscribe' || url.pathname === '/sync' ||
+  url.pathname.startsWith('/reminder');
+
+const isShell = url =>
+  url.pathname === '/sports.html' || url.pathname === '/sports-manifest.json' ||
+  /\.(png|ico|svg|css|woff2?)$/.test(url.pathname);
+
+async function fromNetwork(request, ms) {
+  // Without a deadline a phone with one bar hangs on a dead socket for a minute
+  // while a perfectly good copy sits in the cache.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(request, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function shellFirst(request) {
+  try {
+    const res = await fromNetwork(request, 4000);
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(SHELL).then(c => c.put(request, copy)).catch(() => {});
+    }
+    return res;
+  } catch (_) {
+    const hit = await caches.match(request, { ignoreSearch: true });
+    if (hit) return hit;
+    // A deep link opened cold with no signal still lands on the app.
+    const page = await caches.match('/sports.html');
+    if (page && request.mode === 'navigate') return page;
+    throw new Error('offline and not cached');
+  }
+}
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  let url;
+  try { url = new URL(request.url); } catch (_) { return; }
+  if (url.origin !== self.location.origin) return;
+  if (isApi(url) || url.pathname === '/sw.js') return;
+  if (request.mode === 'navigate' || isShell(url)) event.respondWith(shellFirst(request));
+});
 
 /* ------------------------------------------------------------ scratch ---- */
 
@@ -44,6 +123,12 @@ async function clearBadge() {
   await writeCfg(BADGE_URL, 0);
   try { if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge(); } catch (_) {}
 }
+/* When a page tells us it has been seen, that page has already cleared the
+   badge itself; all that is left here is the count. Asking the platform a
+   second time is not merely wasted — a browser that exposes the Badging API
+   to a worker without wiring it up kills the renderer over it, and a try/catch
+   cannot help, because the failure is below JavaScript. */
+const forgetBadgeCount = () => writeCfg(BADGE_URL, 0);
 
 function b64ToU8(b64) {
   const pad = '='.repeat((4 - b64.length % 4) % 4);
@@ -56,7 +141,7 @@ const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolle
 self.addEventListener('message', event => {
   const d = event.data || {};
   if (d.type === 'uid' && d.uid) event.waitUntil(saveUid(d.uid));
-  if (d.type === 'seen') event.waitUntil(clearBadge());
+  if (d.type === 'seen') event.waitUntil(forgetBadgeCount());
 });
 
 /* --------------------------------------------------------------- push ---- */

@@ -209,6 +209,7 @@ const sports = createSportsService({
   persist,
   livePollSeconds: Number(process.env.SPORTS_LIVE_POLL_SECONDS || 20),
   idlePollSeconds: Number(process.env.SPORTS_IDLE_POLL_SECONDS || 180),
+  keenPollSeconds: Number(process.env.SPORTS_KEEN_POLL_SECONDS || 8),
 });
 sports.register(app);
 

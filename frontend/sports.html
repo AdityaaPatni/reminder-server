@@ -214,6 +214,14 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .btnrow{display:flex;gap:8px;margin-top:10px}
 .btnrow .btn{flex:1}
 
+.away{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:13px 15px 12px;margin-bottom:10px}
+.away header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.away h3{font-size:calc(12px * var(--ts));font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label-3);margin:0}
+.away .x{appearance:none;background:none;border:0;color:var(--label-3);font-size:calc(17px * var(--ts));line-height:1;padding:2px 2px 4px;cursor:pointer}
+.away ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.away li{font-size:calc(13.5px * var(--ts));line-height:1.45;color:var(--label-2)}
+.away li b{color:var(--label);font-weight:600}
+.away li i{font-style:normal;color:var(--label-3)}
 .banner{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--label);border-radius:12px;padding:13px 15px;font-size:calc(13.5px * var(--ts));line-height:1.5;margin-bottom:12px}
 .banner b{font-weight:600}
 .empty{text-align:center;color:var(--label-3);font-size:calc(14px * var(--ts));line-height:1.55;padding:40px 20px}
@@ -433,6 +441,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
   <main>
     <!-- ============================ SCORES ============================ -->
     <div id="v-scores">
+      <div id="away" hidden></div>
       <div id="board"></div>
     </div>
 
@@ -1032,7 +1041,7 @@ async function loadBoard(manual) {
     events = fresh; boardAt = data.at || new Date().toISOString();
     boardErr = null; offline = false; loadingBoard = false;
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
-    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh);
+    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh);
   } catch (e) {
     if (token !== boardToken) return;
     loadingBoard = false;
@@ -1065,6 +1074,61 @@ function flashChanged() {
       e._pulse = false;
     }
   });
+}
+
+/* --------------------- what happened while you were away ---------------- */
+/* The board the app booted with, kept aside before the first refresh
+   overwrites it. Comparing the two is the only way to say "City scored twice"
+   rather than showing a score with nothing to measure it against. */
+let bootBoard = null, awayDone = false;
+const AWAY_AFTER_MS = 20 * 60 * 1000;      // below this you have not been away
+const AWAY_MAX = 4;                        // a strip, not a second board
+
+const sides = e => (e.teams || []).map(t => t.abbr || t.name || '?').join(' v ');
+
+/** One line per match that moved, newest-looking first, scores hidden if you hide them. */
+function awayLines(before, after) {
+  const was = new Map((before || []).map(e => [String(e.id), e]));
+  const out = [];
+  for (const e of after) {
+    const b = was.get(String(e.id));
+    if (!b) continue;                                  // not on the board before
+    const quiet = spoiled(e);
+    const line = quiet ? sides(e) : (e.line || e.name || sides(e));
+    if (b.state !== 'post' && e.state === 'post') {
+      out.push({ rank: 0, html: '<b>' + esc(line) + '</b> <i>' + (quiet ? 'finished' : 'full time') + '</i>' });
+    } else if (b.state === 'pre' && e.state === 'in') {
+      out.push({ rank: 2, html: '<b>' + esc(sides(e)) + '</b> <i>under way</i>' });
+    } else if (b.state === 'in' && e.state === 'in' && b.line !== e.line) {
+      out.push({
+        rank: 1,
+        html: '<b>' + esc(line) + '</b>' + (quiet ? ' <i>has moved on</i>' : ' <i>was ' + esc(b.line) + '</i>'),
+      });
+    }
+  }
+  out.sort((x, y) => x.rank - y.rank);
+  return out.slice(0, AWAY_MAX).map(x => x.html);
+}
+
+function renderAway(lines) {
+  const host = $('#away');
+  if (!lines.length) { host.hidden = true; host.innerHTML = ''; return; }
+  host.innerHTML = '<div class="away"><header><h3>While you were away</h3>' +
+    '<button class="x" aria-label="Dismiss">&times;</button></header><ul>' +
+    lines.map(h => '<li>' + h + '</li>').join('') + '</ul></div>';
+  host.hidden = false;
+  host.querySelector('.x').onclick = () => { host.hidden = true; host.innerHTML = ''; };
+}
+
+/* Runs once, on the first refresh after a cold start. A board that is minutes
+   old is just the board; one that is hours old is news. */
+function maybeShowAway(fresh) {
+  if (awayDone) return;
+  awayDone = true;
+  if (!bootBoard || !bootBoard.events || !bootBoard.events.length) return;
+  const at = Date.parse(bootBoard.at || '');
+  if (!Number.isFinite(at) || Date.now() - at < AWAY_AFTER_MS) return;
+  renderAway(awayLines(bootBoard.events, fresh));
 }
 
 /* =============================== match sheet =============================== */
@@ -2263,10 +2327,19 @@ function applyTheme(t) {
     if (cached) prefs = mergePrefs(prefs, cached);
     Object.assign(teamNames, JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'));
     const cb = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
-    if (cb && cb.events) { events = cb.events.filter(e => ourSport(e.league) && !stale(e)); boardAt = cb.at; loadingBoard = false; }
+    if (cb && cb.events) {
+      events = cb.events.filter(e => ourSport(e.league) && !stale(e));
+      boardAt = cb.at; loadingBoard = false;
+      bootBoard = { at: cb.at, events };
+    }
   } catch (_) {}
 
   setView('scores');
+
+  // The worker is what lets the app open with no signal, so register it whether
+  // or not notifications are on: push needs permission, caching does not. It is
+  // deliberately not awaited — a slow registration must not hold up the board.
+  if ('serviceWorker' in navigator) ensureSW().then(tellWorker).catch(() => {});
 
   try {
     catalog = (await api('/sports/leagues')).leagues;
