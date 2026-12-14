@@ -156,15 +156,29 @@ Two things, and only two: **teams** and **tournaments**.
 
 ### Size on the phone
 
-An iPhone fetches about **70 KB**: one HTML file (30 KB gzipped), a 5.8 KB service
-worker, a manifest, and a single 35 KB icon. The icon set on disk is larger — four PNGs
-of 35, 38, 165 and 224 KB, at 180, 192 and 512 px plus an Android maskable variant — but
-a device only ever asks for the size it needs, so the rest never crosses the wire. The
-artwork is a photographic gradient: quantising it to a 256-colour palette halves every
-file, but it dithers the navy and loses the glow under the pill, so it stays full
-colour. There is no app store download, no framework and no bundle. The service worker
-deliberately caches nothing, so it never grows and never serves you a stale page.
-Adding it to the Home Screen stores a shortcut, not an application.
+An iPhone fetches about **40 KB**: one HTML file (34 KB over the wire, Brotli'd from
+118 KB by Render), a 2.4 KB service worker, a manifest, and a single 2.6 KB icon. The
+icon set on disk is four PNGs of 2.5, 2.7, 7.3 and 6.4 KB, at 180, 192 and 512 px plus
+an Android maskable variant, but a device only ever asks for the size it needs, so the
+rest never crosses the wire. There is no app store download, no framework and no
+bundle. The service worker deliberately caches nothing, so it never grows and never
+serves you a stale page. Adding it to the Home Screen stores a shortcut, not an
+application.
+
+### The icon
+
+Two rounded bars on a near-black ground, white over accent blue, sharing a left edge so
+they read as one score against another. It is drawn rather than photographed, which is
+why the whole set is 19 KB instead of 460 KB.
+
+It is deliberately full-bleed, with no corner radius in the artwork: iOS masks the tile
+with its own superellipse and no inset, so rounding drawn into the PNG gets masked
+twice and leaves a pale halo at the corners. The Android maskable copy is the same mark
+at 80%, so a launcher that crops to a circle does not clip it.
+
+**iOS snapshots the icon when the app is added and never refreshes it.** A new icon
+only appears after deleting the app and adding it again — which clears localStorage, so
+copy the setup code from Alerts first (see **Move to a new install** above).
 
 ### How "real time" works
 
