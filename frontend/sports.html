@@ -89,6 +89,7 @@ header{
   background:var(--blur);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
   border-bottom:1px solid var(--sep);
 }
+.hello{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-3);letter-spacing:-.01em;margin-bottom:1px}
 .htop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.08;letter-spacing:-.022em;font-weight:700;text-wrap:balance}
 .hsub{display:flex;align-items:center;gap:7px;margin:3px 0 10px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px}
@@ -428,6 +429,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 @keyframes lift{to{transform:translateY(140%);opacity:0}}
 
 footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;padding:26px 8px 0}
+footer .by{display:inline-block;margin-top:6px;color:var(--label-2);font-weight:600}
 
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}}
 @media (max-width:380px){h1{font-size:calc(28px * var(--ts))}.nm{font-size:calc(15px * var(--ts))}.sc{font-size:calc(17px * var(--ts))}}
@@ -437,6 +439,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
 
 <div class="shell">
   <header>
+    <div class="hello">Hello Aditya</div>
     <div class="htop">
       <h1 id="title">Scores</h1>
       <div class="hbtns">
@@ -570,7 +573,10 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
       </div>
     </div>
 
-    <footer>Scores from ESPN. Checked every 20 seconds while a match you follow is live.</footer>
+    <footer>
+      Scores from ESPN. Checked every 8 seconds while a match you follow is live.<br>
+      <span class="by">Created by Aditya Patni</span>
+    </footer>
   </main>
 </div>
 
