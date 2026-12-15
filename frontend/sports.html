@@ -214,6 +214,17 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .btnrow{display:flex;gap:8px;margin-top:10px}
 .btnrow .btn{flex:1}
 
+.panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.lnk{appearance:none;background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:calc(13px * var(--ts));cursor:pointer}
+.alog{display:flex;flex-direction:column}
+.aitem{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;appearance:none;background:none;border:0;padding:11px 0;border-top:1px solid var(--sep);font:inherit;color:inherit;cursor:pointer}
+.aitem:first-child{border-top:0}
+.aitem img{width:26px;height:26px;flex:0 0 26px;object-fit:contain;border-radius:5px;margin-top:1px}
+.aitem .nocrest{width:26px;height:26px;flex:0 0 26px;border-radius:5px;background:var(--fill);margin-top:1px}
+.aitem .at{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.aitem .ah{font-size:calc(14px * var(--ts));font-weight:600;color:var(--label);line-height:1.35}
+.aitem .ab{font-size:calc(12.5px * var(--ts));color:var(--label-2);line-height:1.4;white-space:pre-line}
+.aitem .aw{font-size:calc(11.5px * var(--ts));color:var(--label-3);margin-top:1px}
 .away{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:13px 15px 12px;margin-bottom:10px}
 .away header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
 .away h3{font-size:calc(12px * var(--ts));font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label-3);margin:0}
@@ -479,6 +490,14 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
 
     <!-- ============================ ALERTS ============================ -->
     <div id="v-alerts" hidden>
+      <div class="panel" id="logPanel" hidden>
+        <div class="panel-h">
+          <h2>Recent alerts</h2>
+          <button class="lnk" id="clearLog">Clear</button>
+        </div>
+        <div id="alertLog"></div>
+      </div>
+
       <div class="panel" id="pushPanel">
         <h2>Notifications</h2>
         <p class="sub" id="pushNote">Turn this on once. Alerts then arrive with the app closed, swiped away or force quit.</p>
@@ -1074,6 +1093,68 @@ function flashChanged() {
       e._pulse = false;
     }
   });
+}
+
+/* ----------------------------- the alert log ---------------------------- */
+/* The worker writes every alert it shows into its own cache; this reads the
+   same cache back. A banner you swiped away or never saw is still here. */
+const LOG_URL = '/__alerts';
+
+async function readAlertLog() {
+  try {
+    const c = await caches.open('sports-cfg');
+    const r = await c.match(LOG_URL);
+    const list = r ? JSON.parse(await r.text()) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (_) { return []; }
+}
+
+/** "just now", "14 min ago", "3 h ago", then the day. */
+function ago(ts) {
+  const ms = Date.now() - Number(ts || 0);
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return min + ' min ago';
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return hr + ' h ago';
+  return shortDay(Number(ts)) + ' · ' + timeOf(Number(ts));
+}
+
+async function renderAlertLog() {
+  const panel = $('#logPanel'), host = $('#alertLog');
+  const list = await readAlertLog();
+  panel.hidden = !list.length;
+  if (!list.length) { host.innerHTML = ''; return; }
+  host.className = 'alog';
+  host.innerHTML = list.map((a, i) =>
+    '<button class="aitem" data-i="' + i + '">' +
+      (a.icon ? '<img src="' + esc(a.icon) + '" alt="" loading="lazy">' : '<span class="nocrest"></span>') +
+      '<span class="at">' +
+        '<span class="ah">' + esc(a.title || '') + '</span>' +
+        (a.body ? '<span class="ab">' + esc(a.body) + '</span>' : '') +
+        '<span class="aw">' + esc(ago(a.at)) + '</span>' +
+      '</span>' +
+    '</button>').join('');
+  // A crest ESPN has since moved would otherwise leave a broken-image glyph.
+  host.querySelectorAll('.aitem img').forEach(img => {
+    img.onerror = () => { const g = document.createElement('span'); g.className = 'nocrest'; img.replaceWith(g); };
+  });
+  host.querySelectorAll('.aitem').forEach(b => {
+    b.onclick = () => {
+      const a = list[Number(b.dataset.i)];
+      // An alert about a match that has since rolled off the board still
+      // opens: the sheet rebuilds it from the match summary.
+      if (a && a.id) openById(a.id, a.tab, a.league);
+    };
+  });
+}
+
+function clearAlertLog() {
+  const w = navigator.serviceWorker && navigator.serviceWorker.controller;
+  try { if (w) w.postMessage({ type: 'clearLog' }); } catch (_) {}
+  $('#logPanel').hidden = true;
+  $('#alertLog').innerHTML = '';
 }
 
 /* --------------------- what happened while you were away ---------------- */
@@ -1848,6 +1929,7 @@ function fillSw(host, sport, defs) {
   defs.forEach(([k, label, hint]) => host.appendChild(swRow(sport, k, label, hint)));
 }
 function renderAlerts() {
+  renderAlertLog();
   const have = followedSports();
   $('[data-alerts="football"]').hidden = !have.has('football');
   $('[data-alerts="cricket"]').hidden = !have.has('cricket');
@@ -2230,6 +2312,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') showSheet(fa
 $('#teamSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 280); };
 $('#digest').onchange = e => { prefs.digestMinutes = Number(e.target.value); savePrefs(); };
 $('#enableBtn').onclick = enablePush;
+$('#clearLog').onclick = clearAlertLog;
+
 $('#testBtn').onclick = async () => {
   const b = $('#testBtn'); b.disabled = true; b.textContent = 'Sending…';
   try { await post('/sports/test', { userId: uid }); b.textContent = 'Sent'; }
@@ -2267,6 +2351,7 @@ navigator.serviceWorker?.addEventListener('message', e => {
     // An alert landed while the app was open: catch up now rather than wait
     // for the next poll, so the screen never disagrees with the banner.
     if (view === 'scores') loadBoard();
+    if (view === 'alerts') renderAlertLog();
     if (openEvent && String(openEvent.id) === String(d.id)) loadDetail(openEvent);
   }
 });

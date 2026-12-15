@@ -10,6 +10,8 @@ const CFG = 'sports-cfg';
 const SHELL = 'sports-shell-v1';
 const UID_URL = '/__uid';
 const BADGE_URL = '/__badge';
+const LOG_URL = '/__alerts';
+const LOG_MAX = 50;          // a few days of a busy weekend, not a database
 
 /* Enough to render the app with nothing but the radio off. Scores come from
    localStorage, which the page writes on every successful poll. */
@@ -130,6 +132,21 @@ async function clearBadge() {
    cannot help, because the failure is below JavaScript. */
 const forgetBadgeCount = () => writeCfg(BADGE_URL, 0);
 
+/* ----------------------------------------------------------- the log ---- */
+
+/* A banner you miss is gone: iOS clears Notification Centre on its own
+   schedule and the app had no record of what it had said. Every alert this
+   worker shows is written down here, where the page can read it back — the
+   page shares this cache, so no message passing is needed to display it. */
+async function readLog() {
+  try { return JSON.parse(await readCfg(LOG_URL) || '[]'); } catch (_) { return []; }
+}
+async function recordAlert(entry) {
+  const log = await readLog();
+  log.unshift(entry);
+  await writeCfg(LOG_URL, JSON.stringify(log.slice(0, LOG_MAX)));
+}
+
 function b64ToU8(b64) {
   const pad = '='.repeat((4 - b64.length % 4) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
@@ -142,6 +159,7 @@ self.addEventListener('message', event => {
   const d = event.data || {};
   if (d.type === 'uid' && d.uid) event.waitUntil(saveUid(d.uid));
   if (d.type === 'seen') event.waitUntil(forgetBadgeCount());
+  if (d.type === 'clearLog') event.waitUntil(writeCfg(LOG_URL, '[]'));
 });
 
 /* --------------------------------------------------------------- push ---- */
@@ -180,13 +198,23 @@ self.addEventListener('push', event => {
   };
 
   event.waitUntil((async () => {
+    // Written down first, and on its own: whether the banner can be drawn is a
+    // separate question from whether this happened, and a browser that refuses
+    // the banner is exactly when having the record matters.
+    await recordAlert({
+      at: options.timestamp, title, body: options.body,
+      icon: d.icon || '', id: d.id || null, league: d.league || null,
+      tab: d.tab || null, kind: d.kind || 'generic',
+    });
     try {
       await self.registration.showNotification(title, options);
     } catch (_) {
       // An option this browser dislikes must never cost someone the alert.
-      await self.registration.showNotification(title, {
-        body: options.body, icon: ICON, tag: options.tag, data: options.data,
-      });
+      try {
+        await self.registration.showNotification(title, {
+          body: options.body, icon: ICON, tag: options.tag, data: options.data,
+        });
+      } catch (_) { /* no banner, but the log and the badge still stand */ }
     }
     const open = await windows();
     // A badge for an app you are already looking at is just noise.

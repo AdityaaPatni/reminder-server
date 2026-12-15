@@ -172,6 +172,28 @@ arriving, and why: off, blocked in phone settings, or iOS needing the Home Scree
 | Result | `🏁 Queensland 348 & 19/0 | Tasmania 133 & 233` · *Queensland won by 10 wickets* |
 | Fours & sixes | off by default, a T20 would buzz 30 times |
 
+**Each alert carries a crest.** The side the alert is about — whoever scored, whoever lost
+the wicket, whoever's player was booked — is shown as the notification's icon, so a glance
+at the lock screen says which match before a word is read. Moments that belong to no one
+side, like full time or half-time, fall back to the app icon. ESPN names a side differently
+across its own endpoints (the scoreboard says "Brighton & Hove Albion" where a key event
+says "Brighton"), so the match is by id where the feed gives one and by name otherwise,
+longest name first so "Manchester United" cannot be claimed by "Manchester City" through a
+shared prefix. A crest is only used when it is served over https: iOS will not load a plain
+http image into a notification, and a broken image is worse than the app icon.
+
+### Recent alerts
+
+A banner you swipe away is gone, and iOS clears Notification Centre on its own schedule, so
+the app keeps its own record. Every alert the service worker shows is written into its
+cache — newest first, the last 50 — and the **Alerts** tab lists them with the crest, what
+it said and how long ago. Tapping one opens that match, even if it has since rolled off the
+board, because the sheet can rebuild it from the match summary. **Clear** empties it.
+
+It is written down *before* the banner is drawn, and the two do not depend on each other: a
+browser that refuses the notification is exactly when having the record matters. The page
+and the worker share one cache, so reading it back needs no message passing.
+
 Every moment is a separate switch on the page, so you can keep goals and wickets and drop
 the rest. There is also an optional score summary every 5–60 minutes while your matches
 are live.

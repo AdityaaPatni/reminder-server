@@ -364,9 +364,19 @@ function whoScored(prev, ev) {
   for (let i = 0; i < ev.teams.length; i++) {
     const before = Number(prev.scores[i]);
     const after = Number(ev.teams[i].score);
-    if (Number.isFinite(before) && Number.isFinite(after) && after > before) return ev.teams[i].name;
+    if (Number.isFinite(before) && Number.isFinite(after) && after > before) return ev.teams[i];
   }
-  return '';
+  return null;
+}
+
+/** Which side just lost a wicket: the one batting, for crest purposes. */
+function whoLostAWicket(prev, ev) {
+  for (let i = 0; i < ev.teams.length; i++) {
+    const before = prev.wickets ? prev.wickets[i] : null;
+    const after = ev.teams[i].wickets;
+    if (after !== null && before !== null && before !== undefined && after > before) return ev.teams[i];
+  }
+  return null;
 }
 
 function diffEvent(prev, ev, enriched) {
@@ -383,15 +393,24 @@ function diffEvent(prev, ev, enriched) {
 
   if (!enriched && prev.state === 'in' && ev.state === 'in') {
     if (ev.sport === 'football' && ev.teams.map(t => t.score).join('|') !== prev.scores.join('|')) {
-      const scorer = whoScored(prev, ev);
-      out.push({ kind: 'goal', head: `⚽ ${fullLine(ev)}`, sub: `${scorer ? scorer + ' scored' : 'Goal'}${ev.clock ? ' ' + ev.clock : ''} · ${league}` });
+      const side = whoScored(prev, ev);
+      out.push({
+        kind: 'goal',
+        head: `⚽ ${fullLine(ev)}`,
+        sub: `${side ? side.name + ' scored' : 'Goal'}${ev.clock ? ' ' + ev.clock : ''} · ${league}`,
+        crest: detail.crestOf(side),
+      });
     }
     if (ev.sport === 'cricket') {
-      const gotWicket = ev.teams.some((t, i) => {
-        const before = prev.wickets ? prev.wickets[i] : null;
-        return t.wickets !== null && before !== null && before !== undefined && t.wickets > before;
-      });
-      if (gotWicket) out.push({ kind: 'wicket', head: `🏏 Wicket! ${fullLine(ev)}`, sub: `${ev.detail || ''} · ${league}`.trim() });
+      const batting = whoLostAWicket(prev, ev);
+      if (batting) {
+        out.push({
+          kind: 'wicket',
+          head: `🏏 Wicket! ${fullLine(ev)}`,
+          sub: `${ev.detail || ''} · ${league}`.trim(),
+          crest: detail.crestOf(batting),
+        });
+      }
       else if (ev.period !== prev.period && ev.period > 0) out.push({ kind: 'innings', head: `🏏 Innings ${ev.period}: ${fullLine(ev)}`, sub: league });
     }
     const flagged = out.some(a => a.kind === 'innings' || a.kind === 'break');
@@ -692,6 +711,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             league: ev.league,
             tab: tabFor(ev, top.kind),
             url: matchUrl(ev, top.kind),
+            // The crest of whoever the alert is about, so a glance at the lock
+            // screen says which match before a word is read. The badge stays
+            // the app icon: it is a 24px monochrome stamp, not a picture.
+            icon: top.crest || undefined,
             ts: now,
             quiet: LOWKEY.has(top.kind),
           }, { ...deliveryFor(top.kind), topic: topicFor(ev) });

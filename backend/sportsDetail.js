@@ -132,6 +132,9 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         kind: 'goal',
         head: `⚽ ${tag}! ${scoreFromGoalText(ev, k.text) || scoreline}`,
         sub: `${who ? who + ' ' : ''}${when.trim()}${assist ? ' (assist: ' + assist.trim() + ')' : ''}${k.teamName ? ' · ' + k.teamName : ''} · ${league}`.trim(),
+        // An own goal is the other side's gain, but the crest names whose net
+        // it went in, which is what the sentence underneath says too.
+        crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'final') {
       const word = /end regular time|full-?time|match ends/i.test(k.typeText) ? 'Full time' : k.typeText;
@@ -143,12 +146,14 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         kind: 'red',
         head: `🟥 Red card: ${k.players[0] || k.teamName || 'player'}`,
         sub: `${k.teamName}${when} · ${scoreline} · ${league}`,
+        crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'yellow') {
       alerts.push({
         kind: 'yellow',
         head: `🟨 ${k.players[0] || 'Booking'} booked`,
         sub: `${k.teamName}${when} · ${scoreline} · ${league}`,
+        crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'sub') {
       const [on, off] = k.players;
@@ -156,6 +161,7 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         kind: 'sub',
         head: `🔄 ${k.teamName || 'Substitution'}${when}`,
         sub: on && off ? `${on} replaces ${off} · ${league}` : (k.text || k.shortText || league),
+        crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'start') {
       alerts.push({ kind: 'start', head: `🔴 Kick-off: ${ev.fixture || ev.name}`, sub: `${scoreline} · ${league}` });
@@ -267,7 +273,7 @@ function diffCricket(ev, state, balls, pageCount) {
 
     // Innings change
     if (b.periodText && st.period && b.periodText !== st.period && !seeding) {
-      alerts.push({ kind: 'innings', head: `🏏 ${b.periodText}: ${line}`, sub: `${ev.fixture || ev.name} · ${league}` });
+      alerts.push({ kind: 'innings', head: `🏏 ${b.periodText}: ${line}`, sub: `${ev.fixture || ev.name} · ${league}`, crest: crestById(ev, battingId) });
     }
     if (b.periodText) st.period = b.periodText;
 
@@ -277,6 +283,7 @@ function diffCricket(ev, state, balls, pageCount) {
         kind: 'wicket',
         head: `🏏 WICKET: ${batName || 'batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim(),
         sub: `${line}${bowlName ? ' · ' + bowlName : ''} · ${league}`,
+        crest: crestById(ev, battingId),
       });
     }
 
@@ -294,6 +301,7 @@ function diffCricket(ev, state, balls, pageCount) {
           kind: 'batterMilestone',
           head: `${emoji} ${word}: ${batName}`,
           sub: `${after} off ${bat.faced || '?'}${bat.fours || bat.sixes ? ` (${bat.fours || 0}x4, ${bat.sixes || 0}x6)` : ''} · ${line} · ${league}`,
+          crest: crestById(ev, battingId),
         });
       }
     }
@@ -306,7 +314,7 @@ function diffCricket(ev, state, balls, pageCount) {
       const mark = before === undefined ? null : crossed(TEAM_MARKS, Number(before), runs);
       st.teams[key] = runs;
       if (!seeding && mark) {
-        alerts.push({ kind: 'teamMilestone', head: `🏏 ${batting} past ${mark}`, sub: `${line} · ${ev.fixture || ev.name} · ${league}` });
+        alerts.push({ kind: 'teamMilestone', head: `🏏 ${batting} past ${mark}`, sub: `${line} · ${ev.fixture || ev.name} · ${league}`, crest: crestById(ev, battingId) });
       }
     }
 
@@ -322,6 +330,7 @@ function diffCricket(ev, state, balls, pageCount) {
           kind: 'bowlerMilestone',
           head: `🎯 ${bowlName}: ${mark} wickets`,
           sub: `${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov · ${line} · ${league}`,
+          crest: crestOfOther(ev, battingId),
         });
       }
     }
@@ -332,6 +341,7 @@ function diffCricket(ev, state, balls, pageCount) {
         kind: 'boundary',
         head: `${play === 'six' ? '💥 SIX' : '4️⃣ FOUR'}: ${batName}`,
         sub: `${b.shortText || ''} · ${line} · ${league}`,
+        crest: crestById(ev, battingId),
       });
     }
   }
@@ -786,9 +796,56 @@ async function pooled(items, width, fn) {
   return out;
 }
 
+/* ------------------------------------------------------------- crests ---- */
+
+/**
+ * The crest a notification should carry. iOS will not load an image over
+ * plain HTTP into a notification, so anything that is not https is no better
+ * than nothing — the app icon is the fallback either way.
+ */
+function crestOf(team) {
+  const url = team && (team.logo || (team.logos && team.logos[0] && team.logos[0].href));
+  return typeof url === 'string' && url.startsWith('https://') ? url : '';
+}
+
+/**
+ * Find a side by the name the detail feed uses. ESPN is not consistent across
+ * its own endpoints — the scoreboard says "Brighton & Hove Albion" where a key
+ * event says "Brighton" — so an exact match is tried first, then containment
+ * either way round, longest name first so "Manchester United" cannot be
+ * claimed by "Manchester City" through a shared prefix.
+ */
+function crestById(ev, id) {
+  const want = String(id || '');
+  if (!want) return '';
+  return crestOf(((ev && ev.teams) || []).find(t => String(t.id) === want));
+}
+
+/** The side that is not batting: whose bowler just took a haul. */
+function crestOfOther(ev, id) {
+  const want = String(id || '');
+  if (!want) return '';
+  return crestOf(((ev && ev.teams) || []).find(t => String(t.id) !== want));
+}
+
+function crestByName(ev, name) {
+  const want = String(name || '').trim().toLowerCase();
+  if (!want) return '';
+  const teams = [...((ev && ev.teams) || [])];
+  const exact = teams.find(t => String(t.name || '').toLowerCase() === want);
+  if (exact) return crestOf(exact);
+  teams.sort((a, b) => String(b.name || '').length - String(a.name || '').length);
+  const near = teams.find(t => {
+    const n = String(t.name || '').toLowerCase();
+    return n.length > 2 && (n.includes(want) || want.includes(n));
+  });
+  return crestOf(near);
+}
+
 module.exports = {
   footballKeyEvents, keyEventsFrom, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
   matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
   oversToDecimal, cricketAllBalls, cardFromBalls,
+  crestOf, crestByName, crestById, crestOfOther,
 };
