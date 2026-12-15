@@ -135,6 +135,9 @@ main{padding-top:var(--gutter)}
 
 .mrow{display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);transition:background .15s}
 .mrow:first-of-type{border-top:0}
+.steps{margin:0 0 12px;padding-left:20px;color:var(--label-2);font-size:calc(14px * var(--ts));line-height:1.5}
+.steps li{margin-bottom:4px}
+.steps b{color:var(--label);font-weight:600}
 /* Where it is being played. Quiet, one line, cut off rather than wrapped: it
    is the last thing you read on a card, not the first. */
 .mvenue{display:flex;align-items:center;gap:6px;padding-top:8px;font-size:calc(12px * var(--ts));
@@ -576,6 +579,26 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <p class="sub">Dark by default. Automatic follows your phone.</p>
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
         <div id="spoilRow" style="margin-top:6px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Home Screen widget</h2>
+        <p class="sub">Scores on the Home Screen, without opening anything. iOS only draws
+          widgets from native apps, so this one runs in Scriptable — free on the App Store.</p>
+        <ol class="steps">
+          <li>Install <b>Scriptable</b>, open it, tap <b>+</b>.</li>
+          <li>Tap <b>Copy the script</b> below, paste it in, and name it <b>Scores</b>.</li>
+          <li>Long-press the Home Screen → <b>+</b> → Scriptable → add any size.</li>
+          <li>Long-press the new widget → <b>Edit Widget</b> → Script: <b>Scores</b>,
+            Parameter: your code below.</li>
+        </ol>
+        <div class="btnrow">
+          <button class="btn" id="copyWidget">Copy the script</button>
+          <button class="btn sec" id="copyCode">Copy my code</button>
+        </div>
+        <textarea id="widgetCode" class="code" rows="1" readonly spellcheck="false"
+          aria-label="Your widget code"></textarea>
+        <p class="note" id="widgetNote" style="margin-top:8px"></p>
       </div>
 
       <div class="panel">
@@ -2253,6 +2276,7 @@ async function applySetupCode(code) {
 }
 
 function renderSetup() {
+  renderWidgetPanel();
   const box = $('#setupCode');
   if (box) box.value = makeSetupCode();
   const note = $('#setupNote');
@@ -2269,6 +2293,43 @@ $('#copySetup').onclick = async () => {
     // Clipboard access can be refused; selecting it is still a copy away.
     $('#setupCode').focus(); $('#setupCode').select();
     $('#setupNote').innerHTML = '<span class="note">Could not reach the clipboard. The code is selected — copy it by hand.</span>';
+  }
+};
+
+/* ------------------------------------------------- the Home Screen widget -- */
+function renderWidgetPanel() {
+  const box = $('#widgetCode');
+  if (box) box.value = uid;
+}
+
+$('#copyCode').onclick = async () => {
+  $('#widgetCode').value = uid;
+  try {
+    await navigator.clipboard.writeText(uid);
+    toast('Code copied. Paste it into the widget\u2019s Parameter field.');
+  } catch (_) {
+    $('#widgetCode').focus(); $('#widgetCode').select();
+    $('#widgetNote').textContent = 'Could not reach the clipboard \u2014 the code is selected, copy it by hand.';
+  }
+};
+
+$('#copyWidget').onclick = async () => {
+  const btn = $('#copyWidget');
+  const note = $('#widgetNote');
+  btn.disabled = true; btn.textContent = 'Fetching\u2026';
+  try {
+    // Fetched rather than inlined: the script is a file in the repo, and one
+    // copy of it beats two that drift apart.
+    const res = await fetch('/scores-widget.js', { cache: 'no-store' });
+    if (!res.ok) throw new Error(String(res.status));
+    const src = await res.text();
+    await navigator.clipboard.writeText(src);
+    note.textContent = 'Copied. In Scriptable: +, paste, name it Scores.';
+    toast('Script copied.');
+  } catch (_) {
+    note.innerHTML = 'Could not copy it. Open <b>/scores-widget.js</b> in Safari and copy it from there.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Copy the script';
   }
 };
 

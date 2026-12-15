@@ -574,7 +574,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                                // Passed in by the tests, so a check of what the
                                // server does with ESPN's answers never depends
                                // on what ESPN is serving that afternoon.
-                               discovery: suppliedDiscovery = null }) {
+                               discovery: suppliedDiscovery = null,
+                               leagueEvents: suppliedLeagueEvents = null }) {
+  // Every route reads the scoreboard through this, so a test can put known
+  // matches behind it and leave the network out of it.
+  const eventsIn = suppliedLeagueEvents || leagueEvents;
   store.sportsSubs = store.sportsSubs || {};
   store.sportsSnap = store.sportsSnap || {};
   store.sportsDetail = store.sportsDetail || {};   // eventId -> { sport, at, state }
@@ -1034,7 +1038,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const ids = String(req.query.leagues || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 12);
       if (!ids.length) return res.json({ events: [] });
       const out = [];
-      await Promise.all(ids.map(async id => { try { out.push(...(await leagueEvents(id))); } catch { /* skip */ } }));
+      await Promise.all(ids.map(async id => { try { out.push(...(await eventsIn(id))); } catch { /* skip */ } }));
       const rank = { in: 0, pre: 1, post: 2 };
       out.sort((a, b) => (rank[a.state] - rank[b.state]) || String(a.date).localeCompare(String(b.date)));
       res.json({
@@ -1142,8 +1146,13 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     });
 
     // Everything one subscriber follows, by league or by team.
-    app.get('/sports/my-board', async (req, res) => {
-      const userId = String(req.query.userId || '');
+    /**
+     * Everything a phone's board shows, for one subscriber: their matches in
+     * the order they should be read, and the names of the competitions they
+     * follow. The app and the Home Screen widget are two views of this, so it
+     * lives in one place rather than being assembled twice.
+     */
+    async function buildBoard(userId, rawPrefs) {
       const rec = store.sportsSubs[userId];
       // A phone may send both: its id, and the leagues and teams it has cached
       // locally. If the server no longer has a record of that id — a redeploy
@@ -1152,7 +1161,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       // back to what the phone sent instead, and tell it that it is a stranger
       // so it can register itself again.
       const supplied = (() => {
-        try { return JSON.parse(String(req.query.prefs || '{}')); } catch { return {}; }
+        try { return JSON.parse(String(rawPrefs || '{}')); } catch { return {}; }
       })();
       const prefs = migratePrefs(rec ? rec.prefs || {} : supplied);
 
@@ -1207,7 +1216,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
       const out = [];
       await Promise.all([...ids].slice(0, 20).map(async id => {
-        try { out.push(...(await leagueEvents(id))); } catch { /* skip */ }
+        try { out.push(...(await eventsIn(id))); } catch { /* skip */ }
       }));
 
       const catalogByName = new Map(LEAGUES.filter(l => l.group === 'Football')
@@ -1241,15 +1250,83 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (name !== id) names[id] = name;
       }
 
+      return { mine, names, knowsYou: userId ? !!rec : undefined };
+    }
+
+    app.get('/sports/my-board', async (req, res) => {
+      const { mine, names, knowsYou } =
+        await buildBoard(String(req.query.userId || ''), req.query.prefs);
       res.json({
         events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
         leagueNames: names,
         at: new Date().toISOString(),
-        knowsYou: userId ? !!rec : undefined,
+        knowsYou,
         // Enough for the phone to tell a quiet afternoon from a broken server.
         // Only the two states worth interrupting someone over are sent.
         feedOk: feedOk(),
         pushFailing: health.sendFailures >= 3,
+      });
+    });
+
+    /**
+     * The same board, small enough for a Home Screen widget.
+     *
+     * A widget redraws on iOS's schedule, not on ours, and it has no script
+     * running between redraws — so it gets flat, finished strings rather than
+     * anything it would have to work out, and only the handful of matches that
+     * will fit on a tile.
+     */
+    app.get('/sports/widget', async (req, res) => {
+      const userId = String(req.query.user || req.query.userId || '');
+      if (!userId) return res.status(400).json({ error: 'which phone? pass ?user=<your code>' });
+      const n = Math.min(8, Math.max(1, Number(req.query.n) || 6));
+
+      let board;
+      try { board = await buildBoard(userId, req.query.prefs); }
+      catch { return res.status(502).json({ error: 'the scores could not be fetched' }); }
+
+      // ESPN scores a football match 0-0 from the moment it is listed, hours
+      // before anyone kicks anything. On a tile with no other context that
+      // reads as a goalless draw in progress, so a match that has not started
+      // carries no score at all.
+      const side = (t, started) => ({
+        abbr: t.abbr || '?',
+        name: t.name || t.abbr || '?',
+        score: !started || t.score === '' || t.score === undefined || t.score === null
+          ? '' : String(t.score),
+        logo: t.logo || '',
+        batting: !!t.batting,
+      });
+
+      const matches = board.mine.slice(0, n).map(ev => {
+        const [a, b] = ev.sport === 'cricket'
+          ? ev.teams
+          : [ev.teams.find(t => t.home) || ev.teams[0], ev.teams.find(t => !t.home) || ev.teams[1]];
+        const started = ev.state !== 'pre';
+        return {
+          id: ev.id,
+          sport: ev.sport,
+          league: ev.leagueLabel || ev.league,
+          live: ev.state === 'in',
+          done: ev.state === 'post',
+          // One short string for the corner of the tile: the clock while it is
+          // live, the result once it is over, the kick-off before it starts.
+          when: ev.state === 'in' ? (ev.clock || ev.detail || 'Live')
+            : ev.state === 'post' ? (ev.detail || 'Final')
+              : (ev.date || ''),
+          note: ev.state === 'pre' ? (ev.title || '') : (ev.summary || ev.title || ''),
+          a: side(a || {}, started),
+          b: side(b || {}, started),
+          url: matchUrl(ev),
+        };
+      });
+
+      res.json({
+        at: new Date().toISOString(),
+        knowsYou: board.knowsYou,
+        live: matches.filter(m => m.live).length,
+        feedOk: feedOk(),
+        matches,
       });
     });
 
@@ -1272,7 +1349,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const id = String(req.query.id || '');
       if (!league || !id) return res.status(400).json({ error: 'missing league or id' });
       try {
-        let ev = (await leagueEvents(league)).find(e => String(e.id) === id);
+        let ev = (await eventsIn(league)).find(e => String(e.id) === id);
 
         // One /summary carries the timeline, the lineups, the stats, the form and
         // the cricket card, so the sheet costs ESPN a single request.

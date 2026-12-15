@@ -291,6 +291,27 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     } finally { await local.stop(); }
   });
 
+  test('the widget panel hands over the script and the code', async () => {
+    const { ctx, page, errors } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.click('.tabbar button[data-view="alerts"]');
+    await page.waitForSelector('#copyWidget');
+
+    // The code the widget needs is this phone's own id, shown without asking.
+    assert.equal(await page.inputValue('#widgetCode'), 'test-uid');
+
+    await page.click('#copyWidget');
+    await page.waitForFunction(() => !document.querySelector('#copyWidget').disabled);
+    const script = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(script.includes('Script.setWidget'),
+      'the Scriptable script itself reaches the clipboard');
+    assert.ok(script.includes('/sports/widget'), 'and it knows where to ask');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('a card says where the match is being played', async () => {
     const { ctx, page, errors } = await open();
     await seed(page, { leagues: ['soccer/eng.1'] });

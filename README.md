@@ -649,6 +649,24 @@ translucent status bar, iOS sometimes reports no safe-area inset at all, and the
 then sits behind the clock. The floor is what the status bar needs on its own, so there
 is clearance whatever the phone says.
 
+**A Home Screen widget.** iOS draws widgets only from native app extensions, which a
+web app on the Home Screen is not — so the widget is `frontend/scores-widget.js`, a script
+for [Scriptable](https://scriptable.app), which is a native app whose widget runs a script
+you supply. It reads `GET /sports/widget?user=<code>&n=<rows>`: the same board the app
+shows, flattened into finished strings, because a widget is redrawn on iOS's schedule with
+no script running in between and cannot work anything out for itself. Small shows one
+match, medium three, large six, in the app's order — live first. Crests are cached on
+disk, the last answer is kept so a tile with no signal shows the scores it had, and a
+board with something live asks to be redrawn sooner than a quiet one.
+
+Setting it up is four steps inside the app, under **Alerts → Home Screen widget**, which
+copies the script and the phone's code to the clipboard.
+
+The script never runs in this repo, and the first place it runs at all is a phone, where
+a thrown error is a blank tile with nothing to read. So `test/widget.test.js` stubs
+Scriptable's API and executes the real file: that it runs, asks for the right code, draws
+the scores, and survives no signal, no code and an empty board.
+
 **Every match says where it is being played.** The ground, its town and its country, on a
 quiet line under the two sides and again in the match sheet: *Emirates Stadium · London,
 England*. ESPN often writes the town into the ground's own name, so a place the name has
@@ -665,7 +683,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 106 checks, no network, about a second
+npm test        # the logic: 126 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 
