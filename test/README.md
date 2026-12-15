@@ -32,7 +32,8 @@ on a machine without it.
 | `wording.test.js` | What the phone actually says — the whole composed notification: what goes in the title, what goes underneath, and that no fact is said twice |
 | `prefs.test.js` | Preferences from builds that no longer exist, quiet hours across midnight and across time zones |
 | `store.test.js` | Coming back from the off-box copy without losing a phone |
-| `browser/app.test.js` | Opening with no signal, the catch-up strip, the alert log |
+| `spacing.test.js` | The spacing scale: no padding, margin or gap off 2/4/6/8/12/16/20/24/32 |
+| `browser/app.test.js` | Opening with no signal, the catch-up strip, the alert log, and whether the rendered page lines up |
 
 ## Adding one
 

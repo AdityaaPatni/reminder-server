@@ -519,6 +519,29 @@ from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
+**Spacing.** Every gap, padding and margin on the page comes from one scale —
+2, 4, 6, 8, 12, 16, 20, 24, 32 — and three names carry the structure:
+
+| Name | Value | What it sets |
+| --- | --- | --- |
+| `--gutter` | 16px | page edge to content, and the sheet's own edge |
+| `--pad` | 16px | a card's inside edge, so card text sits at 32 from the page |
+| `--gap` | 12px | between cards in a stack |
+
+So there are two vertical lines on the page and only two: **16** for anything
+that spans the page, **32** for anything written inside a card. Before this the
+stylesheet held 5, 7, 9, 11, 13 and 15px alongside 8, 12 and 16, which put a
+section heading six pixels in from the cards beneath it and made one card's
+padding miss its neighbour's by a pixel.
+
+Two checks keep it. `test/spacing.test.js` reads the stylesheet and fails on any
+padding, margin or gap that is not on the scale, naming the line. The browser
+suite measures the rendered page in all three views and fails if a block's edge
+or a line of text lands anywhere but 16 or 32 — it measures the text, not the box
+around it, because padding hides inside a border box and that is exactly where
+the six pixels were hiding.
+
+
 Built to native iOS conventions, because it lives on a Home Screen: the system font stack
 (SF on Apple hardware), a large title under a blurred sticky header, a sliding segmented
 control for the sport, grouped inset cards, iOS switches, a fixed bottom tab bar
@@ -597,7 +620,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 79 checks, no network, about a second
+npm test        # the logic: 82 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

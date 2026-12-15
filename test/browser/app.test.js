@@ -1,6 +1,7 @@
 'use strict';
-/* The three things that only exist in a browser: opening with no signal, the
-   catch-up strip, and the record of alerts the worker keeps. */
+/* The four things that only exist in a browser: opening with no signal, the
+   catch-up strip, the record of alerts the worker keeps, and whether anything
+   on the page actually lines up. */
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { serve, match, LEAGUES, seed, playwright } = require('./harness.js');
@@ -154,6 +155,56 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       return r ? JSON.parse(await r.text()) : null;
     }), [], 'and the worker forgot them too');
     assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  /* The stylesheet can hold none but scale values and the page can still look
+     crooked, because what you see is where boxes land, not what the rules say.
+     This measures the rendered page: a heading six pixels in from the cards
+     below it is the flaw that reads as amateur, and it is invisible in CSS. */
+  test('every edge lands on the gutter or the card inset', async () => {
+    const { page, ctx } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html');
+    await page.waitForSelector('.card', { timeout: 10000 });
+    await page.waitForTimeout(400);
+
+    for (const view of ['scores', 'follow', 'alerts']) {
+      await page.click(`.tabbar button[data-view="${view}"]`);
+      await page.waitForTimeout(350);
+
+      const stray = await page.evaluate(() => {
+        const GUTTER = 16, INSET = 32, W = innerWidth;
+        const out = [];
+        const at = (selector, want, bothSides) =>
+          document.querySelectorAll(selector).forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (!r.width) return;
+            const name = (el.className || el.tagName).toString().split(' ')[0];
+            if (Math.abs(r.left - want) > 0.5) out.push(`${name} left ${r.left}, want ${want}`);
+            if (bothSides && Math.abs(W - r.right - want) > 0.5) out.push(`${name} right ${W - r.right}, want ${want}`);
+          });
+
+        // Cards and banners: the box itself spans gutter to gutter.
+        at('#board > .pushcard, .shell > main > div > .panel, .banner, .away', GUTTER, true);
+        // Text that belongs to the page rather than to a card. Measured on the
+        // text, not the box around it: padding hides inside a border box, and
+        // a six-pixel inset on a section header is exactly what hid there.
+        at('.sect-h > .sect-t', GUTTER, false);
+        // Text inside a card: one card padding further in, everywhere.
+        at('.card > .card-h > .lg, .panel > h2, .panel > .panel-h > h2, .away > header > h3', INSET, false);
+        return out;
+      });
+      assert.deepEqual(stray, [], `${view}: everything on the grid`);
+    }
+
+    // The sticky header must not sit directly on the first card.
+    const clearance = await page.evaluate(() => {
+      const h = document.querySelector('header').getBoundingClientRect();
+      const first = document.querySelector('#v-alerts > *:not([hidden])').getBoundingClientRect();
+      return Math.round(first.top - h.bottom);
+    });
+    assert.equal(clearance, 16, 'one gutter between the header and the content');
     await ctx.close();
   });
 });
