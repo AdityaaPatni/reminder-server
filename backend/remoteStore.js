@@ -18,12 +18,12 @@
  * behaves exactly as it did before, file only.
  *
  * Only the durable keys go up. The poll baselines (`sportsSnap`,
- * `sportsDetail`) are deliberately left behind: they are rebuilt on the first
+ * `sportsDetail`, `newsSeen`) are deliberately left behind: they are rebuilt on the first
  * cycle after a restart, and re-uploading them every 20 seconds would spend the
  * whole free quota keeping a scratchpad warm.
  */
 
-const DURABLE = ['subs', 'reminders', 'sportsSubs'];
+const DURABLE = ['subs', 'reminders', 'sportsSubs', 'newsSubs'];
 
 const URL_ENV = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -107,7 +107,7 @@ async function mergeMissing(store) {
   state.restored = raw ? 'ok (late)' : 'empty (late)';
   if (!raw) return;
   const blob = JSON.parse(raw);
-  for (const k of ['subs', 'sportsSubs']) {
+  for (const k of ['subs', 'sportsSubs', 'newsSubs']) {
     for (const [id, v] of Object.entries(blob[k] || {})) {
       store[k] = store[k] || {};
       if (store[k][id] === undefined) store[k][id] = v;

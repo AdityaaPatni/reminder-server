@@ -3,6 +3,8 @@ const cors = require('cors');
 const webpush = require('web-push');
 const cron = require('node-cron');
 const { createSportsService } = require('./sports');
+const { createNewsService } = require('./news');
+const epaper = require('./epaper');
 const remote = require('./remoteStore');
 const fs = require('fs');
 const path = require('path');
@@ -83,7 +85,7 @@ try {
 
 // Persistent storage
 const DATA_PATH = path.join(__dirname, '.data');
-let store = { subs: {}, reminders: [], sportsSubs: {}, sportsSnap: {} };
+let store = { subs: {}, reminders: [], sportsSubs: {}, sportsSnap: {}, newsSubs: {} };
 if (fs.existsSync(DATA_PATH)) {
   try { store = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch {}
 }
@@ -101,8 +103,10 @@ app.get('/health', (_, res) => res.json({
   ok: true,
   reminders: store.reminders.length,
   sportsSubscribers: Object.keys(store.sportsSubs || {}).length,
+  newsSubscribers: Object.keys(store.newsSubs || {}).length,
   store: remote.describe(),
   liveMatches: sports.status().live,
+  news: news.status(),
   // 'env' or 'seed' survive a redeploy; 'disk' and 'generated' do not, and
   // every phone has to reopen the app once to re-subscribe.
   vapidKeys: vapidSource,
@@ -213,6 +217,16 @@ const sports = createSportsService({
 });
 sports.register(app);
 
+// Indore Daily: an English edition built from public feeds (served at /news/)
+const news = createNewsService({
+  store,
+  persist,
+  pollSeconds: Number(process.env.NEWS_POLL_SECONDS || 300),
+});
+news.register(app);
+// Covers of today's printed Indore editions, which open in Bhaskar's own app.
+epaper.register(app);
+
 const PORT = process.env.PORT || 3000;
 
 // Nothing is served until the off-box store has been read back, because a phone
@@ -232,6 +246,7 @@ const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
     console.log(`Reminder + live sports push server on port ${PORT}`);
     sports.start();
+    news.start();
     const selfUrl = process.env.RENDER_EXTERNAL_URL;
     if (selfUrl) {
       setInterval(() => fetch(selfUrl + '/health').catch(() => {}), 10 * 60 * 1000);
