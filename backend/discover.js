@@ -36,11 +36,26 @@ async function getJson(url, timeoutMs = 12000) {
 
 const yyyymmdd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
 
+/**
+ * The id the scoreboard API will actually answer to.
+ *
+ * The header numbers football's competitions ("3951") while the scoreboard
+ * wants their slug ("esp.copa_del_rey") and rejects the number outright, so a
+ * competition followed by its header id went quiet for good: no matches, and a
+ * chip reading "soccer/3951". The header carries the slug alongside the
+ * number; for cricket the slug is the number, or missing, so the number stays.
+ */
+function headerLeagueId(lg, sport) {
+  if (sport === 'cricket') return `cricket/${lg.id}`;
+  const slug = typeof lg.slug === 'string' ? lg.slug.trim() : '';
+  return `soccer/${slug && !/^\d+$/.test(slug) ? slug : lg.id}`;
+}
+
 function parseHeader(json, sport) {
   const out = [];
   for (const s of json.sports || []) {
     for (const lg of s.leagues || []) {
-      const leagueId = `${sport === 'cricket' ? 'cricket' : 'soccer'}/${lg.id}`;
+      const leagueId = headerLeagueId(lg, sport);
       const events = (lg.events || []).map(ev => {
         const teams = (ev.competitors || []).map(c => ({
           id: String(c.id || ''),
@@ -68,7 +83,16 @@ function parseHeader(json, sport) {
         teams,
       };
       }).filter(ev => ev.teams.length >= 2);
-      if (events.length) out.push({ id: leagueId, label: lg.name || leagueId, events });
+      if (events.length) {
+        out.push({
+          id: leagueId,
+          label: lg.name || lg.shortName || leagueId,
+          // What this competition used to be called here, so a follow saved
+          // under the old id can be moved across rather than quietly dropped.
+          wasId: sport === 'cricket' ? null : `soccer/${lg.id}`,
+          events,
+        });
+      }
     }
   }
   return out;

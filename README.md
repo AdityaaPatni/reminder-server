@@ -432,6 +432,26 @@ following a match at half-time will not replay what already happened.
 
 ### Leagues
 
+**Two ids for the same competition.** ESPN answers two ways about football. Its
+scoreboard *header* numbers each competition — `3951` — and its scoreboard
+*API* wants the slug — `esp.copa_del_rey` — and rejects the number with a 400.
+Following a competition off the discovered list used to save the number, so the
+follow could never be fetched: no matches arrived, ever, and the chip in
+Following read `soccer/3951`, because there was nothing to learn a name from.
+
+Competitions are now keyed by the slug, which the header supplies alongside the
+number. A follow already saved under a number is looked up and rewritten the
+first time the board is built, and written back, so it heals itself without
+anybody re-picking anything — and until it is rewritten, matches arriving under
+the slug still match the number the phone holds. A number the header no longer
+lists belongs to a competition that has finished; it is left on the list rather
+than quietly deleted.
+
+Cricket is the other way round: its header gives the number as the slug, or
+gives none at all, and the scoreboard takes the number. So cricket keeps the
+number, and nothing about it changed.
+
+
 Football: Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga,
 Championship, FA Cup, Carabao Cup, Champions/Europa/Conference League, Nations League,
 FIFA World Cup + UEFA qualifying, AFCON, Indian Super League, MLS, Liga MX.
@@ -620,7 +640,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 82 checks, no network, about a second
+npm test        # the logic: 94 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

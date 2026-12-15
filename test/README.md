@@ -33,6 +33,7 @@ on a machine without it.
 | `prefs.test.js` | Preferences from builds that no longer exist, quiet hours across midnight and across time zones |
 | `store.test.js` | Coming back from the off-box copy without losing a phone |
 | `spacing.test.js` | The spacing scale: no padding, margin or gap off 2/4/6/8/12/16/20/24/32 |
+| `leagueids.test.js` | The id a competition is followed under, and moving a follow off one ESPN will not answer to |
 | `browser/app.test.js` | Opening with no signal, the catch-up strip, the alert log, and whether the rendered page lines up |
 
 ## Adding one

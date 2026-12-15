@@ -514,11 +514,19 @@ async function leagueTeams(leagueId) {
 /* ------------------------------------------------------------- service */
 
 function createSportsService({ store, persist, livePollSeconds = 20, idlePollSeconds = 180,
-                               keenPollSeconds = 8, maxDetailPerCycle = 10 }) {
+                               keenPollSeconds = 8, maxDetailPerCycle = 10,
+                               // Passed in by the tests, so a check of what the
+                               // server does with ESPN's answers never depends
+                               // on what ESPN is serving that afternoon.
+                               discovery: suppliedDiscovery = null }) {
   store.sportsSubs = store.sportsSubs || {};
   store.sportsSnap = store.sportsSnap || {};
   store.sportsDetail = store.sportsDetail || {};   // eventId -> { sport, at, state }
-  const discovery = createDiscovery({ store, persist });
+  // slug -> the header number a football competition used to be followed
+  // under, so a follow saved before the slug fix still matches the events it
+  // asked for. Per service, not per module: it is this server's own state.
+  const formerLeagueId = new Map();
+  const discovery = suppliedDiscovery || createDiscovery({ store, persist });
 
   /* Silence is the failure mode nobody notices: a quiet afternoon and a
      broken server look identical from the outside. These are what tell them
@@ -550,6 +558,44 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     return [...set];
   }
 
+  /**
+   * Move a football follow off a header id the scoreboard will not answer to.
+   *
+   * Following a competition from the discovered list saved ESPN's header
+   * number for it ("soccer/3951"), and the scoreboard rejects that number: the
+   * follow produced no matches, ever, and the chip read "soccer/3951" because
+   * nothing could be fetched to learn its name from. The slug is what the
+   * scoreboard takes, and the header gives both, so a saved number is looked
+   * up and rewritten the first time it is seen.
+   *
+   * A number the header no longer lists is left alone. It belongs to a
+   * competition that has finished, and quietly deleting what somebody chose to
+   * follow is worse than leaving it there.
+   *
+   * @returns the repaired list, or null when there was nothing to repair.
+   */
+  async function repairFootballLeagues(leagues) {
+    const saved = leagues || [];
+    if (!saved.some(id => /^soccer\/\d+$/.test(id))) return null;
+
+    let comps;
+    try { comps = await discovery.competitions('soccer'); } catch { return null; }
+    const slugFor = new Map();
+    for (const c of comps) if (c.wasId && c.wasId !== c.id) slugFor.set(c.wasId, c.id);
+
+    const moved = [];
+    const next = saved.map(id => {
+      const to = slugFor.get(id);
+      if (!to) return id;
+      moved.push(`${id} -> ${to}`);
+      formerLeagueId.set(to, id);
+      return to;
+    });
+    if (!moved.length) return null;
+    console.log('[sports] repaired football follows:', moved.join(', '));
+    return [...new Set(next)];
+  }
+
   async function followedLeagues() {
     const set = new Set();
     for (const [, prefs] of activeSubs()) {
@@ -575,7 +621,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         (await discovery.scanLeagues(slugs, footballIds)).forEach(l => set.add(l));
       } catch (e) { console.error('[sports] football scan failed', e.message); }
     }
-    return [...set];
+    // The board writes the repair back the next time the app is opened; this
+    // keeps the poller off the dead ids in the meantime.
+    return (await repairFootballLeagues([...set])) || [...set];
   }
 
   /** Followed outright: by hand, by team, or by the competition it is in. */
@@ -585,7 +633,12 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     // they were strings would otherwise match nothing, silently.
     const byTeam = ((prefs.follow || {})[ev.sport] || []).map(String);
     if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
-    return (prefs.leagues || []).includes(ev.league);
+    const leagues = prefs.leagues || [];
+    if (leagues.includes(ev.league)) return true;
+    // A follow still saved under ESPN's header number for a football
+    // competition, before the board has had a chance to write the slug back.
+    const was = formerLeagueId.get(ev.league);
+    return !!was && leagues.includes(was);
   }
 
   /**
@@ -1040,6 +1093,15 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       })();
       const prefs = migratePrefs(rec ? rec.prefs || {} : supplied);
 
+      // A football follow saved under ESPN's header number can never be
+      // fetched. Put it right here, where discovery is at hand, and write it
+      // back so the phone and the poller both stop asking for the dead id.
+      const repaired = await repairFootballLeagues(prefs.leagues);
+      if (repaired) {
+        prefs.leagues = repaired;
+        if (rec) { rec.prefs = { ...(rec.prefs || {}), leagues: repaired }; persist(); }
+      }
+
       const ids = new Set(prefs.leagues || []);
       const upcoming = [];
 
@@ -1056,6 +1118,13 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           const slugs = LEAGUES.filter(l => l.group === 'Football').map(l => l.id);
           (await discovery.scanLeagues(slugs, footballTeams)).forEach(l => ids.add(l));
         } catch { /* skip */ }
+      }
+      // Only cricket's names were ever learned from discovery, so a football
+      // competition outside the catalogue had nothing to be called but its id.
+      if ([...ids].some(id => id.startsWith('soccer/') && !LEAGUE_BY_ID.has(id))) {
+        try {
+          for (const c of await discovery.competitions('soccer')) DISCOVERED_LABELS.set(c.id, c.label);
+        } catch { /* the id will have to do */ }
       }
 
       // Fixtures further out than today's scoreboards reach.
@@ -1249,6 +1318,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     __health: health,
     __onBoard: onBoard, __notifies: notifies,
     __keenlyFollowed: keenlyFollowed, __cadenceSeconds: cadenceSeconds,
+    __repairFootballLeagues: repairFootballLeagues, __formerLeagueId: formerLeagueId,
   };
 }
 
