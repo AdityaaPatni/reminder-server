@@ -1,0 +1,50 @@
+'use strict';
+/* Render wipes the disk on every deploy, so the subscriber list lives off-box.
+   What matters is that coming back from that copy never loses a phone. */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const remote = require('../backend/remoteStore.js');
+
+const phone = id => ({ subscription: { endpoint: 'https://push/' + id }, prefs: { leagues: [] } });
+
+test('with nothing configured it reports itself off rather than pretending', () => {
+  assert.equal(remote.configured(), false);
+  assert.deepEqual(remote.describe(), { kind: 'off' });
+});
+
+test('only durable things are carried, not caches', () => {
+  // Subscriptions and reminders, for every app the server hosts. Anything
+  // rebuildable from ESPN or the wires stays on the disk that gets wiped.
+  assert.deepEqual([...remote.DURABLE].sort(), ['newsSubs', 'reminders', 'sportsSubs', 'subs']);
+});
+
+test('a copy from off-box is merged into the live store in place', () => {
+  const store = { sportsSubs: {}, subs: {}, reminders: [], sportsSnap: { keep: 1 } };
+  const same = store;
+  const how = remote.restoreInto(store, {
+    savedAt: 2000, sportsSubs: { a: phone('a') }, subs: {}, reminders: [],
+  });
+  assert.equal(how, 'restored');
+  assert.equal(store, same, 'the service holds this same object, so it must not be replaced');
+  assert.deepEqual(Object.keys(store.sportsSubs), ['a']);
+  assert.deepEqual(store.sportsSnap, { keep: 1 }, 'things that are not durable are untouched');
+});
+
+test('a newer local store wins over an older copy', () => {
+  const store = { savedAt: 5000, sportsSubs: { live: phone('live') } };
+  assert.equal(remote.restoreInto(store, { savedAt: 1000, sportsSubs: { old: phone('old') } }),
+    'local is newer');
+  assert.deepEqual(Object.keys(store.sportsSubs), ['live']);
+});
+
+test('no copy at all changes nothing', () => {
+  const store = { sportsSubs: { a: phone('a') } };
+  assert.equal(remote.restoreInto(store, null), 'local');
+  assert.deepEqual(Object.keys(store.sportsSubs), ['a']);
+});
+
+test('a fresh instance with no timestamp takes the stored copy', () => {
+  const store = { sportsSubs: {} };
+  assert.equal(remote.restoreInto(store, { savedAt: 1, sportsSubs: { a: phone('a') } }), 'restored');
+  assert.deepEqual(Object.keys(store.sportsSubs), ['a']);
+});

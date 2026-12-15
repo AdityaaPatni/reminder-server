@@ -476,6 +476,19 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   store.sportsDetail = store.sportsDetail || {};   // eventId -> { sport, at, state }
   const discovery = createDiscovery({ store, persist });
 
+  /* Silence is the failure mode nobody notices: a quiet afternoon and a
+     broken server look identical from the outside. These are what tell them
+     apart — when ESPN was last answered, when an alert last got through, and
+     what went wrong if neither has happened lately. */
+  const health = {
+    lastPollOkAt: null,      // a poll that fetched at least one scoreboard
+    lastPollTryAt: null,
+    lastPollError: null,
+    lastAlertAt: null,       // a push the push service accepted
+    lastSendError: null,
+    sendFailures: 0,         // consecutive, across everyone
+  };
+
   let lastLiveCount = 0;
   // Live matches somebody follows by hand or by team — the ones a person is
   // actually watching, as opposed to everything in a competition they follow.
@@ -523,7 +536,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   /** Followed outright: by hand, by team, or by the competition it is in. */
   function onBoard(prefs, ev) {
     if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
-    const byTeam = (prefs.follow || {})[ev.sport] || [];
+    // Compared as text on both sides: a phone that stored its follows before
+    // they were strings would otherwise match nothing, silently.
+    const byTeam = ((prefs.follow || {})[ev.sport] || []).map(String);
     if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
     return (prefs.leagues || []).includes(ev.league);
   }
@@ -539,7 +554,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     if (!onBoard(prefs, ev)) return false;
     // Followed by hand, or a team you follow everywhere: always worth a buzz.
     if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
-    const byTeam = (prefs.follow || {})[ev.sport] || [];
+    const byTeam = ((prefs.follow || {})[ev.sport] || []).map(String);
     if (byTeam.length && (ev.teams || []).some(t => byTeam.includes(String(t.id)))) return true;
     const picked = ((prefs.teams || {})[ev.league] || []).map(String);
     if (!picked.length) return true;
@@ -560,7 +575,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
    */
   function keenlyFollowed(prefs, ev) {
     if ((prefs.matches || []).some(m => String(m.id) === String(ev.id))) return true;
-    const byTeam = (prefs.follow || {})[ev.sport] || [];
+    const byTeam = ((prefs.follow || {})[ev.sport] || []).map(String);
     return byTeam.length > 0 && (ev.teams || []).some(t => byTeam.includes(String(t.id)));
   }
   const anyoneIsKeen = ev => activeSubs().some(([, prefs]) => keenlyFollowed(prefs, ev));
@@ -576,20 +591,35 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     const rec = store.sportsSubs[userId];
     if (!rec || !rec.subscription) return false;
     const body = JSON.stringify(payload);
+    const ok = () => {
+      health.lastAlertAt = Date.now();
+      health.sendFailures = 0;
+      health.lastSendError = null;
+      rec.lastAlertAt = health.lastAlertAt;
+      return true;
+    };
     try {
       await webpush.sendNotification(rec.subscription, body, opts);
-      return true;
+      return ok();
     } catch (e) {
       // A push service that dislikes one of the RFC 8030 headers rejects the
       // whole message. The alert matters more than the header, so try plain.
       if (e.statusCode === 400 && Object.keys(opts).length) {
         try {
           await webpush.sendNotification(rec.subscription, body);
-          return true;
+          return ok();
         } catch (_) { /* fall through to the log below */ }
       }
       console.error('[sports] push failed', e.statusCode || e.message, userId);
-      if (e.statusCode === 404 || e.statusCode === 410) { delete store.sportsSubs[userId]; persist(); }
+      health.sendFailures += 1;
+      health.lastSendError = String(e.statusCode || e.message);
+      // 404 and 410 are the push service saying this subscription is dead.
+      // That is not a fault to report: the phone re-registers when it opens.
+      if (e.statusCode === 404 || e.statusCode === 410) {
+        delete store.sportsSubs[userId];
+        persist();
+        health.sendFailures = Math.max(0, health.sendFailures - 1);
+      }
       return false;
     }
   }
@@ -624,6 +654,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   async function poll() {
     if (running) return { live: lastLiveCount };
     running = true;
+    health.lastPollTryAt = Date.now();
+    let fetched = 0;
     try {
       const leagues = await followedLeagues();
       if (!leagues.length) { lastLiveCount = lastKeenCount = 0; return { live: 0 }; }
@@ -634,10 +666,15 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           const events = await fetchLeague(leagueId);
           liveCache.set(leagueId, { at: Date.now(), events });
           byLeague[leagueId] = events;
+          fetched += 1;
         } catch (e) {
           console.error('[sports] scoreboard failed', leagueId, e.message);
+          health.lastPollError = `${leagueId}: ${e.message}`;
         }
       }
+      // One league out of six failing is ESPN being ESPN; none of them
+      // answering is the server having lost its feed.
+      if (fetched) { health.lastPollOkAt = Date.now(); if (fetched === leagues.length) health.lastPollError = null; }
 
       // Which live matches does anybody actually follow?
       const liveFollowed = [];
@@ -766,6 +803,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       return { live: lastLiveCount };
     } catch (e) {
       console.error('[sports] poll error', e.message);
+      health.lastPollError = e.message;
       return { live: lastLiveCount };
     } finally {
       running = false;
@@ -778,6 +816,21 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
    * genuinely watching, so an idle server still asks ESPN once every 3 minutes.
    * The floor is there so a bad env var cannot turn this into a hot loop.
    */
+  const age = at => (at ? Math.round((Date.now() - at) / 1000) : null);
+
+  /**
+   * Is the feed behaving? A poll that has not succeeded in several times its
+   * own interval means something is wrong — a sleeping instance, a DNS
+   * failure, ESPN refusing us — and the app says so rather than showing a
+   * frozen score as though it were current.
+   */
+  function feedOk() {
+    if (!health.lastPollTryAt) return true;            // nothing has run yet
+    const since = age(health.lastPollOkAt);
+    if (since === null) return false;                  // it has never worked
+    return since <= cadenceSeconds() * 4 + 60;
+  }
+
   function cadenceSeconds(keen = lastKeenCount, live = lastLiveCount) {
     const seconds = keen > 0 ? keenPollSeconds : live > 0 ? livePollSeconds : idlePollSeconds;
     return Math.max(5, seconds);
@@ -998,6 +1051,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
         at: new Date().toISOString(),
         knowsYou: userId ? !!rec : undefined,
+        // Enough for the phone to tell a quiet afternoon from a broken server.
+        // Only the two states worth interrupting someone over are sent.
+        feedOk: feedOk(),
+        pushFailing: health.sendFailures >= 3,
       });
     });
 
@@ -1126,7 +1183,20 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
   return {
     register, start, poll, leagueEvents, leagueTeams,
-    status: () => ({ live: lastLiveCount, keen: lastKeenCount }),
+    status: () => ({
+      live: lastLiveCount,
+      keen: lastKeenCount,
+      // Ages in seconds read better than timestamps when you are squinting at
+      // /health on a phone, and they do not need a clock to interpret.
+      pollOkAgo: age(health.lastPollOkAt),
+      pollTriedAgo: age(health.lastPollTryAt),
+      pollError: health.lastPollError,
+      lastAlertAgo: age(health.lastAlertAt),
+      sendFailures: health.sendFailures,
+      sendError: health.lastSendError,
+      feedOk: feedOk(),
+    }),
+    __health: health,
     __onBoard: onBoard, __notifies: notifies,
     __keenlyFollowed: keenlyFollowed, __cadenceSeconds: cadenceSeconds,
   };

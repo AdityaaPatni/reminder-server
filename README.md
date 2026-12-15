@@ -182,6 +182,35 @@ longest name first so "Manchester United" cannot be claimed by "Manchester City"
 shared prefix. A crest is only used when it is served over https: iOS will not load a plain
 http image into a notification, and a broken image is worse than the app icon.
 
+### When something is wrong
+
+Silence is the failure mode nobody notices: a quiet afternoon and a dead server look
+identical from the outside, and a frozen score looks exactly like a current one. So the
+server keeps score of itself, and `/health` says it plainly:
+
+```json
+"sports": {
+  "live": 2, "keen": 1,
+  "pollOkAgo": 7, "pollTriedAgo": 7, "pollError": null,
+  "lastAlertAgo": 412, "sendFailures": 0, "sendError": null,
+  "feedOk": true
+}
+```
+
+`feedOk` is false when no poll has succeeded for four cycles plus a minute — thirteen
+minutes on an idle day, under a minute while a match you follow is live, because the
+tolerance follows the cadence rather than being a fixed number. One league out of six
+failing is ESPN being ESPN and is recorded in `pollError` without raising the flag; none
+of them answering is a lost feed.
+
+The board endpoint passes the two states worth interrupting someone over to the phone,
+and the app says so above the scores: **"Scores may be out of date"** when the feed is
+gone, **"Alerts are not arriving"** after three delivery failures in a row. A dead
+subscription (404 or 410 from the push service) is not counted — that is a phone that
+needs to reopen the app, not a broken server. Neither warning appears while the phone is
+simply offline, because the header already says that and one problem deserves one
+message.
+
 ### Recent alerts
 
 A banner you swipe away is gone, and iOS clears Notification Centre on its own schedule, so
@@ -521,6 +550,19 @@ sizes by what it reports, clamped so a large setting cannot collapse a row. Brow
 do not know the keyword are left exactly as designed. Pinch-zoom is no longer blocked.
 The launch background is painted from your saved theme before the stylesheet arrives, so
 opening from the Home Screen never flashes white.
+
+## Tests
+
+```
+npm test        # the logic: 70 checks, no network, about a second
+npm run test:ui # the same app in a real browser, also no network
+```
+
+Node's own runner, so there is no framework and no config. `test/README.md` says what
+each file protects. Nothing in either suite talks to ESPN: the first versions picked a
+match id from whatever was on the board that day and started failing on quiet Tuesdays,
+so every request the page makes is now answered from fixtures and a failure always means
+the code changed. A GitHub Action runs both on every push.
 
 ## Deploying
 

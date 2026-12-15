@@ -1,0 +1,3 @@
+# Installed at the root only to run the tests; the server's own dependencies
+# live in backend/ and are installed there.
+node_modules/

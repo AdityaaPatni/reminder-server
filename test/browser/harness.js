@@ -1,0 +1,81 @@
+'use strict';
+/* A browser test that depends on what ESPN is serving today is a test that
+   fails on a quiet Tuesday for no reason. Everything the page asks the server
+   for is answered from fixtures here, so these run the same in January as in
+   June, and on a machine with no network at all. */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const FRONTEND = path.join(__dirname, '../../frontend');
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
+};
+
+/** Serves the real frontend; every /sports/* call is answered from `routes`. */
+function serve(routes = {}) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const hit = Object.keys(routes).find(p => url.pathname === p);
+    if (hit) {
+      const body = typeof routes[hit] === 'function' ? routes[hit](url) : routes[hit];
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify(body));
+    }
+    if (url.pathname.startsWith('/sports/') || url.pathname.startsWith('/news')) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      return res.end('{"error":"not stubbed"}');
+    }
+    const file = path.join(FRONTEND, url.pathname === '/' ? 'sports.html' : url.pathname);
+    if (!file.startsWith(FRONTEND) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404); return res.end('no');
+    }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(resolve => {
+    server.listen(0, '127.0.0.1', () => resolve({
+      server, base: 'http://127.0.0.1:' + server.address().port,
+      stop: () => new Promise(r => server.close(r)),
+    }));
+  });
+}
+
+/** A football match in the shape /sports/my-board returns. */
+const match = (over = {}) => ({
+  id: '401', league: 'soccer/eng.1', leagueLabel: 'Premier League', sport: 'football',
+  state: 'in', date: new Date().toISOString(), desc: '', detail: "67'", clock: "67'",
+  period: 1, summary: '', line: 'ARS 1-0 CHE', fixture: 'Arsenal v Chelsea', name: 'Arsenal v Chelsea',
+  teams: [
+    { id: '359', name: 'Arsenal', abbr: 'ARS', score: '1', wickets: null, home: true, logo: '' },
+    { id: '363', name: 'Chelsea', abbr: 'CHE', score: '0', wickets: null, home: false, logo: '' },
+  ],
+  ...over,
+});
+
+const LEAGUES = {
+  leagues: [
+    { id: 'soccer/eng.1', group: 'Football', label: 'Premier League' },
+    { id: 'cricket/24286', group: 'Cricket', label: 'Test series' },
+  ],
+};
+
+/** What a phone has in localStorage before the page loads. */
+const seed = (page, prefs = {}, board = null) => page.addInitScript(([p, b]) => {
+  localStorage.setItem('sportsUserId', 'test-uid');
+  localStorage.setItem('sportsTheme', 'dark');
+  localStorage.setItem('sportsPrefs', JSON.stringify(p));
+  if (b) localStorage.setItem('sportsBoardCache', JSON.stringify(b));
+}, [{
+  leagues: ['soccer/eng.1'], teams: {}, teamMode: {}, matches: [],
+  follow: { football: [], cricket: [] }, hideScores: false, digestMinutes: 0,
+  enabled: false, quiet: { on: false, from: 23, to: 7 }, tz: 0, ...prefs,
+}, board]);
+
+/** Playwright is not a dependency of the server; skip rather than fail. */
+function playwright() {
+  try { return require('playwright'); } catch (_) { return null; }
+}
+
+module.exports = { serve, match, LEAGUES, seed, playwright };

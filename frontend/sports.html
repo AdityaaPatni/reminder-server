@@ -452,6 +452,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
   <main>
     <!-- ============================ SCORES ============================ -->
     <div id="v-scores">
+      <div id="trouble" class="banner" hidden></div>
       <div id="away" hidden></div>
       <div id="board"></div>
     </div>
@@ -652,6 +653,9 @@ const teamNames = {};
 let catalog = [], subscribed = false, reg = null;
 let view = 'scores', sportFilter = 'all';
 let events = [], boardAt = null, boardErr = null, loadingBoard = true, offline = false;
+// What the server says about itself: whether it is reaching ESPN, and
+// whether the alerts it sends are arriving anywhere.
+let trouble = null;
 const lastLine = new Map();
 const lastPulse = new Map();
 // Spoiler-free mode forgets what you revealed as soon as you reopen the app,
@@ -1036,6 +1040,8 @@ async function loadBoard(manual) {
     // Nothing is wrong with the subscription on this phone, so hand it over
     // again rather than waiting for the next cold start.
     if (subscribed && data.knowsYou === false) repairPush();
+    trouble = data.feedOk === false ? 'feed'
+      : (data.pushFailing && subscribed) ? 'push' : null;
     const fresh = data.events || [];
     fresh.forEach(e => {
       const wasLine = lastLine.get(e.id);
@@ -1059,6 +1065,7 @@ async function loadBoard(manual) {
     pruneMatches(fresh);
     events = fresh; boardAt = data.at || new Date().toISOString();
     boardErr = null; offline = false; loadingBoard = false;
+    drawTrouble();
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
     drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh);
   } catch (e) {
@@ -1066,11 +1073,25 @@ async function loadBoard(manual) {
     loadingBoard = false;
     boardErr = e.message;
     offline = !navigator.onLine || /failed to fetch|networkerror/i.test(e.message);
-    drawBoard(); syncHeaderSub();
+    drawBoard(); syncHeaderSub(); drawTrouble();
   } finally {
     if (manual) setTimeout(() => $('#refreshBtn').classList.remove('busy'), 450);
   }
 }
+/* Said plainly, and only when it is true. A warning that cries wolf gets
+   ignored, and this one has to be believed the one time it matters. */
+function drawTrouble() {
+  const host = $('#trouble');
+  if (!trouble || offline) { host.hidden = true; host.innerHTML = ''; return; }
+  host.innerHTML = trouble === 'feed'
+    ? '<b>Scores may be out of date.</b> The server is not getting through to the ' +
+      'score feed, so what is on screen is the last it managed to fetch.'
+    : '<b>Alerts are not arriving.</b> The server is live and the scores below are ' +
+      'current, but its last few notifications failed to send. Reopening the app ' +
+      'usually fixes it; turning updates off and on again always does.';
+  host.hidden = false;
+}
+
 function pulseKey(e) {
   if (e.sport === 'football') return (e.teams || []).map(t => t.score || '0').join('-');
   if (e.sport === 'cricket') return (e.teams || []).map(t => (t.wickets == null ? '' : t.wickets)).join('-');

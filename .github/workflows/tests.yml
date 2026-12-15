@@ -1,0 +1,35 @@
+name: tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  logic:
+    name: logic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # The tests import the real server modules, so its dependencies have to
+      # be there. The server is deployed from backend/ (render.yaml rootDir).
+      - run: npm install --prefix backend --no-audit --no-fund
+      - run: node --test test/*.test.js
+
+  browser:
+    name: browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix backend --no-audit --no-fund
+      - run: npm install --no-save playwright@^1.49
+      - run: npx playwright install --with-deps chromium
+      # Nothing here reaches the internet: the harness serves the real
+      # frontend and answers every API call from fixtures.
+      - run: node --test --test-timeout 180000 test/browser/*.test.js

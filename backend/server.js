@@ -106,6 +106,9 @@ app.get('/health', (_, res) => res.json({
   newsSubscribers: Object.keys(store.newsSubs || {}).length,
   store: remote.describe(),
   liveMatches: sports.status().live,
+  // Silence looks the same whether nothing is happening or nothing works, so
+  // say when ESPN was last answered and when an alert last got through.
+  sports: sports.status(),
   news: news.status(),
   // 'env' or 'seed' survive a redeploy; 'disk' and 'generated' do not, and
   // every phone has to reopen the app once to re-subscribe.
