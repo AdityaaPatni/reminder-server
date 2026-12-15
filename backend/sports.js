@@ -110,8 +110,6 @@ const deliveryFor = kind => ({
 // managed to deliver yet, rather than queue both and buzz twice.
 const topicFor = ev => Buffer.from(String(ev.id)).toString('base64url').slice(0, 32);
 
-const hasScore = text => /\d+\s*[-\u2013]\s*\d+|\d+\/\d+/.test(String(text || ''));
-
 const clampHour = (v, fallback) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(23, Math.max(0, n)) : fallback;
@@ -336,14 +334,65 @@ function scoreline(ev, { full = false } = {}) {
   if (ev.sport === 'cricket') {
     // Before a ball is bowled there is no score to show, just the fixture.
     if (t.every(x => !x.score)) return t.map(who).join(' v ');
-    return t.map(x => `${who(x)} ${x.score || 'yet to bat'}`.trim()).join('  |  ');
+    return t.map(x => `${who(x)} ${x.score || 'yet to bat'}`.trim()).join(full ? ' · ' : '  |  ');
   }
   const home = t.find(x => x.home) || t[0];
   const away = t.find(x => !x.home) || t[1];
-  return `${who(home)} ${home.score || 0}-${away.score || 0} ${who(away)}`;
+  // An en dash. A score is a span between two numbers, not a hyphenated word,
+  // and the difference is visible at a glance on a lock screen.
+  return `${who(home)} ${home.score || 0}–${away.score || 0} ${who(away)}`;
 }
 const fullLine = ev => scoreline(ev, { full: true });
 const named = ev => ev.fixture || ev.name;
+
+/* ------------------------------------------------- how it reads ------- */
+
+/**
+ * ESPN writes a minute as "27'" or "90'+3'". A match report writes it with one
+ * prime, at the end.
+ */
+const minute = clock => {
+  const t = String(clock || '').trim().replace(/'/g, '');
+  return t ? t + '′' : '';
+};
+
+const DOT = ' · ';
+const joinDot = (...parts) => parts.filter(Boolean).join(DOT);
+
+/** "Bukayo Saka (Arsenal)" — who did it, and for whom. */
+const nameAndTeam = (player, team) =>
+  player ? (team ? `${player} (${team})` : player) : (team || '');
+
+// One emoji, at the head of the title, and nowhere else. It is what the eye
+// lands on first; the lines underneath are read, not scanned.
+const KIND_EMOJI = {
+  goal: '⚽', red: '🟥', yellow: '🟨', sub: '🔄',
+  start: '🔴', break: '⏸', final: '🏁', other: '⚠️',
+  lead: '📈', wicket: '🏏', innings: '🏏',
+  boundary: '🏏', teamMilestone: '🏏',
+  batterMilestone: '💯', bowlerMilestone: '🎯',
+};
+
+/**
+ * Turn the moments of one poll cycle into one notification.
+ *
+ * The title carries the emoji and the score, so a single glance says which
+ * match and where it stands. The body says what happened, one moment to a
+ * line, and ends with the competition. Every fact appears exactly once: the
+ * teams are named in the title, so nothing underneath repeats them.
+ */
+function compose(ev, ranked) {
+  const top = ranked[0] || {};
+  const title = `${top.emoji || KIND_EMOJI[top.kind] || '•'} ${top.line || fullLine(ev)}`;
+  const lines = ranked.slice(0, 3).map(a => joinDot(a.what, a.who)).filter(Boolean);
+  // A cricket title shows the side that is batting, so the fixture still has
+  // to be said. A football title already names both sides.
+  const where = top.line && ev.sport === 'cricket'
+    ? joinDot(named(ev), ev.leagueLabel)
+    : ev.leagueLabel;
+  if (where) lines.push(where);
+  return { title, body: lines.join('\n') };
+}
 
 const BREAK_RE = /half|break|innings|interval|delay|suspend|rain|postpon|extra time|shootout/i;
 const isBreak = d => !!d && !/^in progress$/i.test(d) && BREAK_RE.test(d);
@@ -381,14 +430,9 @@ function whoLostAWicket(prev, ev) {
 
 function diffEvent(prev, ev, enriched) {
   const out = [];
-  const league = ev.leagueLabel;
 
   if (prev.state === 'pre' && ev.state === 'in') {
-    out.push({
-      kind: 'start',
-      head: `🔴 ${ev.sport === 'cricket' ? 'Play underway' : 'Kick-off'}: ${named(ev)}`,
-      sub: `${fullLine(ev)} · ${league}`,
-    });
+    out.push({ kind: 'start', what: ev.sport === 'cricket' ? 'Play underway' : 'Kick-off' });
   }
 
   if (!enriched && prev.state === 'in' && ev.state === 'in') {
@@ -396,8 +440,8 @@ function diffEvent(prev, ev, enriched) {
       const side = whoScored(prev, ev);
       out.push({
         kind: 'goal',
-        head: `⚽ ${fullLine(ev)}`,
-        sub: `${side ? side.name + ' scored' : 'Goal'}${ev.clock ? ' ' + ev.clock : ''} · ${league}`,
+        what: 'Goal',
+        who: `${side ? side.name : ''} ${minute(ev.clock)}`.trim(),
         crest: detail.crestOf(side),
       });
     }
@@ -406,24 +450,24 @@ function diffEvent(prev, ev, enriched) {
       if (batting) {
         out.push({
           kind: 'wicket',
-          head: `🏏 Wicket! ${fullLine(ev)}`,
-          sub: `${ev.detail || ''} · ${league}`.trim(),
+          what: 'Wicket',
+          line: batting.score ? `${batting.name} ${batting.score}` : '',
           crest: detail.crestOf(batting),
         });
       }
-      else if (ev.period !== prev.period && ev.period > 0) out.push({ kind: 'innings', head: `🏏 Innings ${ev.period}: ${fullLine(ev)}`, sub: league });
+      else if (ev.period !== prev.period && ev.period > 0) out.push({ kind: 'innings', what: `Innings ${ev.period}` });
     }
     const flagged = out.some(a => a.kind === 'innings' || a.kind === 'break');
     if (!flagged && ev.desc !== prev.desc && isBreak(ev.desc)) {
-      out.push({ kind: ev.sport === 'cricket' ? 'innings' : 'break', head: `⏸ ${ev.desc}: ${fullLine(ev)}`, sub: league });
+      out.push({ kind: ev.sport === 'cricket' ? 'innings' : 'break', what: ev.desc });
     }
   }
 
   if (prev.state !== 'post' && ev.state === 'post') {
     out.push({
       kind: 'final',
-      head: `🏁 ${fullLine(ev)}`,
-      sub: `${ev.summary || ev.detail || 'Finished'} · ${league}`,
+      what: ev.sport === 'cricket' ? 'Match over' : 'Full time',
+      who: ev.summary || ev.detail || '',
     });
   }
 
@@ -741,16 +785,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           const top = ranked[0];
           // One notification per match per cycle. Everything else that just
           // happened goes in the body, so a busy minute is one buzz, not five.
-          const lines = [];
-          if (!hasScore(top.head)) {
-            lines.push(fullLine(ev) + (ev.clock ? ' · ' + ev.clock : ''));
-          }
-          if (top.sub) lines.push(top.sub);
-          ranked.slice(1).forEach(a => lines.push(a.head));
+          const { title, body } = compose(ev, ranked);
           await send(userId, {
             kind: 'sports',
-            title: top.head,
-            body: lines.slice(0, 3).join('\n'),
+            title,
+            body,
             tag: 'match:' + ev.id,
             id: String(ev.id),
             league: ev.league,
@@ -767,8 +806,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (mine.length > 6) {
           await send(userId, {
             kind: 'sports',
-            title: `+${mine.length - 6} more updates`,
-            body: mine.slice(6).map(m => m.alerts[m.alerts.length - 1].head).join('\n'),
+            title: `\u{1F4CB} ${mine.length - 6} more matches`,
+            body: mine.slice(6).map(({ ev, alerts }) =>
+              joinDot(scoreline(ev), alerts[alerts.length - 1].what)).join('\n'),
             tag: 'sports:overflow',
             url: '/sports.html',
             ts: now,
@@ -782,10 +822,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             const one = live.length === 1 ? live[0] : null;
             const ok = await send(userId, {
               kind: 'sports',
-              title: one ? fullLine(one) : `${live.length} matches live`,
+              title: one ? `\u{1F4CB} ${fullLine(one)}` : `\u{1F4CB} ${live.length} matches live`,
               body: one
-                ? `${one.detail} · ${one.leagueLabel}`
-                : live.slice(0, 5).map(ev => `${fullLine(ev)}${ev.clock ? ' (' + ev.clock + ')' : ''}`).join('\n'),
+                ? joinDot(one.detail, one.leagueLabel)
+                : live.slice(0, 5).map(ev => joinDot(scoreline(ev), minute(ev.clock))).join('\n'),
               tag: 'sports:digest',
               id: one ? String(one.id) : null,
               league: one ? one.league : null,
@@ -947,8 +987,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       if (!userId || !store.sportsSubs[userId]) return res.status(404).json({ error: 'not subscribed' });
       const ok = await send(userId, {
         kind: 'sports',
-        title: '✅ Live updates are on',
-        body: 'Goals, red cards, subs, wickets and milestones arrive like this, with the app closed.\nTap one and it opens that match.',
+        title: '✅ Notifications are on',
+        body: 'Goals, cards, wickets and milestones arrive like this — with the app closed.\nTap one to open that match.',
         ts: Date.now(),
         tag: 'sports:test',
         url: '/sports.html',
@@ -1216,5 +1256,5 @@ module.exports = {
   createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS,
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
-  inQuietHours, tabFor, matchUrl, deliveryFor,
+  inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute,
 };

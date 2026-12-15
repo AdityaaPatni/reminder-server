@@ -145,32 +145,73 @@ arriving, and why: off, blocked in phone settings, or iOS needing the Home Scree
 
 ### What gets pushed
 
+Every notification is built the same way, because a lock screen gives you a bold
+line and two or three quiet ones and nothing else — no crest to recognise, no
+league column, no second row to work an abbreviation out from.
+
+```
+⚽ Crystal Palace 0–2 Liverpool        ← emoji + the match and the score
+Goal · Florian Wirtz (Liverpool) 54′   ← what happened, who, when
+Booked · Marc Guéhi (Crystal Palace) 55′  ← anything else in the same minute
+Premier League                        ← where
+```
+
+The rules behind that:
+
+- **The title is the match.** The emoji says what kind of moment it was; the
+  score says which match and where it stands. One glance, before a word is read.
+- **Each fact appears exactly once.** The teams are in the title, so no line
+  underneath repeats them — the old format said "Liverpool" three times.
+- **The body is one moment to a line**, loudest first, at most three, and it ends
+  with the competition. Four lines is what iOS shows when a notification is
+  opened, so nothing is ever cut off.
+- **Typography.** A score is set with an en dash (`0–2`, not `0-2`), a minute with
+  a prime (`54′`), and a player's side in brackets after their name.
+- **One buzz per match per cycle.** Everything else that happened in the same
+  poll goes in the body underneath.
+
 **Football**
 
-| Moment | Example notification |
-|---|---|
-| Goal | `⚽ Goal! Crystal Palace 0-2 Liverpool` · *Florian Wirtz 54' (assist: Bradley Barcola)* |
-| Penalty / own goal | `⚽ Penalty! Crystal Palace 1-3 Liverpool` |
-| Red card | `🟥 Red card, Ronald Araujo` · *Liverpool 71'* |
-| Substitution | `🔄 Crystal Palace 60'` · *Darío Osorio replaces Quinten Timber* |
-| Kick-off | `🔴 Kick-off: Crystal Palace v Liverpool` |
-| Half-time / restarts | `⏸ Halftime: Crystal Palace 0-1 Liverpool` |
-| Full time | `🏁 Full time: Crystal Palace 1-3 Liverpool` |
-| Yellow card | off by default, there are a lot of them |
-| Missed penalty, VAR call | `⚠️ Penalty - Saved 63'` |
+| Moment | Title | Underneath |
+|---|---|---|
+| Goal | `⚽ Crystal Palace 0–2 Liverpool` | *Goal · Florian Wirtz (Liverpool) 54′, assist Bradley Barcola* |
+| Penalty | `⚽ Crystal Palace 1–3 Liverpool` | *Penalty · Mohamed Salah (Liverpool) 72′* |
+| Own goal | `⚽ Crystal Palace 0–1 Liverpool` | *Own goal · Antónín Kinsky 10′* |
+| Red card | `🟥 Crystal Palace 0–2 Liverpool` | *Red card · Ronald Araujo (Liverpool) 71′* |
+| Substitution | `🔄 Crystal Palace 0–2 Liverpool` | *Substitution · Darío Osorio on for Quinten Timber (Crystal Palace) 60′* |
+| Kick-off | `🔴 Crystal Palace 0–0 Liverpool` | *Kick-off* |
+| Half-time | `⏸ Crystal Palace 0–1 Liverpool` | *Half-time* |
+| Second half | `▶️ Crystal Palace 0–1 Liverpool` | *Second half under way* |
+| Full time | `🏁 Crystal Palace 1–3 Liverpool` | *Full time · Liverpool won* |
+| Yellow card | `🟨 …` | off by default, there are a lot of them |
+| Missed penalty, VAR call | `⚠️ …` | *Penalty - Saved · 63′* |
+
+An own goal is the one case where the player gets no team in brackets: ESPN files
+it under the side that *gained* by it, so naming that side after the player would
+put them in the wrong shirt.
 
 **Cricket**
 
-| Moment | Example notification |
-|---|---|
-| Wicket | `🏏 WICKET, Hugo Burdon 70 (148)` · *QLD 138/3 · Riley Meredith* |
-| Batter 50 / 100 / 150 / 200 | `💯 HUNDRED, Jack Clayton` · *104 off 142 (12x4, 1x6)* |
-| Team total past each 50 | `🏏 Queensland past 150` |
-| Bowling haul (3/5/7/10) | `🎯 Riley Meredith, 5 wickets` |
-| First ball | `🔴 Play underway: Queensland v Tasmania` |
-| Innings break | `🏏 2nd innings: Tasmania 0/0` |
-| Result | `🏁 Queensland 348 & 19/0 | Tasmania 133 & 233` · *Queensland won by 10 wickets* |
-| Fours & sixes | off by default, a T20 would buzz 30 times |
+A cricket title shows the side that is batting, because that is the score that
+just moved — so the fixture is named on the last line instead of the title.
+
+| Moment | Title | Underneath |
+|---|---|---|
+| Wicket | `🏏 Queensland 138/3` | *Wicket · Hugo Burdon 70 (148) · Riley Meredith* |
+| Batter 50 / 100 / 150 … | `💯 Queensland 221/4` | *Hundred · Jack Clayton 104 off 142 (12×4, 1×6)* |
+| Team total past each 50 | `🏏 Queensland 150/3` | *150 up* |
+| Bowling haul (3/5/7/10) | `🎯 Tasmania 133` | *5 wickets · Riley Meredith 5/48 in 17 ov* |
+| First ball | `🔴 Queensland v Tasmania` | *Play underway* |
+| Innings break | `🏏 Tasmania 0/0` | *2nd innings* |
+| Result | `🏁 Queensland 348 · Tasmania 233` | *Match over · Queensland won by 10 wickets* |
+| Fours & sixes | `💥 …` | off by default, a T20 would buzz 30 times |
+
+Where the feed has not given a score yet, the title falls back to the board's own
+two-sided line, so it is never just a bare team name.
+
+**Several matches at once.** Past six, the rest arrive as one summary —
+`📋 3 more matches`, with a line each. A scheduled digest, if you turn one on,
+comes as `📋` too, so it never reads like something just happened.
 
 **Each alert carries a crest.** The side the alert is about — whoever scored, whoever lost
 the wicket, whoever's player was booked — is shown as the notification's icon, so a glance
@@ -556,7 +597,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 70 checks, no network, about a second
+npm test        # the logic: 79 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

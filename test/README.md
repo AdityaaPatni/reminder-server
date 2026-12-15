@@ -29,7 +29,7 @@ on a machine without it.
 | `crests.test.js` | Which crest an alert carries, and the name-matching that must not confuse two Manchester clubs |
 | `cadence.test.js` | The three poll speeds and the floor under them |
 | `staleness.test.js` | What drops off the board: old results, distant fixtures, bracket slots with no sides |
-| `wording.test.js` | What the phone actually says — abbreviations on the board, full names on a lock screen |
+| `wording.test.js` | What the phone actually says — the whole composed notification: what goes in the title, what goes underneath, and that no fact is said twice |
 | `prefs.test.js` | Preferences from builds that no longer exist, quiet hours across midnight and across time zones |
 | `store.test.js` | Coming back from the off-box copy without losing a phone |
 | `browser/app.test.js` | Opening with no signal, the catch-up strip, the alert log |

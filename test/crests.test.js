@@ -59,7 +59,7 @@ test('a goal carries the crest of the side that scored', () => {
   const goal = alerts.find(a => a.kind === 'goal');
   assert.ok(goal, 'a goal alert was produced');
   assert.equal(goal.crest, ARS);
-  assert.match(goal.sub, /^Arsenal scored/);
+  assert.equal(goal.who, 'Arsenal 27\u2032');
 });
 
 test('a wicket carries the crest of the side batting', () => {

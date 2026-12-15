@@ -72,7 +72,21 @@ function scoreFromGoalText(ev, text) {
              || ev.teams.find(t => t.name.toLowerCase().includes(name.trim().toLowerCase()));
     return hit ? hit.name : name.trim();
   };
-  return `${known(n1)} ${s1}-${s2} ${known(n2)}`;
+  return `${known(n1)} ${s1}–${s2} ${known(n2)}`;
+}
+
+/**
+ * ESPN's label for a stoppage, written the way a match report writes it — and
+ * with the right sign, because a restart is not a pause.
+ */
+function breakWording(text) {
+  const t = String(text || '').trim();
+  if (/^end 1st half$|^halftime$|^half.?time$/i.test(t)) return { what: 'Half-time', emoji: '⏸' };
+  if (/^end 2nd half$|^end regular time$/i.test(t)) return { what: 'Full time', emoji: '🏁' };
+  if (/start.*(2nd|second) half/i.test(t)) return { what: 'Second half under way', emoji: '▶️' };
+  if (/start.*extra time/i.test(t)) return { what: 'Extra time', emoji: '▶️' };
+  if (/shootout/i.test(t)) return { what: 'Penalty shootout', emoji: '🎯' };
+  return { what: t, emoji: /start|resum|under\s?way/i.test(t) ? '▶️' : '⏸' };
 }
 
 // "Assisted by Bradley Barcola with a cross." -> "Bradley Barcola"
@@ -81,7 +95,16 @@ const assistFrom = text => {
   return raw ? raw.split(/\s+(?:with|following|after)\s+/i)[0].trim() : undefined;
 };
 
-const EMOJI = { start: '🔴', goal: '⚽', red: '🟥', yellow: '🟨', sub: '🔄', break: '⏸', other: '⚠️' };
+const DOT = ' · ';
+const joinDot = (...parts) => parts.filter(Boolean).join(DOT);
+/** "27'" and "90'+3'" both become "27′" / "90+3′". */
+const minute = clock => {
+  const t = String(clock || '').trim().replace(/'/g, '');
+  return t ? t + '′' : '';
+};
+/** "Bukayo Saka (Arsenal)" — who did it, and for whom. */
+const nameAndTeam = (player, team) =>
+  player ? (team ? `${player} (${team})` : player) : (team || '');
 
 async function footballKeyEvents(leagueId, eventId) {
   return keyEventsFrom(await matchSummary(leagueId, eventId));
@@ -119,59 +142,63 @@ function diffFootball(ev, state, scoreline, keyEvents) {
   for (const k of fresh) {
     const kind = classifyFootball(k.typeText);
     if (!kind) continue;
-    const when = k.clock ? ' ' + k.clock : '';
-    const league = ev.leagueLabel;
+    const when = minute(k.clock);
 
     if (kind === 'goal') {
       const own = /own goal/i.test(k.typeText);
       const pen = /penalty/i.test(k.typeText);
-      const who = k.players[0] || '';
-      const tag = own ? 'Own goal' : pen ? 'Penalty' : 'Goal';
       const assist = assistFrom(k.text);
       alerts.push({
         kind: 'goal',
-        head: `⚽ ${tag}! ${scoreFromGoalText(ev, k.text) || scoreline}`,
-        sub: `${who ? who + ' ' : ''}${when.trim()}${assist ? ' (assist: ' + assist.trim() + ')' : ''}${k.teamName ? ' · ' + k.teamName : ''} · ${league}`.trim(),
-        // An own goal is the other side's gain, but the crest names whose net
-        // it went in, which is what the sentence underneath says too.
+        what: own ? 'Own goal' : pen ? 'Penalty' : 'Goal',
+        // ESPN files an own goal under the side that gained by it, so naming
+        // that side after the player would put them in the wrong shirt. The
+        // word "own goal" already says whose mistake it was.
+        who: `${own ? (k.players[0] || '') : nameAndTeam(k.players[0], k.teamName)}` +
+          `${when ? ' ' + when : ''}` + (assist ? `, assist ${assist.trim()}` : ''),
+        // The detail feed knows the new score before the scoreboard does.
+        line: scoreFromGoalText(ev, k.text) || scoreline,
         crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'final') {
       const word = /end regular time|full-?time|match ends/i.test(k.typeText) ? 'Full time' : k.typeText;
-      // The head already names both sides and the score, so repeating the
-      // fixture underneath it says nothing.
-      alerts.push({ kind: 'final', head: `🏁 ${word}: ${scoreline}`, sub: league });
+      alerts.push({ kind: 'final', what: word, line: scoreline });
     } else if (kind === 'red') {
       alerts.push({
         kind: 'red',
-        head: `🟥 Red card: ${k.players[0] || k.teamName || 'player'}`,
-        sub: `${k.teamName}${when} · ${scoreline} · ${league}`,
+        what: 'Red card',
+        who: `${nameAndTeam(k.players[0], k.teamName) || 'player'}${when ? ' ' + when : ''}`,
+        line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'yellow') {
       alerts.push({
         kind: 'yellow',
-        head: `🟨 ${k.players[0] || 'Booking'} booked`,
-        sub: `${k.teamName}${when} · ${scoreline} · ${league}`,
+        what: 'Booked',
+        who: `${nameAndTeam(k.players[0], k.teamName) || 'player'}${when ? ' ' + when : ''}`,
+        line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'sub') {
       const [on, off] = k.players;
       alerts.push({
         kind: 'sub',
-        head: `🔄 ${k.teamName || 'Substitution'}${when}`,
-        sub: on && off ? `${on} replaces ${off} · ${league}` : (k.text || k.shortText || league),
+        what: 'Substitution',
+        who: `${nameAndTeam(on && off ? `${on} on for ${off}` : (k.text || k.shortText || ''), k.teamName)}` +
+          (when ? ' ' + when : ''),
+        line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'start') {
-      alerts.push({ kind: 'start', head: `🔴 Kick-off: ${ev.fixture || ev.name}`, sub: `${scoreline} · ${league}` });
+      alerts.push({ kind: 'start', what: 'Kick-off', line: scoreline });
     } else if (kind === 'break') {
-      alerts.push({ kind: 'break', head: `⏸ ${k.typeText}: ${scoreline}`, sub: league });
+      alerts.push({ kind: 'break', ...breakWording(k.typeText), line: scoreline });
     } else {
       alerts.push({
         kind: 'other',
-        head: `${EMOJI.other} ${k.typeText}${when}`,
-        sub: `${(k.text || k.shortText || '').slice(0, 120) || scoreline} · ${league}`,
+        what: k.typeText,
+        who: joinDot((k.text || k.shortText || '').slice(0, 120), when),
+        line: scoreline,
       });
     }
   }
@@ -256,7 +283,6 @@ function diffCricket(ev, state, balls, pageCount) {
   const fresh = seeding ? sorted : sorted.filter(b => Number(b.sequence || 0) > Number(st.lastSeq));
   if (sorted.length) st.lastSeq = Number(sorted[sorted.length - 1].sequence || 0);
 
-  const league = ev.leagueLabel;
   const alerts = [];
 
   for (const b of fresh) {
@@ -264,7 +290,7 @@ function diffCricket(ev, state, balls, pageCount) {
     const battingId = String((b.team || {}).id || '');
     const batting = (b.team || {}).displayName || (b.team || {}).abbreviation || '';
     const teamScore = battingScore(b);
-    const line = `${batting} ${teamScore || ''}`.trim();
+    const line = teamScore ? `${batting} ${teamScore}`.trim() : '';
     const play = ((b.playType || {}).description || '').toLowerCase();
     const bat = b.batsman || {};
     const batName = (bat.athlete || {}).displayName || '';
@@ -273,7 +299,7 @@ function diffCricket(ev, state, balls, pageCount) {
 
     // Innings change
     if (b.periodText && st.period && b.periodText !== st.period && !seeding) {
-      alerts.push({ kind: 'innings', head: `🏏 ${b.periodText}: ${line}`, sub: `${ev.fixture || ev.name} · ${league}`, crest: crestById(ev, battingId) });
+      alerts.push({ kind: 'innings', what: b.periodText, line, crest: crestById(ev, battingId) });
     }
     if (b.periodText) st.period = b.periodText;
 
@@ -281,8 +307,12 @@ function diffCricket(ev, state, balls, pageCount) {
     if (!seeding && /^out$|wicket/.test(play)) {
       alerts.push({
         kind: 'wicket',
-        head: `🏏 WICKET: ${batName || 'batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim(),
-        sub: `${line}${bowlName ? ' · ' + bowlName : ''} · ${league}`,
+        what: 'Wicket',
+        who: joinDot(
+          `${batName || 'batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim(),
+          bowlName,
+        ),
+        line,
         crest: crestById(ev, battingId),
       });
     }
@@ -296,11 +326,14 @@ function diffCricket(ev, state, balls, pageCount) {
       st.batters[key] = after;
       if (!seeding && mark) {
         const emoji = mark >= 200 ? '🔥' : mark >= 100 ? '💯' : '🏏';
-        const word = mark === 50 ? 'FIFTY' : mark === 100 ? 'HUNDRED' : `${mark}`;
+        const word = mark === 50 ? 'Fifty' : mark === 100 ? 'Hundred' : `${mark} runs`;
         alerts.push({
           kind: 'batterMilestone',
-          head: `${emoji} ${word}: ${batName}`,
-          sub: `${after} off ${bat.faced || '?'}${bat.fours || bat.sixes ? ` (${bat.fours || 0}x4, ${bat.sixes || 0}x6)` : ''} · ${line} · ${league}`,
+          emoji,
+          what: word,
+          who: `${batName} ${after} off ${bat.faced || '?'}` +
+            (bat.fours || bat.sixes ? ` (${bat.fours || 0}×4, ${bat.sixes || 0}×6)` : ''),
+          line,
           crest: crestById(ev, battingId),
         });
       }
@@ -314,7 +347,7 @@ function diffCricket(ev, state, balls, pageCount) {
       const mark = before === undefined ? null : crossed(TEAM_MARKS, Number(before), runs);
       st.teams[key] = runs;
       if (!seeding && mark) {
-        alerts.push({ kind: 'teamMilestone', head: `🏏 ${batting} past ${mark}`, sub: `${line} · ${ev.fixture || ev.name} · ${league}`, crest: crestById(ev, battingId) });
+        alerts.push({ kind: 'teamMilestone', what: `${mark} up`, line, crest: crestById(ev, battingId) });
       }
     }
 
@@ -328,8 +361,9 @@ function diffCricket(ev, state, balls, pageCount) {
       if (!seeding && mark) {
         alerts.push({
           kind: 'bowlerMilestone',
-          head: `🎯 ${bowlName}: ${mark} wickets`,
-          sub: `${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov · ${line} · ${league}`,
+          what: `${mark} wickets`,
+          who: `${bowlName} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`,
+          line,
           crest: crestOfOther(ev, battingId),
         });
       }
@@ -339,8 +373,10 @@ function diffCricket(ev, state, balls, pageCount) {
     if (!seeding && (play === 'six' || play === 'four')) {
       alerts.push({
         kind: 'boundary',
-        head: `${play === 'six' ? '💥 SIX' : '4️⃣ FOUR'}: ${batName}`,
-        sub: `${b.shortText || ''} · ${line} · ${league}`,
+        emoji: play === 'six' ? '💥' : '4️⃣',
+        what: play === 'six' ? 'Six' : 'Four',
+        who: joinDot(batName, b.shortText || ''),
+        line,
         crest: crestById(ev, battingId),
       });
     }
