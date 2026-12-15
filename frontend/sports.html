@@ -2396,6 +2396,12 @@ $$('.tabbar button').forEach(b => {
   };
   document.addEventListener('touchend', release, { passive: true });
   document.addEventListener('touchcancel', release, { passive: true });
+  // If the system takes the gesture away mid-pull — a call arrives, the app is
+  // backgrounded — neither of those is guaranteed to fire, and the page would
+  // be left sitting an inch down the screen with no way back.
+  const abandon = () => { if (armed || owned) { armed = owned = false; settle(); } };
+  window.addEventListener('blur', abandon);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) abandon(); });
 
   // Swiping sideways moves through the sport filter, in the order of the
   // segmented control above it.
