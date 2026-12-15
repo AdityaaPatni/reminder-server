@@ -13,6 +13,14 @@ test('a server that has not polled yet is not called broken', () => {
   assert.equal(s.lastAlertAgo, null);
 });
 
+test('a server nobody follows anything on is idle, not broken', () => {
+  const svc = service();
+  svc.__health.lastPollTryAt = Date.now();
+  svc.__health.nothingToPoll = true;
+  assert.equal(svc.status().feedOk, true);
+  assert.equal(svc.status().nothingToPoll, true, 'and /health says why');
+});
+
 test('a poll that has been tried and never succeeded is broken', () => {
   const svc = service();
   svc.__health.lastPollTryAt = Date.now();
@@ -22,6 +30,7 @@ test('a poll that has been tried and never succeeded is broken', () => {
 test('a recent success is fine, a stale one is not', () => {
   const svc = service();
   svc.__health.lastPollTryAt = Date.now();
+  svc.__health.nothingToPoll = false;
   svc.__health.lastPollOkAt = Date.now() - 60 * S;
   assert.equal(svc.status().feedOk, true, 'a minute ago, with a 3 min idle cadence');
   svc.__health.lastPollOkAt = Date.now() - 30 * 60 * S;

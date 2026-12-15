@@ -487,6 +487,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     lastAlertAt: null,       // a push the push service accepted
     lastSendError: null,
     sendFailures: 0,         // consecutive, across everyone
+    nothingToPoll: false,    // no subscriber follows anything
   };
 
   let lastLiveCount = 0;
@@ -658,7 +659,14 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     let fetched = 0;
     try {
       const leagues = await followedLeagues();
-      if (!leagues.length) { lastLiveCount = lastKeenCount = 0; return { live: 0 }; }
+      if (!leagues.length) {
+        // Nobody follows anything, so there is nothing to ask ESPN for. That is
+        // an idle server, not a broken one, and it must not raise the flag.
+        lastLiveCount = lastKeenCount = 0;
+        health.nothingToPoll = true;
+        return { live: 0 };
+      }
+      health.nothingToPoll = false;
 
       const byLeague = {};
       for (const leagueId of leagues) {
@@ -826,6 +834,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
    */
   function feedOk() {
     if (!health.lastPollTryAt) return true;            // nothing has run yet
+    if (health.nothingToPoll) return true;             // nothing to ask for
     const since = age(health.lastPollOkAt);
     if (since === null) return false;                  // it has never worked
     return since <= cadenceSeconds() * 4 + 60;
@@ -1195,6 +1204,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       sendFailures: health.sendFailures,
       sendError: health.lastSendError,
       feedOk: feedOk(),
+      nothingToPoll: health.nothingToPoll,
     }),
     __health: health,
     __onBoard: onBoard, __notifies: notifies,

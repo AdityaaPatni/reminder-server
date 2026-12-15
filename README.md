@@ -197,7 +197,9 @@ server keeps score of itself, and `/health` says it plainly:
 }
 ```
 
-`feedOk` is false when no poll has succeeded for four cycles plus a minute — thirteen
+`nothingToPoll` is the honest answer when no subscriber follows anything: there is nothing
+to ask ESPN for, so the server is idle rather than broken and `feedOk` stays true.
+Otherwise `feedOk` is false when no poll has succeeded for four cycles plus a minute — thirteen
 minutes on an idle day, under a minute while a match you follow is live, because the
 tolerance follows the cadence rather than being a fixed number. One league out of six
 failing is ESPN being ESPN and is recorded in `pollError` without raising the flag; none
