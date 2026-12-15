@@ -45,6 +45,7 @@ function serve(routes = {}) {
 /** A football match in the shape /sports/my-board returns. */
 const match = (over = {}) => ({
   id: '401', league: 'soccer/eng.1', leagueLabel: 'Premier League', sport: 'football',
+  venue: 'Emirates Stadium · London, England',
   state: 'in', date: new Date().toISOString(), desc: '', detail: "67'", clock: "67'",
   period: 1, summary: '', line: 'ARS 1-0 CHE', fixture: 'Arsenal v Chelsea', name: 'Arsenal v Chelsea',
   teams: [

@@ -281,6 +281,31 @@ function fixtureOf(teams) {
   return `${home.name} v ${away.name}`;
 }
 
+/**
+ * Where the match is being played, as one line: "The MKM Stadium · Hull,
+ * England".
+ *
+ * ESPN often writes the town into the ground's own name ("Namibia Cricket
+ * Ground, Windhoek"), so a city or a region the name has already given is not
+ * repeated. The country always stays: it is the part that says where in the
+ * world this is, and a ground called after its country still reads correctly
+ * with it.
+ */
+function venueOf(comp) {
+  const v = comp.venue || {};
+  const ground = String(v.fullName || v.shortName || '').trim();
+  const a = v.address || {};
+  const clean = x => String(x || '').trim();
+  const said = ground.toLowerCase();
+  const country = clean(a.country);
+  const place = [clean(a.city), clean(a.state)]
+    .filter(Boolean)
+    .filter(x => !said.includes(x.toLowerCase()))
+    .concat(country && country.toLowerCase() !== clean(a.city).toLowerCase() ? [country] : [])
+    .filter((x, i, all) => all.indexOf(x) === i);
+  return [ground, place.join(', ')].filter(Boolean).join(' · ');
+}
+
 function normalizeEvent(leagueId, ev) {
   const sport = sportOf(leagueId);
   const comp = (ev.competitions || [])[0] || {};
@@ -324,6 +349,7 @@ function normalizeEvent(leagueId, ev) {
     clock: st.displayClock && st.displayClock !== "0'" ? st.displayClock : '',
     period: Number(st.period || 0),
     summary: st.summary || '',
+    venue: venueOf(comp),
     teams,
   };
 }
@@ -1261,6 +1287,12 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           try { ev = normalizeEvent(league, summary.header); } catch { ev = null; }
         }
         if (!ev) return res.status(404).json({ error: 'that match could not be found' });
+        // A summary files the ground under gameInfo rather than on the
+        // competition, so a match rebuilt from one has to be told where it was
+        // played.
+        if (!ev.venue && summary && summary.gameInfo) {
+          try { ev.venue = venueOf(summary.gameInfo); } catch { /* leave it blank */ }
+        }
         const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
 
         if (ev.sport === 'football' && summary) {
@@ -1384,5 +1416,5 @@ module.exports = {
   createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS,
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
-  inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute,
+  inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
 };

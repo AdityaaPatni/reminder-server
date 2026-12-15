@@ -635,9 +635,25 @@ hours after full time.
 until you tap the row. One tap reveals, the next opens. What you revealed is forgotten the
 moment you reopen the app, which is the point of it.
 
-**The gestures are the iOS ones.** Pull down on the board to refresh, with a rubber-banded
-spinner that spins while it loads. Swipe left or right to move through the sport filter.
-Tap the tab you are already on to scroll back to the top.
+**The gestures are the iOS ones.** Pull down on the board to refresh: the page comes with
+your finger, a spinner is revealed in the gap above it, and both spring back when the new
+scores are in. The pull is a non-passive listener that claims the drag as soon as it is
+plainly downward, because otherwise the browser's own overscroll takes it and nothing is
+left to refresh with — and the spinner draws above the header, which is sticky and
+blurred and used to hide it completely. Swipe left or right to move through the sport
+filter. Tap the tab you are already on to scroll back to the top.
+
+**The top always clears the status bar.** `--top` is
+`calc(max(env(safe-area-inset-top), 20px) + 12px)`. Installed to the Home Screen with a
+translucent status bar, iOS sometimes reports no safe-area inset at all, and the greeting
+then sits behind the clock. The floor is what the status bar needs on its own, so there
+is clearance whatever the phone says.
+
+**Every match says where it is being played.** The ground, its town and its country, on a
+quiet line under the two sides and again in the match sheet: *Emirates Stadium · London,
+England*. ESPN often writes the town into the ground's own name, so a place the name has
+already given is not repeated — but the country always stays, because that is the part
+that puts the match somewhere in the world.
 
 **Type scales with the phone.** iOS exposes Dynamic Type to the web only through the
 `-apple-system-body` font, so the page measures it once at boot and scales the reading
@@ -649,7 +665,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 99 checks, no network, about a second
+npm test        # the logic: 106 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

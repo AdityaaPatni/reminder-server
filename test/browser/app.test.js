@@ -207,4 +207,98 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(clearance, 16, 'one gutter between the header and the content');
     await ctx.close();
   });
+
+  test('the top of the app clears the status bar even when the phone says nothing', async () => {
+    // Installed to the Home Screen with a translucent status bar, iOS
+    // sometimes reports no safe-area inset at all. A headless browser reports
+    // none either, which makes it exactly the case worth testing: the first
+    // line still has to sit clear of where the clock is drawn.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    const top = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      return {
+        inset: getComputedStyle(document.documentElement)
+          .getPropertyValue('--top').trim(),
+        hello: Math.round(r('.hello').top),
+        spinnerZ: Number(getComputedStyle(document.querySelector('#ptr')).zIndex),
+        headerZ: Number(getComputedStyle(document.querySelector('header')).zIndex),
+      };
+    });
+    assert.ok(top.hello >= 24,
+      'the greeting sits clear of the status bar, got ' + top.hello);
+    assert.ok(top.spinnerZ > top.headerZ,
+      'the refresh spinner draws over the header, not behind it: ' +
+      top.spinnerZ + ' vs ' + top.headerZ);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('pulling down refreshes, and you can see it happening', async () => {
+    let asked = 0;
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': { subscribed: false, prefs: { leagues: ['soccer/eng.1'] } },
+      '/sports/my-board': () => {
+        asked += 1;
+        return { events: [match({ line: 'ARS ' + asked + '-0 CHE' })], at: new Date().toISOString() };
+      },
+    });
+    try {
+      const { ctx, page, errors } = await open({ hasTouch: true });
+      await seed(page, { leagues: ['soccer/eng.1'] });
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      const first = asked;
+
+      // A real finger: down near the top, dragged well past the trip point,
+      // in steps, then lifted.
+      await page.touchscreen.tap(200, 300);              // wakes the touch stack
+      const cdp = await ctx.newCDPSession(page);
+      const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }],
+      });
+      await touch('touchStart', 200);
+      let moved = 0;
+      for (let y = 220; y <= 440; y += 40) {
+        await touch('touchMove', y);
+        moved = await page.evaluate(() =>
+          Math.round(document.querySelector('.shell').getBoundingClientRect().top));
+      }
+      const spinner = await page.evaluate(() => {
+        const st = getComputedStyle(document.querySelector('#ptr'));
+        return { opacity: Number(st.opacity) };
+      });
+      await touch('touchEnd', 440);
+
+      assert.ok(moved > 20, 'the page follows the finger down, got ' + moved);
+      assert.ok(spinner.opacity > 0.8,
+        'the spinner is visible by the time it will fire, got ' + spinner.opacity);
+
+      await page.waitForFunction(n => window.__asked !== n, null, { timeout: 1 })
+        .catch(() => {});
+      await page.waitForTimeout(1200);
+      assert.ok(asked > first, 'releasing the pull reloaded the board');
+
+      const settled = await page.evaluate(() =>
+        Math.round(document.querySelector('.shell').getBoundingClientRect().top));
+      assert.equal(settled, 0, 'the page springs back once the board is in');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
+  test('a card says where the match is being played', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    const line = await page.textContent('.mrow .mvenue');
+    assert.equal(line.trim(), 'Emirates Stadium \u00b7 London, England');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
 });

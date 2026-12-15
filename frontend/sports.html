@@ -50,6 +50,12 @@ try {
   --gutter:16px;                           /* page edge to content */
   --pad:16px;                              /* a card's own inside edge */
   --gap:12px;                              /* between cards in a stack */
+  /* Clearance above the first line of the app. iOS reports the notch through
+     env(); installed to the Home Screen with a translucent status bar it
+     sometimes reports nothing at all, and then the greeting sits against the
+     clock. The floor is what the status bar needs on its own, so the top is
+     never hidden whatever the phone says. */
+  --top:calc(max(env(safe-area-inset-top), 20px) + 12px);
   --r:16px;
   --tabh:calc(50px + env(safe-area-inset-bottom));
 }
@@ -76,7 +82,9 @@ try {
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none !important}
-html,body{min-height:100%}
+/* The page owns the downward drag at the top, so the pull-to-refresh gesture
+   is not eaten by the browser's own bounce. */
+html,body{min-height:100%;overscroll-behavior-y:none}
 body{
   background:var(--bg);color:var(--label);
   font:calc(16px * var(--ts))/1.4 var(--font);-webkit-font-smoothing:antialiased;
@@ -91,11 +99,11 @@ img{display:block}
 
 /* ---------- header ---------- */
 header{
-  position:sticky;top:0;z-index:30;margin:0 calc(var(--gutter) * -1);padding:calc(env(safe-area-inset-top) + 8px) var(--gutter) 0;
+  position:sticky;top:0;z-index:30;margin:0 calc(var(--gutter) * -1);padding:var(--top) var(--gutter) 0;
   background:var(--blur);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
   border-bottom:1px solid var(--sep);
 }
-.hello{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-3);letter-spacing:-.01em;margin-bottom:2px}
+.hello{font-size:calc(13px * var(--ts));line-height:1.35;font-weight:600;color:var(--label-2);letter-spacing:-.01em;margin-bottom:2px}
 .htop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.08;letter-spacing:-.022em;font-weight:700;text-wrap:balance}
 .hsub{display:flex;align-items:center;gap:8px;margin:4px 0 12px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px}
@@ -127,6 +135,12 @@ main{padding-top:var(--gutter)}
 
 .mrow{display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);transition:background .15s}
 .mrow:first-of-type{border-top:0}
+/* Where it is being played. Quiet, one line, cut off rather than wrapped: it
+   is the last thing you read on a card, not the first. */
+.mvenue{display:flex;align-items:center;gap:6px;padding-top:8px;font-size:calc(12px * var(--ts));
+  color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mvenue svg{flex:0 0 auto;opacity:.75}
+.mvenue span{overflow:hidden;text-overflow:ellipsis}
 .mrow:active{background:var(--fill-2)}
 .mrow.flash{animation:flash 1.3s ease-out}
 @keyframes flash{0%{background:color-mix(in srgb,var(--live) 18%,transparent)}100%{background:transparent}}
@@ -413,9 +427,11 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .belled{display:inline-flex;align-items:center;color:var(--accent);flex:0 0 auto}
 .muted-b{display:inline-flex;align-items:center;color:var(--label-2);opacity:.6;flex:0 0 auto}
 
-#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:calc(50% - 15px);width:30px;height:30px;border-radius:50%;
+/* Above the header, which is z-index 30 and blurred: below it the spinner
+   was drawn behind the title and the pull looked like it did nothing. */
+#ptr{position:fixed;top:var(--top);left:calc(50% - 15px);width:30px;height:30px;border-radius:50%;
   background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--label-2);
-  z-index:5;opacity:0;pointer-events:none;transform:translateY(-14px)}
+  z-index:40;opacity:0;pointer-events:none;transform:translateY(-44px)}
 #ptr.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -893,7 +909,7 @@ function matchRow(e) {
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
   const [a, b] = orderSides(e);
-  inner += sideRow(e, a) + sideRow(e, b);
+  inner += sideRow(e, a) + sideRow(e, b) + venueLine(e);
   row.innerHTML = inner;
   row.onclick = () => {
     // One tap lifts the blur, the next opens the match.
@@ -902,6 +918,15 @@ function matchRow(e) {
   };
   return row;
 }
+const PIN = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+  '<path d="M12 2a7 7 0 0 0-7 7c0 5.1 6.1 12.3 6.4 12.6a.8.8 0 0 0 1.2 0C13 21.3 19 14.1 19 9a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>';
+
+/** The ground, its city and its country, under the two sides. */
+function venueLine(e) {
+  if (!e.venue) return '';
+  return '<div class="mvenue">' + PIN + '<span>' + esc(e.venue) + '</span></div>';
+}
+
 function orderSides(e) {
   const t = e.teams || [];
   if (t.length < 2) return [t[0] || {}, {}];
@@ -1396,7 +1421,9 @@ function heroHtml(e) {
     : '<div class="v">' + esc(e.state === 'pre' ? 'v' : (a.score || '0') + ' – ' + (b.score || '0')) +
       '<small>' + esc(e.state === 'pre' ? (kickoff(e.date) + ' · ' + dayLabel(e.date)) : (e.clock || e.detail || '')) + '</small></div>';
   return '<div class="panel" style="margin-bottom:8px"><div class="bigscore">' + logoOf(a) + mid + logoOf(b) + '</div>' +
-    '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div></div>';
+    '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div>' +
+    (e.venue ? '<div class="centre" style="padding-top:4px;color:var(--label-3)">' +
+      PIN + ' ' + esc(e.venue) + '</div>' : '') + '</div>';
 }
 
 /* ---------------------------------------------------------- preview ---- */
@@ -2278,43 +2305,92 @@ $$('.tabbar button').forEach(b => {
 /* ----------------- pull to refresh, and swipe between sports ------------ */
 (function gestures() {
   const ptr = $('#ptr');
+  const shell = $('.shell');
   const scores = $('#v-scores');
-  let pulling = false, startY = 0, dist = 0, busy = false;
+  const TRIP = 64;                 // how far down the finger has to come
+  // Where the content rests while the board reloads: far enough down to leave
+  // the spinner a gap of its own above it.
+  const REST = 72;
+  let armed = false, owned = false, startY = 0, startX = 0, dist = 0, busy = false;
+
+  // The spinner travels at half the content's speed, so it comes out from
+  // behind the page and ends up sitting in the gap the pull has opened rather
+  // than riding down over the title.
+  const spinnerY = d => d / 2 - 30;
+
+  const place = d => {
+    // The content comes with the finger, the way a list does on iOS. Without
+    // it the gesture reads as nothing happening.
+    shell.style.transform = d ? 'translateY(' + d.toFixed(1) + 'px)' : '';
+    ptr.style.opacity = String(Math.min(1, d / (TRIP * 0.6)));
+    ptr.style.transform = 'translateY(' + spinnerY(d).toFixed(1) + 'px)' +
+      ' rotate(' + Math.round(d * 3) + 'deg)';
+  };
+
+  const glide = ms => {
+    const t = 'transform ' + ms + 'ms cubic-bezier(.32,.72,0,1)';
+    shell.style.transition = t;
+    ptr.style.transition = t + ', opacity ' + ms + 'ms';
+    setTimeout(() => { shell.style.transition = ''; ptr.style.transition = ''; }, ms + 20);
+  };
 
   const settle = () => {
-    ptr.style.transition = 'opacity .25s, transform .3s cubic-bezier(.32,.72,0,1)';
+    glide(300);
+    shell.style.transform = '';
     ptr.style.opacity = '0';
-    ptr.style.transform = 'translateY(-14px)';
-    setTimeout(() => { ptr.style.transition = ''; ptr.classList.remove('spin'); }, 320);
+    ptr.style.transform = 'translateY(-44px)';
+    setTimeout(() => ptr.classList.remove('spin'), 320);
   };
 
   document.addEventListener('touchstart', ev => {
-    pulling = false;
+    armed = owned = false;
     if (busy || view !== 'scores' || ev.touches.length !== 1) return;
+    // iOS reports a negative scrollY while it bounces, and a pull that begins
+    // in the middle of a bounce is still a pull.
     if (window.scrollY > 0 || $('#sheet').classList.contains('open')) return;
-    pulling = true;
+    if (ev.target.closest('.reslist, .sheet-b, .worm, .tabs')) return;
+    armed = true;
     startY = ev.touches[0].clientY;
+    startX = ev.touches[0].clientX;
     dist = 0;
   }, { passive: true });
 
+  // Not passive: once this is plainly a downward pull the page has to be able
+  // to keep it, or the browser's own overscroll takes the gesture instead and
+  // nothing is left to refresh with.
   document.addEventListener('touchmove', ev => {
-    if (!pulling) return;
+    if (!armed || ev.touches.length !== 1) return;
     const dy = ev.touches[0].clientY - startY;
-    if (dy <= 0) { dist = 0; ptr.style.opacity = '0'; return; }
-    dist = Math.min(96, dy * 0.5);                      // rubber band
-    ptr.style.opacity = String(Math.min(1, dist / 48));
-    ptr.style.transform = 'translateY(' + dist + 'px) rotate(' + Math.round(dist * 3.2) + 'deg)';
-  }, { passive: true });
+    const dx = ev.touches[0].clientX - startX;
+    if (!owned) {
+      if (dy < 6) { if (Math.abs(dx) > 8 || dy < -6) armed = false; return; }
+      if (Math.abs(dx) > Math.abs(dy)) { armed = false; return; }   // a sideways swipe
+      owned = true;
+    }
+    if (ev.cancelable) ev.preventDefault();
+    if (dy <= 0) { dist = 0; place(0); return; }
+    // Rubber band: the first pixels come easily, the last ones do not.
+    dist = Math.min(118, 48 * Math.log1p(dy / 26));
+    place(dist);
+  }, { passive: false });
 
   const release = async () => {
-    if (!pulling) return;
-    pulling = false;
-    if (dist < 52) { settle(); return; }
+    if (!armed) return;
+    const pulled = owned && dist >= TRIP;
+    armed = owned = false;
+    if (!pulled) { settle(); return; }
     busy = true;
     ptr.classList.add('spin');
-    ptr.style.transform = 'translateY(52px)';
+    glide(220);
+    shell.style.transform = 'translateY(' + REST + 'px)';
+    ptr.style.transform = 'translateY(' + spinnerY(REST) + 'px)';
     ptr.style.opacity = '1';
+    const started = Date.now();
     try { await loadBoard(true); } catch (_) {}
+    // A reload that comes back instantly reads as a glitch, so the spinner is
+    // given long enough to be seen turning.
+    const left = 450 - (Date.now() - started);
+    if (left > 0) await new Promise(r => setTimeout(r, left));
     busy = false;
     settle();
   };
