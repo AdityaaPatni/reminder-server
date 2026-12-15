@@ -451,6 +451,15 @@ Cricket is the other way round: its header gives the number as the slug, or
 gives none at all, and the scoreboard takes the number. So cricket keeps the
 number, and nothing about it changed.
 
+**A name outlives a restart.** What ESPN calls a competition used to be held in
+memory alone. Render restarts the free tier often, and discovery only lists
+competitions with a match in the next fortnight — so a tour between legs or a
+league out of season had nothing to re-learn its name from, and showed as its
+own id until it next played. Names now live in `store.sportsLabels`, which is
+durable, and `/sports/my-board` sends the name of every competition you follow
+whether or not it has a match today, so the phone's own cache can fill in the
+quiet ones.
+
 
 Football: Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga,
 Championship, FA Cup, Carabao Cup, Champions/Europa/Conference League, Nations League,
@@ -640,7 +649,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 94 checks, no network, about a second
+npm test        # the logic: 99 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

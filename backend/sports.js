@@ -56,8 +56,36 @@ const LEAGUES = [
 ];
 
 const LEAGUE_BY_ID = new Map(LEAGUES.map(l => [l.id, l]));
-const DISCOVERED_LABELS = new Map();            // filled in by discovery
-const labelFor = id => (LEAGUE_BY_ID.get(id) || {}).label || DISCOVERED_LABELS.get(id) || id;
+/*
+ * What a competition outside the built-in list is called.
+ *
+ * These names are learned, not configured: a tour, a cup or a domestic season
+ * gets its own ESPN id as it is created, and the name comes back with the
+ * first answer about it. Learning it is easy; the mistake was holding it in
+ * memory. A free-tier restart emptied the map, and a competition with no match
+ * in the next fortnight — a tour between legs, a league out of season — is in
+ * no answer to re-learn it from, so its chip read as a bare id until its next
+ * match. That is why it kept coming back.
+ *
+ * So names live in the store, which is written to disk and, when a remote
+ * store is configured, off the box as well.
+ */
+// What ESPN calls a competition is a fact about ESPN, not about any one
+// subscriber, so the in-memory half is shared by everything in the process and
+// seeded from the store at startup. The store is the half that has to last.
+const DISCOVERED_LABELS = new Map();
+let labelStore = null;                          // the running service's store
+function rememberLabel(id, label) {
+  const name = String(label || '').trim();
+  if (!id || !name || name === id) return false;
+  DISCOVERED_LABELS.set(id, name);
+  if (!labelStore || labelStore[id] === name) return false;
+  labelStore[id] = name;
+  return true;                                  // caller decides when to write
+}
+const labelFor = id =>
+  (LEAGUE_BY_ID.get(id) || {}).label || DISCOVERED_LABELS.get(id)
+  || (labelStore && labelStore[id]) || id;
 const sportOf = leagueId => {
   const s = String(leagueId);
   if (s.startsWith('cricket/')) return 'cricket';
@@ -305,7 +333,9 @@ async function fetchLeague(leagueId) {
   // A scoreboard names itself. Without this, a discovered series shows as its
   // raw id ("cricket/21320") until some other call happens to sweep discovery.
   const own = ((json.leagues || [])[0] || {}).name;
-  if (own && !LEAGUE_BY_ID.has(leagueId)) DISCOVERED_LABELS.set(leagueId, own);
+  // Learned from the scoreboard's own answer, which names itself even on a day
+  // the competition has no match to report.
+  if (own && !LEAGUE_BY_ID.has(leagueId)) rememberLabel(leagueId, own);
   const events = (json.events || []).filter(ev => ev && ev.id);
   return events.map(ev => normalizeEvent(leagueId, ev)).filter(ev => ev.teams.length >= 2);
 }
@@ -522,6 +552,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   store.sportsSubs = store.sportsSubs || {};
   store.sportsSnap = store.sportsSnap || {};
   store.sportsDetail = store.sportsDetail || {};   // eventId -> { sport, at, state }
+  store.sportsLabels = store.sportsLabels || {};  // leagueId -> what it is called
+  labelStore = store.sportsLabels;
+  for (const [id, name] of Object.entries(labelStore)) DISCOVERED_LABELS.set(id, name);
   // slug -> the header number a football competition used to be followed
   // under, so a follow saved before the slug fix still matches the events it
   // asked for. Per service, not per module: it is this server's own state.
@@ -607,7 +640,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     const cricketIds = followedTeamIds('cricket');
     if (cricketIds.length) {
       try {
-        for (const comp of await discovery.competitions('cricket')) DISCOVERED_LABELS.set(comp.id, comp.label);
+        let learned = false;
+        for (const comp of await discovery.competitions('cricket')) learned = rememberLabel(comp.id, comp.label) || learned;
+        if (learned) persist();
         (await discovery.leaguesForTeams('cricket', cricketIds)).forEach(l => set.add(l));
       } catch (e) { console.error('[sports] cricket discovery failed', e.message); }
     }
@@ -1064,7 +1099,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const espnSport = sport === 'cricket' ? 'cricket' : 'soccer';
       try {
         const comps = await discovery.competitions(espnSport);
-        comps.forEach(c => DISCOVERED_LABELS.set(c.id, c.label));
+        let learned = false;
+        comps.forEach(c => { learned = rememberLabel(c.id, c.label) || learned; });
+        if (learned) persist();
         res.json({
           sport,
           series: comps
@@ -1108,7 +1145,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const cricketTeams = (prefs.follow || {}).cricket || [];
       if (cricketTeams.length) {
         try {
-          for (const comp of await discovery.competitions('cricket')) DISCOVERED_LABELS.set(comp.id, comp.label);
+          let learned = false;
+          for (const comp of await discovery.competitions('cricket')) learned = rememberLabel(comp.id, comp.label) || learned;
+          if (learned) persist();
           (await discovery.leaguesForTeams('cricket', cricketTeams)).forEach(l => ids.add(l));
         } catch { /* skip */ }
       }
@@ -1123,7 +1162,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       // competition outside the catalogue had nothing to be called but its id.
       if ([...ids].some(id => id.startsWith('soccer/') && !LEAGUE_BY_ID.has(id))) {
         try {
-          for (const c of await discovery.competitions('soccer')) DISCOVERED_LABELS.set(c.id, c.label);
+          let learned = false;
+          for (const c of await discovery.competitions('soccer')) learned = rememberLabel(c.id, c.label) || learned;
+          if (learned) persist();
         } catch { /* the id will have to do */ }
       }
 
@@ -1165,8 +1206,18 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const mine = out.filter(ev => onBoard(prefs, ev) && worthShowing(ev));
       const rank = { in: 0, pre: 1, post: 2 };
       mine.sort((a, b) => (rank[a.state] - rank[b.state]) || String(a.date).localeCompare(String(b.date)));
+      // The phone learns a competition's name off the matches it is sent, so a
+      // competition with nothing on today taught it nothing and showed as its
+      // own id. Send the names of everything followed, match or no match.
+      const names = {};
+      for (const id of new Set([...(prefs.leagues || []), ...ids])) {
+        const name = labelFor(id);
+        if (name !== id) names[id] = name;
+      }
+
       res.json({
         events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
+        leagueNames: names,
         at: new Date().toISOString(),
         knowsYou: userId ? !!rec : undefined,
         // Enough for the phone to tell a quiet afternoon from a broken server.
@@ -1319,6 +1370,13 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     __onBoard: onBoard, __notifies: notifies,
     __keenlyFollowed: keenlyFollowed, __cadenceSeconds: cadenceSeconds,
     __repairFootballLeagues: repairFootballLeagues, __formerLeagueId: formerLeagueId,
+    __labelFor: labelFor,
+    __learnNames: async sport => {
+      let learned = false;
+      for (const c of await discovery.competitions(sport)) learned = rememberLabel(c.id, c.label) || learned;
+      if (learned) persist();
+      return learned;
+    },
   };
 }
 

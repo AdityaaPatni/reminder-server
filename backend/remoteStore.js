@@ -23,7 +23,10 @@
  * whole free quota keeping a scratchpad warm.
  */
 
-const DURABLE = ['subs', 'reminders', 'sportsSubs', 'newsSubs'];
+// sportsLabels is what competitions outside the built-in list are called.
+// Losing it is not losing data, but it is losing every name until each one
+// happens to have a match again, which on a quiet week is a long time.
+const DURABLE = ['subs', 'reminders', 'sportsSubs', 'newsSubs', 'sportsLabels'];
 
 const URL_ENV = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';

@@ -127,3 +127,76 @@ test('matches still reach a phone whose follow has not been rewritten yet', asyn
   await svc.__repairFootballLeagues(['soccer/3951']);
   assert.equal(svc.__onBoard(prefs, ev), true, 'once it has, the old id still matches the new one');
 });
+
+/* ------------------------------------------------- remembering the name */
+
+/* A tour, a cup or a domestic season gets its own ESPN id as it is created,
+   and its name is learned from the first answer that mentions it. Learning was
+   never the problem; keeping it was. The names lived in memory, so a restart
+   emptied them, and a competition with no match in the next fortnight is in no
+   answer to re-learn from — so it showed as a bare id until its next match,
+   which on a quiet week is a long wait. That is why it kept coming back. */
+
+const COMP_NAMES = [
+  { id: 'cricket/24895', label: 'England Under-19s tour of Pakistan 2026/27', wasId: null, events: [] },
+];
+
+test('a name learned once outlives the process that learned it', async () => {
+  const store = { sportsSubs: {} };
+  const first = createSportsService({
+    store, persist: () => {},
+    discovery: { competitions: async () => COMP_NAMES },
+  });
+  await first.__learnNames('cricket');
+  assert.equal(store.sportsLabels['cricket/24895'], 'England Under-19s tour of Pakistan 2026/27',
+    'it went into the store, not just into a Map');
+
+  // A real restart, not another service beside the first: the module is
+  // dropped and loaded again, so nothing it held in memory can answer.
+  const carried = JSON.parse(JSON.stringify({ sportsSubs: {}, sportsLabels: store.sportsLabels }));
+  delete require.cache[require.resolve('../backend/sports.js')];
+  const fresh = require('../backend/sports.js');
+  const down = { competitions: async () => { throw new Error('ESPN is down') } };
+
+  // Nothing carried over: the freshly loaded module knows no names at all.
+  // Checked first, because asking is also what would teach it.
+  const blank = fresh.createSportsService({ store: { sportsSubs: {} }, persist: () => {}, discovery: down });
+  assert.equal(blank.__labelFor('cricket/24895'), 'cricket/24895');
+
+  // The store carried over: the name is back, with ESPN unreachable.
+  const after = fresh.createSportsService({ store: carried, persist: () => {}, discovery: down });
+  assert.equal(after.__labelFor('cricket/24895'), 'England Under-19s tour of Pakistan 2026/27');
+});
+
+test('the built-in catalogue still wins over anything learned', () => {
+  const store = { sportsSubs: {}, sportsLabels: { 'soccer/eng.1': 'Something Else' } };
+  const svc = createSportsService({ store, persist: () => {} });
+  assert.equal(svc.__labelFor('soccer/eng.1'), 'Premier League');
+});
+
+test('an id with no name anywhere is returned as itself, not as a guess', () => {
+  const svc = createSportsService({ store: { sportsSubs: {} }, persist: () => {} });
+  assert.equal(svc.__labelFor('cricket/99999'), 'cricket/99999');
+});
+
+test('a name is never overwritten with the id it is meant to replace', async () => {
+  const store = { sportsSubs: {}, sportsLabels: { 'cricket/8828': 'Plunket Shield' } };
+  const svc = createSportsService({
+    store, persist: () => {},
+    // ESPN sometimes answers with the id in the name's place.
+    discovery: { competitions: async () => [{ id: 'cricket/8828', label: 'cricket/8828', events: [] }] },
+  });
+  await svc.__learnNames('cricket');
+  assert.equal(store.sportsLabels['cricket/8828'], 'Plunket Shield');
+});
+
+test('writing is skipped when nothing was actually new', async () => {
+  let writes = 0;
+  const store = { sportsSubs: {}, sportsLabels: { 'cricket/24895': 'England Under-19s tour of Pakistan 2026/27' } };
+  const svc = createSportsService({
+    store, persist: () => { writes++; },
+    discovery: { competitions: async () => COMP_NAMES },
+  });
+  await svc.__learnNames('cricket');
+  assert.equal(writes, 0, 'a poll every few minutes must not rewrite the store every time');
+});

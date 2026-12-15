@@ -1065,11 +1065,15 @@ async function loadBoard(manual) {
       lastPulse.set(e.id, key);
     });
     let learned = false;
-    fresh.forEach(e => {
-      if (e.leagueLabel && e.leagueLabel !== e.league && compLabels[e.league] !== e.leagueLabel) {
-        compLabels[e.league] = e.leagueLabel; learned = true;
-      }
-    });
+    const learn = (id, label) => {
+      if (!id || !label || label === id || compLabels[id] === label) return;
+      compLabels[id] = label; learned = true;
+    };
+    // From the matches on the board...
+    fresh.forEach(e => learn(e.league, e.leagueLabel));
+    // ...and from the server's own list, which covers the competitions you
+    // follow that have nothing on today. Those used to show as a bare id.
+    Object.entries(data.leagueNames || {}).forEach(([id, label]) => learn(id, label));
     if (learned) {
       try { localStorage.setItem(LABEL_KEY, JSON.stringify(compLabels)); } catch (_) {}
       catalog.forEach(l => { if (l.label === l.id && compLabels[l.id]) l.label = compLabels[l.id]; });

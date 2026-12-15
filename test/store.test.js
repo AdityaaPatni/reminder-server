@@ -15,7 +15,14 @@ test('with nothing configured it reports itself off rather than pretending', () 
 test('only durable things are carried, not caches', () => {
   // Subscriptions and reminders, for every app the server hosts. Anything
   // rebuildable from ESPN or the wires stays on the disk that gets wiped.
-  assert.deepEqual([...remote.DURABLE].sort(), ['newsSubs', 'reminders', 'sportsSubs', 'subs']);
+  //
+  // sportsLabels is the one judgement call. What a competition outside the
+  // built-in list is called *is* rebuildable — but only from an answer that
+  // mentions it, and a tour between legs or a league out of season is in no
+  // answer at all. Dropping it meant a followed competition showing as its own
+  // id after every redeploy, sometimes for weeks.
+  assert.deepEqual([...remote.DURABLE].sort(),
+    ['newsSubs', 'reminders', 'sportsLabels', 'sportsSubs', 'subs']);
 });
 
 test('a copy from off-box is merged into the live store in place', () => {
