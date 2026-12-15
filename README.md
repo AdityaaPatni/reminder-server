@@ -3,13 +3,122 @@
 A tiny Node server that sends **Web Push** notifications, so updates arrive on your phone
 even when the page is closed or swiped away. Nothing is installed from an app store.
 
-It now does two things:
+It now does three things:
 
 | Path | What it is |
 |---|---|
 | `/sports.html` | **Live Scores**, real-time cricket & football updates as notifications |
+| `/news/` | **Indore Daily**, the day's news in English as a paper you turn page by page |
 | `/` | Penalty Kings (the game) |
 | `/health` | status check |
+
+---
+
+## Indore Daily
+
+`/news/` is a second installable app on the same server: Indore's news, in English,
+built into a dated edition every day and read page by page — page 1 the front page,
+page 2 the city, then the state, the nation, the world, business, sport and the rest.
+Yesterday and the three weeks before it stay on the shelf.
+
+It is a separate Home Screen app, not a tab inside Live Scores. The two share the
+server, the VAPID keys and the push plumbing, and nothing else: Indore Daily's service
+worker is scoped to `/news/` precisely so it cannot replace the one Live Scores
+registers at the root.
+
+### Where the news comes from
+
+All of it is public, none of it needs an API key, and every story is credited and
+links back to the paper that reported it.
+
+| Source | What it gives |
+|---|---|
+| [Bhaskar English](https://www.bhaskarenglish.in/) | Dainik Bhaskar's own English edition. Nineteen section feeds carrying the **full article text** and a picture — including Madhya Pradesh, which is where Bhaskar's Indore reporting arrives. |
+| Google News, the English `Indore` query | What every other paper in the city published today: Free Press Journal, Times of India, Hindustan Times. Headline, masthead and time only; these open at the publisher. |
+| [Free Press Journal](https://www.freepressjournal.in/) | Its own Indore stories, in full. |
+
+Bhaskar writes a headline and its deck as one string split by a colon —
+`"Mosque president films student's video:She was found with a Hindu man"` — so the
+app splits them back apart and sets the deck underneath, the way a paper would. The
+colon convention is Bhaskar's own, so it is applied to Bhaskar's feeds and not to
+other papers', where a colon is just punctuation.
+
+The wire is curated rather than dumped in: the raw `Indore` query returns gold-rate
+tables, recruitment boards, tribunal digests and sites that republish other people's
+copy, none of which a city paper would print. Only recognised mastheads survive, and
+a wire copy of a story already held in full is dropped. When several papers run the
+same story, one is printed and the rest are counted on it — *"and 6 more covering
+this"* — which needs a fingerprint that survives rewording, so headlines are reduced
+to their long words, sorted, and compared on overlap.
+
+### The e-paper
+
+**The scanned pages of the printed Indore edition are not in this app, and cannot be.**
+Bhaskar's e-paper reader at `bhaskar.com/epaper/detail-page/indore/129/<date>` answers
+with *मोबाइल से लॉगिन करें* behind an AWS WAF challenge and serves no page images
+without an account. Those pages are DB Corp's paid product; this server neither fetches
+nor re-serves them, and nothing here is dressed up to look as though it does.
+
+What is public is Bhaskar's own e-paper listing, which carries, for every city, the
+editions published today with a cover thumbnail and a `dainik.bhaskar.com` share link.
+So the **e-Paper** tab reads that listing, keeps the three Indore editions — Indore,
+Indore City Bhaskar, DB Star Indore — and shows their covers. Tapping one opens that
+edition **in the Dainik Bhaskar app**, already signed in, which is where the pages turn
+and where the subscription lives. A date picker builds the same reader link for an
+older day; whether it opens is between the account and Bhaskar.
+
+### The edition
+
+A day belongs to Indore, not to the server: the edition rolls over at midnight IST
+wherever this is running. Through the day the paper is rebuilt every five minutes and
+pages gain stories; a page with nothing on it is left out and the rest renumber, the
+way a thin Tuesday paper simply has fewer pages. Each day is filed as it is built and
+never allowed to shrink, so a source that goes down today cannot delete what it said
+yesterday. Days from before the app first ran are rebuilt from whatever the feeds still
+carry, which is why the back issues thin out as they recede.
+
+### Alerts
+
+Same push machinery as Live Scores, and the same restraint. You choose which pages may
+interrupt (Indore only, by default), and keywords — *Simhastha*, *MY Hospital* — that
+reach you from any page, loudly, as their own notification. Everything else is one
+banner per cycle however many stories landed, with an hourly ceiling, an optional
+roll-up, and overnight quiet hours the server honours from the offset the app reports.
+First contact with a page is recorded and never announced, so a restart does not replay
+the morning.
+
+### Reading
+
+Built to look and move like Apple News, because that is what was asked for: the system
+font stack, a masthead, a section strip, Apple News's red, full-bleed lead photos,
+publisher mastheads in small caps above each headline, hairline-ruled story lists and a
+reader with a 700px measure. Pages are a horizontal snap-scroller — swipe, or use the
+`‹ Page 2 of 10 ›` bar, or the arrow keys. Appearance follows the phone by default and
+can be pinned light or dark; there are four text sizes. The board paints from the last
+edition in `localStorage` before the network answers, so opening it is never a blank
+screen.
+
+### HTTP API
+
+```
+GET  /news-api/edition?date=YYYY-MM-DD   a day's paper, as numbered pages
+GET  /news-api/dates                     which days are on the shelf
+GET  /news-api/article?id=               one story, with its text where there is text
+GET  /news-api/search?q=                 across today and the back issues
+GET  /news-api/pages                     the page plan and the source list
+GET  /news-api/epaper?city=&date=        today's Indore e-paper covers + hand-off links
+POST /news-api/subscribe  {userId, subscription, prefs}
+GET  /news-api/prefs?userId=     POST /news-api/prefs {userId, prefs}
+POST /news-api/unsubscribe {userId}
+POST /news-api/test       {userId}       send yourself a test alert
+POST /news-api/poll-now                  force a rebuild
+```
+
+`NEWS_POLL_SECONDS` sets the rebuild cadence (default 300). `NEWS_BE_BASE`,
+`NEWS_GN_BASE`, `NEWS_FPJ_URL` and `EPAPER_LANDING` exist only so the service can be
+pointed at local fixtures while developing.
+
+---
 
 ## Live cricket & football updates
 

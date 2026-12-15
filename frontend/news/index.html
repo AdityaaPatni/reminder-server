@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Indore Daily</title>
+<meta name="description" content="Indore's news, in English, as a paper you turn page by page.">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Indore Daily">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>
+  /* Paint the launch background from the saved appearance before the
+     stylesheet arrives, so opening from the Home Screen never flashes. */
+  (function () {
+    try {
+      var t = localStorage.getItem('id:theme') || 'auto';
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      var m = document.createElement('meta');
+      m.name = 'theme-color';
+      m.content = dark ? '#000000' : '#ffffff';
+      document.head.appendChild(m);
+      var s = document.createElement('meta');
+      s.name = 'apple-mobile-web-app-status-bar-style';
+      s.content = dark ? 'black-translucent' : 'default';
+      document.head.appendChild(s);
+      var ts = parseFloat(localStorage.getItem('id:textSize') || '1');
+      if (ts && ts !== 1) document.documentElement.style.setProperty('--text', String(ts));
+    } catch (e) {}
+  })();
+</script>
+<style>
+:root { --text: 1; --tap: 44px; }
+html[data-theme="light"] {
+  --bg: #fff; --bg2: #f2f2f7; --card: #fff; --skel: #e9e9ee;
+  --ink: #000; --ink2: #6e6e73; --ink3: #aeaeb2;
+  --rule: rgba(60,60,67,.16); --rule2: rgba(60,60,67,.08);
+  --accent: #fa114f; --chrome: rgba(255,255,255,.82); --shadow: rgba(0,0,0,.1);
+}
+html[data-theme="dark"] {
+  --bg: #000; --bg2: #1c1c1e; --card: #1c1c1e; --skel: #2c2c2e;
+  --ink: #fff; --ink2: #98989d; --ink3: #636366;
+  --rule: rgba(84,84,88,.6); --rule2: rgba(84,84,88,.3);
+  --accent: #ff375f; --chrome: rgba(0,0,0,.76); --shadow: rgba(0,0,0,.6);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: calc(17px * var(--text));
+  line-height: 1.45; -webkit-font-smoothing: antialiased;
+  overflow: hidden;                      /* the pager scrolls, not the body */
+}
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+.hide { display: none !important; }
+
+/* ------------------------------------------------------------ masthead -- */
+#app { display: flex; flex-direction: column; height: 100%; }
+header {
+  flex: none; background: var(--chrome);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--rule); padding-top: env(safe-area-inset-top);
+}
+.mast { display: flex; align-items: baseline; gap: 9px; padding: 7px 18px 1px; }
+.mast h1 {
+  margin: 0; font-size: calc(27px * var(--text)); font-weight: 800; letter-spacing: -.8px;
+}
+.mast h1 em { font-style: normal; color: var(--accent); }
+.mast .when {
+  flex: 1; font-size: calc(12px * var(--text)); color: var(--ink2); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.iconbtn {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--bg2); font-size: 14px; flex: none;
+}
+html[data-theme="dark"] .iconbtn { background: #2c2c2e; }
+.strip {
+  display: flex; gap: 20px; overflow-x: auto; padding: 6px 18px 8px;
+  scrollbar-width: none; scroll-snap-type: x proximity;
+}
+.strip::-webkit-scrollbar { display: none; }
+.strip button {
+  flex: none; font-size: calc(14px * var(--text)); font-weight: 600; color: var(--ink2);
+  white-space: nowrap; padding-bottom: 5px; border-bottom: 2.5px solid transparent;
+  scroll-snap-align: center;
+}
+.strip button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.strip button i { font-style: normal; color: var(--ink3); font-weight: 500; margin-right: 5px; }
+.strip button.on i { color: var(--accent); }
+
+/* -------------------------------------------------------------- pager --- */
+#pager {
+  flex: 1; display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+#pager::-webkit-scrollbar { display: none; }
+.page {
+  flex: none; width: 100%; height: 100%; overflow-y: auto;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  -webkit-overflow-scrolling: touch; padding-bottom: 28px;
+}
+.pagehead { padding: 14px 18px 9px; border-bottom: 1.5px solid var(--ink); margin: 0 0 14px; }
+.pagehead .folio {
+  font-size: calc(10.5px * var(--text)); font-weight: 700; letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--accent);
+}
+.pagehead h2 {
+  margin: 2px 0 1px; font-size: calc(26px * var(--text)); font-weight: 800; letter-spacing: -.8px;
+}
+.pagehead .sub { font-size: calc(13px * var(--text)); color: var(--ink2); }
+
+/* ------------------------------------------------------------- stories -- */
+.lead { padding: 0 18px 20px; display: block; width: 100%; text-align: left; }
+.lead img {
+  width: 100%; aspect-ratio: 3/2; object-fit: cover; border-radius: 12px;
+  background: var(--skel); display: block; margin-bottom: 11px;
+}
+.byline {
+  font-size: calc(11px * var(--text)); font-weight: 700; letter-spacing: .6px;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 4px;
+}
+.lead h3 {
+  margin: 0 0 6px; font-size: calc(25px * var(--text)); font-weight: 800;
+  letter-spacing: -.6px; line-height: 1.17;
+}
+.lead p { margin: 0; color: var(--ink2); font-size: calc(15px * var(--text)); line-height: 1.4; }
+.stamp { margin-top: 7px; font-size: calc(12px * var(--text)); color: var(--ink3); }
+
+.story {
+  display: flex; gap: 13px; align-items: flex-start; width: 100%;
+  padding: 15px 18px; text-align: left; border-top: .5px solid var(--rule2);
+}
+.story:active { background: var(--bg2); }
+.story .t { flex: 1; min-width: 0; }
+.story h4 {
+  margin: 0; font-size: calc(17px * var(--text)); font-weight: 700; line-height: 1.26;
+  letter-spacing: -.25px;
+}
+.story p {
+  margin: 4px 0 0; color: var(--ink2); font-size: calc(14px * var(--text)); line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.story img {
+  width: 92px; height: 92px; border-radius: 9px; object-fit: cover;
+  background: var(--skel); flex: none;
+}
+.grouphead {
+  margin: 26px 0 2px; padding: 0 18px 7px; border-bottom: .5px solid var(--rule);
+  font-size: calc(13px * var(--text)); font-weight: 700; letter-spacing: .3px;
+  text-transform: uppercase; color: var(--ink2);
+}
+.wire { padding: 13px 18px; width: 100%; text-align: left; border-top: .5px solid var(--rule2); }
+.wire h4 { margin: 2px 0 0; font-size: calc(16px * var(--text)); font-weight: 600; line-height: 1.3; }
+.wire .also { font-size: calc(12px * var(--text)); color: var(--ink3); margin-top: 3px; }
+
+/* --------------------------------------------------------------- lists -- */
+.plain { padding: 16px 18px 0; }
+.plain h2 { margin: 0 0 4px; font-size: calc(29px * var(--text)); font-weight: 800; letter-spacing: -.8px; }
+.plain .sub { color: var(--ink2); font-size: calc(14px * var(--text)); margin-bottom: 16px; }
+.cardlist { background: var(--card); border-radius: 13px; overflow: hidden; box-shadow: 0 1px 3px var(--shadow); }
+html[data-theme="dark"] .cardlist { box-shadow: none; }
+.row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 15px; min-height: var(--tap); border-bottom: .5px solid var(--rule2);
+}
+.row:last-child { border-bottom: 0; }
+.row:active { background: var(--bg2); }
+.row .g { flex: 1; min-width: 0; }
+.row .s { font-size: calc(12px * var(--text)); color: var(--ink2); }
+.row .chev { color: var(--ink3); font-size: 17px; }
+.sw { position: relative; width: 51px; height: 31px; border-radius: 99px; background: var(--rule); flex: none; transition: background .2s; }
+.sw::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px;
+  border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s;
+}
+.sw.on { background: #34c759; }
+.sw.on::after { transform: translateX(20px); }
+.seg { display: flex; background: var(--bg2); border-radius: 9px; padding: 2px; margin-bottom: 8px; }
+html[data-theme="dark"] .seg { background: #2c2c2e; }
+.seg button { flex: 1; padding: 7px; border-radius: 7px; font-size: calc(14px * var(--text)); color: var(--ink2); }
+.seg button.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px var(--shadow); }
+html[data-theme="dark"] .seg button.on { background: #48484a; }
+.stepper { display: flex; align-items: center; background: var(--bg2); border-radius: 8px; }
+html[data-theme="dark"] .stepper { background: #2c2c2e; }
+.stepper button { width: 36px; height: 30px; font-size: 17px; }
+.stepper span { min-width: 62px; text-align: center; font-size: calc(13px * var(--text)); font-variant-numeric: tabular-nums; }
+.kws { display: flex; flex-wrap: wrap; gap: 7px; padding: 12px 15px; }
+.kw { background: var(--bg2); border-radius: 99px; padding: 5px 11px; font-size: calc(14px * var(--text)); display: flex; gap: 7px; align-items: center; }
+html[data-theme="dark"] .kw { background: #2c2c2e; }
+input[type=text], input[type=search] {
+  background: var(--bg2); border: 0; border-radius: 10px; padding: 10px 12px; width: 100%; outline: none;
+}
+html[data-theme="dark"] input { background: #2c2c2e; }
+.note { margin: 14px 0; padding: 12px 14px; border-radius: 11px; background: var(--bg2); color: var(--ink2); font-size: calc(13px * var(--text)); line-height: 1.45; }
+html[data-theme="dark"] .note { background: #1c1c1e; }
+.note.warn { background: rgba(255,149,0,.15); color: #c77700; }
+html[data-theme="dark"] .note.warn { color: #ff9f0a; }
+.btn { display: block; width: 100%; text-align: center; padding: 13px; border-radius: 12px; font-weight: 600; background: var(--accent); color: #fff; }
+.btn.sec { background: var(--bg2); color: var(--ink); }
+html[data-theme="dark"] .btn.sec { background: #2c2c2e; }
+.btn:active { opacity: .7; }
+.empty { color: var(--ink2); text-align: center; padding: 56px 24px; }
+.skel { height: 15px; border-radius: 5px; background: var(--skel); margin: 9px 18px; }
+
+/* ------------------------------------------------------------- covers --- */
+.covers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }
+.cover { text-align: left; }
+.cover { text-decoration: none; }
+.cover img {
+  width: 100%; aspect-ratio: 3/2; object-fit: contain; object-position: top;
+  border-radius: 8px; background: #fff; box-shadow: 0 2px 10px var(--shadow);
+  border: .5px solid var(--rule2);
+}
+.cover b { display: block; margin-top: 8px; text-decoration: none; font-size: calc(14px * var(--text)); font-weight: 700; }
+.cover span { font-size: calc(12px * var(--text)); color: var(--ink2); }
+
+/* ---------------------------------------------------------------- foot -- */
+.foot {
+  flex: none; display: flex; align-items: center; gap: 14px;
+  padding: 6px 18px; border-top: .5px solid var(--rule); background: var(--chrome);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.foot .who { flex: 1; text-align: center; font-size: calc(12px * var(--text)); color: var(--ink2); font-weight: 600; }
+.foot button { width: 34px; height: 30px; font-size: 17px; color: var(--accent); }
+.foot button[disabled] { color: var(--ink3); }
+nav {
+  flex: none; display: flex; background: var(--chrome);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-top: .5px solid var(--rule); padding-bottom: env(safe-area-inset-bottom);
+}
+nav button { flex: 1; padding: 6px 0 4px; color: var(--ink2); font-size: calc(10px * var(--text)); display: grid; gap: 2px; justify-items: center; }
+nav button .ic { font-size: 19px; line-height: 1.1; }
+nav button.on { color: var(--accent); }
+
+/* -------------------------------------------------------------- reader -- */
+#reader {
+  position: fixed; inset: 0; z-index: 70; background: var(--bg);
+  transform: translateY(100%); transition: transform .34s cubic-bezier(.32,.72,0,1);
+  display: flex; flex-direction: column;
+}
+#reader.open { transform: translateY(0); }
+.rhead {
+  flex: none; display: flex; align-items: center; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 7px) 16px 8px;
+  border-bottom: .5px solid var(--rule); background: var(--chrome);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.rhead .t { flex: 1; font-size: calc(13px * var(--text)); font-weight: 700; color: var(--ink2); text-transform: uppercase; letter-spacing: .6px; }
+#rbody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+#rbody img.hero { width: 100%; aspect-ratio: 3/2; object-fit: cover; background: var(--skel); display: block; }
+.art { padding: 20px 20px 8px; max-width: 700px; margin: 0 auto; }
+.art h1 { margin: 6px 0 10px; font-size: calc(28px * var(--text)); font-weight: 800; line-height: 1.16; letter-spacing: -.8px; }
+.art .deck { font-size: calc(18px * var(--text)); color: var(--ink2); line-height: 1.4; margin-bottom: 14px; }
+.art .meta { font-size: calc(13px * var(--text)); color: var(--ink3); padding-bottom: 14px; border-bottom: .5px solid var(--rule); margin-bottom: 18px; }
+.art p { font-size: calc(18px * var(--text)); line-height: 1.6; margin: 0 0 17px; }
+.src { margin: 10px 20px 36px; padding: 16px; border-radius: 12px; background: var(--bg2); text-align: center; font-size: calc(13px * var(--text)); color: var(--ink2); max-width: 700px; }
+html[data-theme="dark"] .src { background: #1c1c1e; }
+.src a { display: block; margin-top: 9px; color: var(--accent); font-weight: 700; }
+#toast {
+  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(16px); z-index: 90;
+  background: var(--card); border: .5px solid var(--rule); color: var(--ink);
+  padding: 10px 16px; border-radius: 99px; box-shadow: 0 8px 24px var(--shadow);
+  font-size: calc(14px * var(--text)); opacity: 0; pointer-events: none;
+  transition: opacity .2s, transform .2s; max-width: 86vw; text-align: center;
+}
+#toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="mast">
+      <h1>Indore <em>Daily</em></h1>
+      <div class="when" id="when">&nbsp;</div>
+      <button class="iconbtn" id="btnSearch" aria-label="Search">⌕</button>
+    </div>
+    <div class="strip" id="strip"></div>
+  </header>
+
+  <div id="pager"></div>
+
+  <div class="foot" id="foot">
+    <button id="prevPage" aria-label="Previous page">‹</button>
+    <div class="who" id="folio">&nbsp;</div>
+    <button id="nextPage" aria-label="Next page">›</button>
+  </div>
+
+  <nav>
+    <button data-tab="today" class="on"><span class="ic">📰</span>Today</button>
+    <button data-tab="archive"><span class="ic">🗓</span>Back issues</button>
+    <button data-tab="epaper"><span class="ic">📄</span>e‑Paper</button>
+    <button data-tab="settings"><span class="ic">⚙︎</span>Settings</button>
+  </nav>
+</div>
+
+<div id="reader" aria-hidden="true">
+  <div class="rhead">
+    <button class="iconbtn" id="rclose">✕</button>
+    <div class="t" id="rsection">Story</div>
+    <button class="iconbtn" id="rshare">⤴</button>
+  </div>
+  <div id="rbody"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =======================================================================
+ *  Indore Daily — the day's news for one city, in English, read page by
+ *  page the way a paper is.
+ *
+ *  Each day the server builds an edition out of public feeds: Bhaskar
+ *  English (Dainik Bhaskar's own English edition), the Indore wire, and
+ *  Free Press Journal. Page 1 is the front page, page 2 the city, then the
+ *  state, the nation, the world and the rest. Yesterday and the days before
+ *  it are kept, so you can turn back.
+ *
+ *  The printed e-paper is Bhaskar's own and sits behind their login: the
+ *  e-Paper tab shows today's covers and hands off to the Bhaskar app, which
+ *  is where the subscription lives.
+ * ======================================================================= */
+
+var API = {
+  edition: '/news-api/edition', dates: '/news-api/dates', article: '/news-api/article',
+  search: '/news-api/search', pages: '/news-api/pages', epaper: '/news-api/epaper',
+  subscribe: '/news-api/subscribe', prefs: '/news-api/prefs',
+  unsub: '/news-api/unsubscribe', test: '/news-api/test',
+};
+var LS = { uid: 'id:uid', prefs: 'id:prefs', edition: 'id:edition', theme: 'id:theme', text: 'id:textSize' };
+
+var DEFAULT_PREFS = {
+  alertPages: ['indore'], keywords: [], maxPerHour: 6, digestMinutes: 0,
+  quiet: { on: false, from: 23, to: 7 }, theme: 'auto', textSize: 1, enabled: true,
+};
+
+var state = {
+  tab: 'today', edition: null, day: null, page: 0,
+  prefs: null, subscribed: false,
+  permission: (window.Notification && Notification.permission) || 'default',
+  dates: [], epaper: null, article: null,
+};
+
+/* ----------------------------------------------------------- helpers --- */
+function $(s, r) { return (r || document).querySelector(s); }
+function el(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
+function toast(m) {
+  var t = $('#toast'); t.textContent = m; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2600);
+}
+function uid() {
+  var v = localStorage.getItem(LS.uid);
+  if (!v) { v = 'i' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem(LS.uid, v); }
+  return v;
+}
+async function api(u, o) { var r = await fetch(u, o); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+function post(u, b) { return api(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); }
+
+function ago(ts) {
+  var s = Math.round((Date.now() - ts) / 1000);
+  if (s < 90) return 'Just now';
+  var m = Math.round(s / 60); if (m < 60) return m + 'm ago';
+  var h = Math.round(m / 60); if (h < 24) return h + 'h ago';
+  return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+function clockIST(ts) {
+  return new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+}
+
+/** The feed bodies arrive as one run of text; cut them into paragraphs. */
+function paragraphs(text) {
+  var parts = String(text || '').split(/(?<=[.!?])\s+(?=[A-Z"'‘“])/).filter(Boolean);
+  var out = [], buf = [];
+  for (var i = 0; i < parts.length; i++) {
+    buf.push(parts[i]);
+    if (buf.length >= 3 || buf.join(' ').length > 430) { out.push(buf.join(' ')); buf = []; }
+  }
+  if (buf.length) out.push(buf.join(' '));
+  return out.length ? out : [String(text || '')];
+}
+
+/* ------------------------------------------------------------- prefs --- */
+function loadPrefs() {
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(LS.prefs) || 'null'); } catch (e) {}
+  var p = Object.assign({}, DEFAULT_PREFS, saved || {});
+  p.quiet = Object.assign({}, DEFAULT_PREFS.quiet, (saved || {}).quiet || {});
+  if (!Array.isArray(p.alertPages)) p.alertPages = DEFAULT_PREFS.alertPages.slice();
+  if (!Array.isArray(p.keywords)) p.keywords = [];
+  return p;
+}
+function savePrefs(push) {
+  localStorage.setItem(LS.prefs, JSON.stringify(state.prefs));
+  localStorage.setItem(LS.theme, state.prefs.theme || 'auto');
+  localStorage.setItem(LS.text, String(state.prefs.textSize || 1));
+  if (push !== false && state.subscribed) {
+    post(API.prefs, { userId: uid(), prefs: withTz(state.prefs) }).catch(function () {});
+  }
+}
+function withTz(p) { return Object.assign({}, p, { tz: new Date().getTimezoneOffset() }); }
+
+function applyTheme() {
+  var t = (state.prefs && state.prefs.theme) || 'auto';
+  var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  var m = document.querySelector('meta[name=theme-color]');
+  if (m) m.content = dark ? '#000000' : '#ffffff';
+  var b = document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');
+  if (b) b.content = dark ? 'black-translucent' : 'default';
+  document.documentElement.style.setProperty('--text', String((state.prefs && state.prefs.textSize) || 1));
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+  if (state.prefs && state.prefs.theme === 'auto') applyTheme();
+});
+
+/* ------------------------------------------------------------ edition -- */
+async function loadEdition(day, opts) {
+  opts = opts || {};
+  var url = API.edition + (day ? '?date=' + encodeURIComponent(day) : '');
+  try {
+    var ed = await api(url);
+    state.edition = ed; state.day = ed.day;
+    if (ed.isToday) {
+      try { localStorage.setItem(LS.edition, JSON.stringify(ed)); } catch (e) {}
+    }
+    renderEdition(opts.page || 0);
+  } catch (e) {
+    if (!state.edition) renderError(e.message);
+    else toast('Could not refresh');
+  }
+}
+function restoreEdition() {
+  try {
+    var ed = JSON.parse(localStorage.getItem(LS.edition) || 'null');
+    if (ed && ed.pages && ed.pages.length) { state.edition = ed; state.day = ed.day; return true; }
+  } catch (e) {}
+  return false;
+}
+
+function renderError(msg) {
+  $('#pager').innerHTML = '';
+  var p = el('div', 'page');
+  p.appendChild(el('div', 'empty', 'Today’s edition could not be loaded. ' + msg));
+  $('#pager').appendChild(p);
+}
+
+function storyRow(item) {
+  var b = el('button', 'story');
+  var t = el('div', 't');
+  t.appendChild(el('div', 'byline', item.publisher));
+  var h = el('h4', '', item.headline); t.appendChild(h);
+  if (item.deck) t.appendChild(el('p', '', item.deck));
+  t.appendChild(el('div', 'stamp', ago(item.at)));
+  b.appendChild(t);
+  if (item.image) {
+    var img = el('img'); img.loading = 'lazy'; img.src = item.image; img.alt = '';
+    img.onerror = function () { img.remove(); };
+    b.appendChild(img);
+  }
+  b.onclick = function () { openArticle(item.id, item); };
+  return b;
+}
+function leadStory(item) {
+  var b = el('button', 'lead');
+  if (item.image) {
+    var img = el('img'); img.src = item.image; img.alt = '';
+    img.onerror = function () { img.remove(); };
+    b.appendChild(img);
+  }
+  b.appendChild(el('div', 'byline', item.publisher));
+  b.appendChild(el('h3', '', item.headline));
+  if (item.deck) b.appendChild(el('p', '', item.deck));
+  b.appendChild(el('div', 'stamp', ago(item.at)));
+  b.onclick = function () { openArticle(item.id, item); };
+  return b;
+}
+function wireRow(item) {
+  var b = el('button', 'wire');
+  b.appendChild(el('div', 'byline', item.publisher));
+  b.appendChild(el('h4', '', item.headline));
+  var bits = [ago(item.at)];
+  if (item.also) bits.push('and ' + item.also + ' more covering this');
+  b.appendChild(el('div', 'also', bits.join(' · ')));
+  b.onclick = function () { openArticle(item.id, item); };
+  return b;
+}
+
+function renderEdition(goTo) {
+  var ed = state.edition;
+  var pager = $('#pager');
+  pager.innerHTML = '';
+  // Short enough to sit on the masthead line beside the title.
+  var dt = new Date((ed.day || '') + 'T00:00:00Z');
+  var shortDate = isNaN(dt) ? (ed.pretty || '') : dt.toLocaleDateString('en-IN',
+    { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  $('#when').textContent = (ed.isToday ? 'Today · ' : '') + shortDate;
+
+  ed.pages.forEach(function (page) {
+    var sec = el('div', 'page');
+    sec.dataset.slug = page.slug;
+
+    var head = el('div', 'pagehead');
+    head.appendChild(el('div', 'folio', 'Page ' + page.n + ' of ' + ed.pages.length + ' · ' + (page.kicker || '')));
+    head.appendChild(el('h2', '', page.title));
+    head.appendChild(el('div', 'sub', page.count + (page.count === 1 ? ' story' : ' stories') +
+      (ed.builtAt ? ' · updated ' + clockIST(ed.builtAt) : '')));
+    sec.appendChild(head);
+
+    var full = page.items.filter(function (i) { return !i.brief; });
+    var briefs = page.items.filter(function (i) { return i.brief; });
+
+    if (full.length) {
+      sec.appendChild(leadStory(full[0]));
+      full.slice(1).forEach(function (i) { sec.appendChild(storyRow(i)); });
+    }
+    if (briefs.length) {
+      // Apple News calls this "More coverage"; a paper calls it the wire.
+      sec.appendChild(el('div', 'grouphead', 'Also in today\u2019s papers'));
+      briefs.forEach(function (i) { sec.appendChild(wireRow(i)); });
+    }
+    if (!page.items.length) sec.appendChild(el('div', 'empty', 'Nothing on this page today.'));
+
+    pager.appendChild(sec);
+  });
+
+  renderStrip();
+  var n = Math.max(0, Math.min(ed.pages.length - 1, goTo || 0));
+  requestAnimationFrame(function () { gotoPage(n, false); });
+}
+
+function renderStrip() {
+  var strip = $('#strip');
+  strip.innerHTML = '';
+  (state.edition.pages || []).forEach(function (page, idx) {
+    var b = el('button', idx === state.page ? 'on' : '');
+    var i = el('i', '', String(page.n)); b.appendChild(i);
+    b.appendChild(document.createTextNode(page.title));
+    b.onclick = function () { gotoPage(idx, true); };
+    strip.appendChild(b);
+  });
+  var cur = strip.children[state.page];
+  if (cur && cur.scrollIntoView) cur.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+}
+
+function gotoPage(idx, smooth) {
+  var pager = $('#pager');
+  var w = pager.clientWidth || 1;
+  pager.scrollTo({ left: idx * w, behavior: smooth ? 'smooth' : 'auto' });
+  setPage(idx);
+}
+function setPage(idx) {
+  if (idx === state.page && $('#folio').textContent.trim()) return;
+  state.page = idx;
+  var ed = state.edition;
+  var page = ed && ed.pages[idx];
+  $('#folio').textContent = page ? ('Page ' + page.n + ' of ' + ed.pages.length + ' · ' + page.title) : '';
+  $('#prevPage').disabled = idx <= 0;
+  $('#nextPage').disabled = !ed || idx >= ed.pages.length - 1;
+  renderStrip();
+}
+$('#pager').addEventListener('scroll', function () {
+  if (state.tab !== 'today') return;
+  var pager = $('#pager');
+  var idx = Math.round(pager.scrollLeft / (pager.clientWidth || 1));
+  if (idx !== state.page) setPage(idx);
+}, { passive: true });
+$('#prevPage').onclick = function () { gotoPage(Math.max(0, state.page - 1), true); };
+$('#nextPage').onclick = function () { gotoPage(state.page + 1, true); };
+document.addEventListener('keydown', function (e) {
+  if (state.tab !== 'today') return;
+  if (e.key === 'ArrowRight') gotoPage(state.page + 1, true);
+  if (e.key === 'ArrowLeft') gotoPage(Math.max(0, state.page - 1), true);
+});
+
+/* ------------------------------------------------------------- reader -- */
+function openReader() { $('#reader').classList.add('open'); $('#reader').setAttribute('aria-hidden', 'false'); $('#rbody').scrollTop = 0; }
+function closeReader() {
+  $('#reader').classList.remove('open'); $('#reader').setAttribute('aria-hidden', 'true');
+  if (location.search) history.replaceState(null, '', location.pathname);
+}
+$('#rclose').onclick = closeReader;
+$('#rshare').onclick = async function () {
+  var a = state.article; if (!a) return;
+  try {
+    if (navigator.share) await navigator.share({ title: a.headline, url: a.link });
+    else { await navigator.clipboard.writeText(a.link); toast('Link copied'); }
+  } catch (e) {}
+};
+
+async function openArticle(id, known) {
+  openReader();
+  var body = $('#rbody');
+  body.innerHTML = '';
+  $('#rsection').textContent = (known && known.publisher) || 'Story';
+  for (var i = 0; i < 7; i++) body.appendChild(el('div', 'skel'));
+
+  var item = known, partial = true;
+  try {
+    var d = await api(API.article + '?id=' + encodeURIComponent(id));
+    item = d.item; partial = d.partial;
+  } catch (e) { /* fall back to what the page already had */ }
+  if (!item) {
+    body.innerHTML = '';
+    body.appendChild(el('div', 'empty', 'That story has left the feed. It may still be on the publisher’s site.'));
+    return;
+  }
+  state.article = item;
+  body.innerHTML = '';
+  $('#rsection').textContent = item.publisher;
+
+  if (item.image) {
+    var img = el('img', 'hero'); img.src = item.image; img.alt = '';
+    img.onerror = function () { img.remove(); };
+    body.appendChild(img);
+  }
+  var art = el('div', 'art');
+  art.appendChild(el('div', 'byline', item.publisher));
+  art.appendChild(el('h1', '', item.headline));
+  if (item.deck) art.appendChild(el('div', 'deck', item.deck));
+  art.appendChild(el('div', 'meta', [
+    item.cityLabel || item.sourceLabel,
+    clockIST(item.at) + ' IST',
+    new Date(item.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }),
+  ].filter(Boolean).join('  ·  ')));
+  if (item.body) paragraphs(item.body).forEach(function (p) { art.appendChild(el('p', '', p)); });
+  else art.appendChild(el('p', '', 'This one is a headline from the wire. The full story is on ' + item.publisher + '’s own site.'));
+  body.appendChild(art);
+
+  var src = el('div', 'src');
+  src.appendChild(el('div', '', item.brief || partial
+    ? 'Reported by ' + item.publisher + '. Read it in full where it was published:'
+    : 'Reported by ' + item.publisher + '. Pictures, video and the rest of the story:'));
+  var a = el('a', '', 'Open on ' + item.publisher + ' ↗');
+  a.href = item.link; a.target = '_blank'; a.rel = 'noopener';
+  src.appendChild(a);
+  body.appendChild(src);
+}
+
+/* ----------------------------------------------------------- the tabs -- */
+function showTab(name) {
+  state.tab = name;
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
+  var today = name === 'today';
+  $('#strip').classList.toggle('hide', !today);
+  $('#foot').classList.toggle('hide', !today);
+  if (today) { if (state.edition) renderEdition(state.page); return; }
+  if (name === 'archive') renderArchive();
+  if (name === 'epaper') renderEpaper();
+  if (name === 'settings') renderSettings();
+}
+document.querySelectorAll('nav button').forEach(function (b) {
+  b.onclick = function () { showTab(b.dataset.tab); };
+});
+
+function onePage(build) {
+  var pager = $('#pager');
+  pager.innerHTML = '';
+  var p = el('div', 'page');
+  var wrap = el('div', 'plain');
+  build(wrap);
+  p.appendChild(wrap);
+  pager.appendChild(p);
+  pager.scrollTo({ left: 0 });
+}
+
+/* ------------------------------------------------------------ archive -- */
+async function renderArchive() {
+  onePage(function (w) {
+    w.appendChild(el('h2', '', 'Back issues'));
+    w.appendChild(el('div', 'sub', 'Every edition this app has built, newest first.'));
+    w.appendChild(el('div', 'empty', 'Loading…'));
+  });
+  try {
+    var d = await api(API.dates);
+    state.dates = d.days || [];
+  } catch (e) { state.dates = []; }
+  onePage(function (w) {
+    w.appendChild(el('h2', '', 'Back issues'));
+    w.appendChild(el('div', 'sub', 'Every edition this app has built, newest first.'));
+    if (!state.dates.length) { w.appendChild(el('div', 'empty', 'No editions yet.')); return; }
+    var list = el('div', 'cardlist');
+    state.dates.forEach(function (d) {
+      var r = el('button', 'row');
+      var g = el('div', 'g');
+      g.appendChild(el('div', '', d.pretty + (d.day === state.dates[0].day ? '' : '')));
+      g.appendChild(el('div', 's', d.pages + ' pages · ' + d.stories + ' stories'));
+      r.appendChild(g);
+      r.appendChild(el('div', 'chev', '›'));
+      r.onclick = function () {
+        showTab('today');
+        loadEdition(d.day, { page: 0 });
+      };
+      list.appendChild(r);
+    });
+    w.appendChild(list);
+    w.appendChild(el('div', 'note', 'Editions are kept for three weeks. Days from before this app first ran were rebuilt from what the feeds still carried, so they are thinner than a full day.'));
+  });
+}
+
+/* ------------------------------------------------------------- epaper -- */
+async function renderEpaper() {
+  onePage(function (w) {
+    w.appendChild(el('h2', '', 'e‑Paper'));
+    w.appendChild(el('div', 'sub', 'The printed Indore editions.'));
+    w.appendChild(el('div', 'empty', 'Loading covers…'));
+  });
+  try { state.epaper = await api(API.epaper); } catch (e) { state.epaper = { editions: [], error: e.message }; }
+  onePage(function (w) {
+    w.appendChild(el('h2', '', 'e‑Paper'));
+    w.appendChild(el('div', 'sub', 'The printed Indore editions, ' + (state.epaper.editions[0] ? state.epaper.editions[0].dispDate : 'today')));
+
+    if (!state.epaper.editions.length) {
+      w.appendChild(el('div', 'note warn', 'Bhaskar’s e-paper listing could not be read just now' +
+        (state.epaper.error ? ' (' + state.epaper.error + ')' : '') + '.'));
+    }
+    var grid = el('div', 'covers');
+    state.epaper.editions.forEach(function (e) {
+      var a = document.createElement('a');
+      a.className = 'cover';
+      a.href = e.open || e.reader;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      var img = el('img'); img.src = e.cover; img.alt = e.engName + ' front page';
+      img.onerror = function () { img.style.visibility = 'hidden'; };
+      a.appendChild(img);
+      a.appendChild(el('b', '', e.engName));
+      a.appendChild(el('span', '', 'Edition ' + e.edCode + ' · ' + e.dispDate));
+      grid.appendChild(a);
+    });
+    w.appendChild(grid);
+
+    w.appendChild(el('div', 'note',
+      'Tapping a cover opens that edition in the Dainik Bhaskar app, where you are already signed in — ' +
+      'the pages turn there. Bhaskar’s e-paper needs a login and this app has none: it shows the covers ' +
+      'they publish openly and hands you over, rather than copying their pages.'));
+
+    var back = el('div');
+    back.appendChild(el('h2', '', 'An older day'));
+    back.appendChild(el('div', 'sub', 'Opens that date in Bhaskar’s reader. Whether it opens is up to your subscription.'));
+    var row = el('div', 'cardlist');
+    var pick = el('div', 'row');
+    var inp = el('input'); inp.type = 'date';
+    inp.max = new Date().toISOString().slice(0, 10);
+    inp.value = inp.max;
+    pick.appendChild(inp);
+    var go = el('button', 'iconbtn', '›');
+    go.onclick = function () {
+      var e0 = state.epaper.editions[0];
+      if (!e0 || !inp.value) return;
+      window.open('https://www.bhaskar.com/epaper/detail-page/indore/' + e0.edCode + '/' + inp.value, '_blank', 'noopener');
+    };
+    pick.appendChild(go);
+    row.appendChild(pick);
+    back.appendChild(row);
+    w.appendChild(back);
+  });
+}
+
+/* ----------------------------------------------------------- settings -- */
+function pushStatus() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    var iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (iOS && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+      return { ok: false, text: 'For alerts, add this page to your Home Screen first (Share → Add to Home Screen), then open it from that icon. iOS only allows notifications there.' };
+    }
+    return { ok: false, text: 'This browser cannot deliver push notifications.' };
+  }
+  if (state.permission === 'denied') return { ok: false, text: 'Notifications are switched off for this app in iOS Settings → Indore Daily.' };
+  if (!state.subscribed) return { ok: false, text: 'Alerts are off.' };
+  return { ok: true, text: 'Alerts are on.' };
+}
+
+function switchRow(title, sub, get, set) {
+  var r = el('button', 'row');
+  var g = el('div', 'g');
+  g.appendChild(el('div', '', title));
+  if (sub) g.appendChild(el('div', 's', sub));
+  r.appendChild(g);
+  var sw = el('div', 'sw' + (get() ? ' on' : ''));
+  r.appendChild(sw);
+  r.onclick = function () { set(); sw.classList.toggle('on'); };
+  return r;
+}
+function stepperRow(title, sub, key, min, max, step, fmt) {
+  var r = el('div', 'row');
+  var g = el('div', 'g');
+  g.appendChild(el('div', '', title));
+  if (sub) g.appendChild(el('div', 's', sub));
+  r.appendChild(g);
+  var wrap = el('div', 'stepper');
+  var minus = el('button', '', '−');
+  var val = el('span', '', fmt(state.prefs[key]));
+  var plus = el('button', '', '+');
+  var move = function (d) {
+    var v = Math.min(max, Math.max(min, (Number(state.prefs[key]) || 0) + d * step));
+    state.prefs[key] = v; val.textContent = fmt(v); savePrefs();
+  };
+  minus.onclick = function () { move(-1); };
+  plus.onclick = function () { move(1); };
+  wrap.appendChild(minus); wrap.appendChild(val); wrap.appendChild(plus);
+  r.appendChild(wrap);
+  return r;
+}
+
+function renderSettings() {
+  onePage(function (w) {
+    var st = pushStatus();
+    w.appendChild(el('h2', '', 'Settings'));
+    w.appendChild(el('div', 'sub', 'Indore Daily'));
+
+    w.appendChild(el('div', 'note' + (st.ok ? '' : ' warn'), st.text));
+    var onoff = el('div', 'cardlist');
+    onoff.appendChild(switchRow('Breaking news alerts', 'Arrive with the app closed',
+      function () { return state.subscribed; },
+      function () { state.subscribed ? turnOff() : turnOn(); }));
+    w.appendChild(onoff);
+
+    if (state.subscribed) {
+      w.appendChild(el('div', 'sub', ' '));
+      w.appendChild(el('h2', '', 'Which pages alert me'));
+      var pages = el('div', 'cardlist');
+      ((state.edition && state.edition.pages) || []).forEach(function (p) {
+        if (p.slug === 'front') return;
+        pages.appendChild(switchRow(p.title, null,
+          function () { return state.prefs.alertPages.indexOf(p.slug) >= 0; },
+          function () {
+            var i = state.prefs.alertPages.indexOf(p.slug);
+            if (i >= 0) state.prefs.alertPages.splice(i, 1); else state.prefs.alertPages.push(p.slug);
+            savePrefs();
+          }));
+      });
+      w.appendChild(pages);
+
+      w.appendChild(el('h2', '', 'Keywords'));
+      w.appendChild(el('div', 'sub', 'A story matching one of these always reaches you, whatever page it is on.'));
+      var kl = el('div', 'cardlist');
+      var chips = el('div', 'kws');
+      if (!state.prefs.keywords.length) chips.appendChild(el('div', 's', 'None yet'));
+      state.prefs.keywords.forEach(function (k, i) {
+        var c = el('div', 'kw');
+        c.appendChild(el('b', '', k));
+        c.appendChild(el('span', '', '✕'));
+        c.onclick = function () { state.prefs.keywords.splice(i, 1); savePrefs(); renderSettings(); };
+        chips.appendChild(c);
+      });
+      kl.appendChild(chips);
+      var addRow = el('div', 'row');
+      var inp = el('input'); inp.type = 'text'; inp.placeholder = 'e.g. Simhastha, MY Hospital, IIM';
+      var add = el('button', 'iconbtn', '+');
+      var commit = function () {
+        var v = inp.value.trim(); if (!v) return;
+        if (state.prefs.keywords.indexOf(v) < 0) state.prefs.keywords.push(v);
+        inp.value = ''; savePrefs(); renderSettings();
+      };
+      add.onclick = commit;
+      inp.onkeydown = function (e) { if (e.key === 'Enter') commit(); };
+      addRow.appendChild(inp); addRow.appendChild(add);
+      kl.appendChild(addRow);
+      w.appendChild(kl);
+
+      w.appendChild(el('h2', '', 'How often'));
+      var how = el('div', 'cardlist');
+      how.appendChild(stepperRow('At most per hour', '0 means no limit', 'maxPerHour', 0, 30, 1,
+        function (v) { return v ? v + ' alerts' : 'No limit'; }));
+      how.appendChild(stepperRow('Roll them up', 'One summary every so often', 'digestMinutes', 0, 180, 15,
+        function (v) { return v ? v + ' min' : 'Off'; }));
+      how.appendChild(switchRow('Quiet overnight', 'Nothing arrives between these hours',
+        function () { return state.prefs.quiet.on; },
+        function () { state.prefs.quiet.on = !state.prefs.quiet.on; savePrefs(); setTimeout(renderSettings, 160); }));
+      if (state.prefs.quiet.on) {
+        var q = el('div', 'row');
+        q.appendChild(el('div', 'g', 'From — to'));
+        q.appendChild(hourPicker('from'));
+        q.appendChild(el('div', 's', '→'));
+        q.appendChild(hourPicker('to'));
+        how.appendChild(q);
+      }
+      w.appendChild(how);
+
+      var test = el('button', 'btn sec');
+      test.textContent = 'Send me a test alert';
+      test.style.marginTop = '14px';
+      test.onclick = async function () {
+        try { var r = await post(API.test, { userId: uid() }); toast(r.ok ? 'Sent — check your phone' : 'Could not send'); }
+        catch (e) { toast('Could not send'); }
+      };
+      w.appendChild(test);
+    }
+
+    w.appendChild(el('h2', '', 'Appearance'));
+    var seg = el('div', 'seg');
+    [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].forEach(function (p) {
+      var b = el('button', state.prefs.theme === p[0] ? 'on' : '', p[1]);
+      b.onclick = function () { state.prefs.theme = p[0]; savePrefs(); applyTheme(); renderSettings(); };
+      seg.appendChild(b);
+    });
+    w.appendChild(seg);
+    var sizes = el('div', 'seg');
+    [[0.9, 'Small'], [1, 'Default'], [1.15, 'Large'], [1.3, 'Larger']].forEach(function (p) {
+      var b = el('button', Math.abs((state.prefs.textSize || 1) - p[0]) < 0.01 ? 'on' : '', p[1]);
+      b.onclick = function () { state.prefs.textSize = p[0]; savePrefs(); applyTheme(); renderSettings(); };
+      sizes.appendChild(b);
+    });
+    w.appendChild(sizes);
+
+    w.appendChild(el('h2', '', 'Move to a new phone'));
+    var mv = el('div', 'cardlist');
+    var show = el('button', 'row');
+    show.appendChild(el('div', 'g', 'Copy setup code'));
+    show.appendChild(el('div', 'chev', '›'));
+    show.onclick = async function () {
+      var code = btoa(unescape(encodeURIComponent(JSON.stringify({ u: uid(), p: state.prefs }))));
+      try { await navigator.clipboard.writeText(code); toast('Code copied'); }
+      catch (e) { prompt('Paste this into the new install:', code); }
+    };
+    mv.appendChild(show);
+    var pasteRow = el('div', 'row');
+    var pin = el('input'); pin.type = 'text'; pin.placeholder = 'Paste a setup code';
+    var go = el('button', 'iconbtn', '›');
+    go.onclick = function () {
+      try {
+        var d = JSON.parse(decodeURIComponent(escape(atob(pin.value.trim()))));
+        if (!d.u) throw new Error('bad');
+        localStorage.setItem(LS.uid, d.u);
+        if (d.p) { state.prefs = Object.assign(loadPrefs(), d.p); savePrefs(false); }
+        applyTheme(); toast('Restored — now switch alerts on'); boot(true);
+      } catch (e) { toast('That code did not read'); }
+    };
+    pasteRow.appendChild(pin); pasteRow.appendChild(go);
+    mv.appendChild(pasteRow);
+    w.appendChild(mv);
+
+    w.appendChild(el('div', 'note',
+      'Indore Daily builds a page-by-page edition each day from feeds the publishers offer openly: ' +
+      'Bhaskar English — Dainik Bhaskar’s own English edition — plus Free Press Journal and the ' +
+      'Indore wire. Every story is credited and links back to the paper that reported it. ' +
+      'This app is not published by any of them.'));
+  });
+}
+
+function hourPicker(which) {
+  var sel = document.createElement('select');
+  sel.style.cssText = 'background:var(--bg2);border:0;border-radius:8px;padding:7px 9px';
+  for (var h = 0; h < 24; h++) {
+    var o = document.createElement('option');
+    o.value = String(h);
+    o.textContent = (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? 'am' : 'pm');
+    if (Number(state.prefs.quiet[which]) === h) o.selected = true;
+    sel.appendChild(o);
+  }
+  sel.onchange = function () { state.prefs.quiet[which] = Number(sel.value); savePrefs(); };
+  return sel;
+}
+
+/* ------------------------------------------------------------- search -- */
+$('#btnSearch').onclick = function () {
+  showTab('search');
+  state.tab = 'search';
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.remove('on'); });
+  $('#strip').classList.add('hide');
+  $('#foot').classList.add('hide');
+  onePage(function (w) {
+    w.appendChild(el('h2', '', 'Search'));
+    w.appendChild(el('div', 'sub', 'Across today’s edition and the back issues.'));
+    var inp = el('input'); inp.type = 'search'; inp.placeholder = 'Search stories';
+    w.appendChild(inp);
+    var res = el('div'); res.style.marginTop = '12px';
+    w.appendChild(res);
+    var run = function () {
+      var q = inp.value.trim();
+      if (!q) { res.innerHTML = ''; return; }
+      res.innerHTML = '';
+      res.appendChild(el('div', 'empty', 'Searching…'));
+      api(API.search + '?q=' + encodeURIComponent(q)).then(function (d) {
+        res.innerHTML = '';
+        if (!d.items.length) { res.appendChild(el('div', 'empty', 'Nothing for “' + q + '”')); return; }
+        d.items.forEach(function (i) { res.appendChild(storyRow(i)); });
+      }).catch(function () { res.innerHTML = ''; res.appendChild(el('div', 'empty', 'Search failed')); });
+    };
+    var t; inp.oninput = function () { clearTimeout(t); t = setTimeout(run, 320); };
+    inp.onsearch = run;
+    setTimeout(function () { inp.focus(); }, 80);
+  });
+};
+
+/* --------------------------------------------------------------- push -- */
+function b64ToU8(b64) {
+  var pad = '='.repeat((4 - b64.length % 4) % 4);
+  var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([].map.call(raw, function (c) { return c.charCodeAt(0); }));
+}
+var swReg = null;
+async function registerSW() {
+  if (!('serviceWorker' in navigator)) return null;
+  try {
+    // Scoped to /news/ on purpose: the Live Scores app owns the worker at the
+    // root, and registering another one there would silently replace it.
+    swReg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    return swReg;
+  } catch (e) { return null; }
+}
+async function turnOn() {
+  var st = pushStatus();
+  if (!('PushManager' in window) || state.permission === 'denied') return toast(st.text);
+  try {
+    var perm = await Notification.requestPermission();
+    state.permission = perm;
+    if (perm !== 'granted') { renderSettings(); return toast('Permission not given'); }
+    var reg = swReg || await registerSW();
+    if (!reg) return toast('Service worker did not start');
+    var key = (await api('/vapid-public-key')).key;
+    var sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      var mine = btoa(String.fromCharCode.apply(null, new Uint8Array(sub.options.applicationServerKey || new ArrayBuffer(0))))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      if (mine && mine !== key) { await sub.unsubscribe(); sub = null; }
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+    await post(API.subscribe, { userId: uid(), subscription: sub, prefs: withTz(state.prefs) });
+    if (reg.active) reg.active.postMessage({ type: 'uid', uid: uid() });
+    state.subscribed = true;
+    renderSettings();
+    toast('Alerts on');
+  } catch (e) { toast('Could not switch on: ' + e.message); }
+}
+async function turnOff() {
+  try {
+    await post(API.unsub, { userId: uid() });
+    var reg = swReg || await navigator.serviceWorker.getRegistration('./');
+    var sub = reg && await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch (e) {}
+  state.subscribed = false;
+  renderSettings();
+  toast('Alerts off');
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.app !== 'news') return;      // the Live Scores worker can reach this page too
+    if (d.type === 'open' && d.id) openArticle(d.id, null);
+    if (d.type === 'push') loadEdition(null, { page: state.page });
+    if (d.type === 'resubscribe') turnOn();
+  });
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') return;
+  var w = swReg && (swReg.active || swReg.waiting);
+  if (w) w.postMessage({ type: 'seen' });
+  if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+  if (state.tab === 'today' && state.edition && state.edition.isToday &&
+      Date.now() - (state.edition.builtAt || 0) > 300000) loadEdition(null, { page: state.page });
+});
+
+/* --------------------------------------------------------------- boot -- */
+async function boot(again) {
+  state.prefs = loadPrefs();
+  applyTheme();
+
+  if (!again && restoreEdition()) renderEdition(0);
+
+  try {
+    var p = await api(API.prefs + '?userId=' + encodeURIComponent(uid()));
+    state.subscribed = !!p.subscribed;
+    if (p.subscribed && p.prefs) {
+      state.prefs = Object.assign(state.prefs, p.prefs);
+      savePrefs(false);
+      applyTheme();
+    }
+  } catch (e) {}
+
+  if (state.subscribed && 'serviceWorker' in navigator) {
+    registerSW().then(async function (reg) {
+      if (!reg) return;
+      if (reg.active) reg.active.postMessage({ type: 'uid', uid: uid() });
+      try {
+        var sub = await reg.pushManager.getSubscription();
+        if (!sub && Notification.permission === 'granted') turnOn();
+        else if (sub) post(API.subscribe, { userId: uid(), subscription: sub, prefs: withTz(state.prefs) }).catch(function () {});
+      } catch (e) {}
+    });
+  } else if ('serviceWorker' in navigator) { registerSW(); }
+
+  var q = new URLSearchParams(location.search);
+  await loadEdition(q.get('d') || null, { page: 0 });
+  if (q.get('a')) openArticle(q.get('a'), null);
+  if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+}
+boot();
+</script>
+</body>
+</html>
