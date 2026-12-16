@@ -697,7 +697,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 129 checks, no network, about a second
+npm test        # the logic: 130 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

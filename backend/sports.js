@@ -604,6 +604,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     sendFailures: 0,         // consecutive, across everyone
     nothingToPoll: false,    // no subscriber follows anything
     leaguesWatched: 0,       // competitions the last poll actually asked about
+    followsLeagues: 0,       // competitions followed outright, before discovery
+    followsTeams: 0,         // teams followed, which discovery turns into more
+    discoveryError: null,    // why turning a team into competitions failed
   };
 
   let lastLiveCount = 0;
@@ -666,6 +669,12 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       (prefs.leagues || []).forEach(l => set.add(l));
       (prefs.matches || []).forEach(m => set.add(m.league));
     }
+    // What the subscribers asked for, before discovery turns teams into
+    // competitions. When the poller ends up with nothing, this says whether
+    // nothing was asked of it or something went wrong working it out.
+    health.followsLeagues = set.size;
+    health.followsTeams = followedTeamIds('cricket').length + followedTeamIds('football').length;
+    health.discoveryError = null;
 
     // Teams are followed across every competition.
     const cricketIds = followedTeamIds('cricket');
@@ -675,7 +684,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         for (const comp of await discovery.competitions('cricket')) learned = rememberLabel(comp.id, comp.label) || learned;
         if (learned) persist();
         (await discovery.leaguesForTeams('cricket', cricketIds)).forEach(l => set.add(l));
-      } catch (e) { console.error('[sports] cricket discovery failed', e.message); }
+      } catch (e) {
+        health.discoveryError = 'cricket: ' + e.message;
+        console.error('[sports] cricket discovery failed', e.message);
+      }
     }
 
     // Football's header ids are display-only (the scoreboard API rejects them),
@@ -685,7 +697,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       try {
         const slugs = LEAGUES.filter(l => l.group === 'Football').map(l => l.id);
         (await discovery.scanLeagues(slugs, footballIds)).forEach(l => set.add(l));
-      } catch (e) { console.error('[sports] football scan failed', e.message); }
+      } catch (e) {
+        health.discoveryError = 'football: ' + e.message;
+        console.error('[sports] football scan failed', e.message);
+      }
     }
     // The board writes the repair back the next time the app is opened; this
     // keeps the poller off the dead ids in the meantime.
@@ -1503,6 +1518,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       withPush: Object.values(store.sportsSubs).filter(r => r && r.subscription).length,
       active: activeSubs().length,
       leaguesWatched: health.leaguesWatched,
+      followsLeagues: health.followsLeagues,
+      followsTeams: health.followsTeams,
+      discoveryError: health.discoveryError,
     }),
     __health: health,
     __onBoard: onBoard, __notifies: notifies,

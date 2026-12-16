@@ -112,3 +112,29 @@ test('a silent server says whether it has anything to watch', () => {
   svc.__health.leaguesWatched = 4;
   assert.equal(svc.status().leaguesWatched, 4);
 });
+
+test('health separates "nothing was asked" from "working it out failed"', async () => {
+  // Both leave the poller with no competitions to fetch, and they need
+  // different fixing: one is an empty account, the other a broken lookup.
+  const { createSportsService } = require('../backend/sports.js');
+  const svc = createSportsService({
+    store: { sportsSubs: { a: {
+      subscription: { endpoint: 'https://push/a' },
+      prefs: { leagues: [], follow: { cricket: ['123'], football: [] } },
+    } } },
+    persist: () => {},
+    discovery: {
+      competitions: async () => { throw new Error('ESPN said 503'); },
+      leaguesForTeams: async () => [],
+      scanLeagues: async () => [],
+      fixtures: async () => [],
+    },
+    leagueEvents: async () => [],
+  });
+  await svc.poll();
+  const s = svc.status();
+  assert.equal(s.followsLeagues, 0, 'no competition followed outright');
+  assert.equal(s.followsTeams, 1, 'but a team is followed');
+  assert.match(s.discoveryError, /503/, 'and the lookup for it failed, which is why');
+  assert.equal(s.nothingToPoll, true);
+});
