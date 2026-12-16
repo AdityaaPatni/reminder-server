@@ -98,7 +98,12 @@ img{display:block}
 .shell{max-width:680px;margin:0 auto;padding:0 var(--gutter) calc(var(--tabh) + 32px)}
 
 /* ---------- header ---------- */
-header{
+/* The page's own header, and only that one. As a bare element selector this
+   also dressed up the <header> inside the "while you were away" strip: it got
+   the status-bar padding as a slab of empty space, the full-bleed negative
+   margins, the bottom rule, and position:sticky at z-index 30, which slid it
+   over the title as soon as the page moved. */
+.shell > header{
   position:sticky;top:0;z-index:30;margin:0 calc(var(--gutter) * -1);padding:var(--top) var(--gutter) 0;
   background:var(--blur);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
   border-bottom:1px solid var(--sep);

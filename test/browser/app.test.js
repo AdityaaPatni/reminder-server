@@ -291,6 +291,52 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     } finally { await local.stop(); }
   });
 
+  test('the catch-up strip stays inside its card', async () => {
+    // Its <h3> sits in a <header>, and the page header's rules were written on
+    // the bare element, so this one inherited status-bar padding as a slab of
+    // empty space and position:sticky, which slid it over the title.
+    const { ctx, page, errors } = await open();
+    await seed(page, {}, {
+      at: new Date(Date.now() - 3 * H).toISOString(),
+      events: [match({ line: 'ARS 0-0 CHE' })],              // the board becomes 1-0
+    });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('#away .away', { timeout: 15000 });
+
+    const box = await page.evaluate(() => {
+      const card = document.querySelector('.away');
+      const head = document.querySelector('.away header');
+      const st = getComputedStyle(head);
+      const c = card.getBoundingClientRect(), h = head.getBoundingClientRect();
+      return {
+        position: st.position,
+        padTop: parseFloat(st.paddingTop),
+        gapAboveTitle: Math.round(h.top - c.top),
+        widerThanCard: Math.round(h.width - c.width),
+      };
+    });
+    assert.notEqual(box.position, 'sticky', 'it does not stick to the viewport');
+    assert.ok(box.padTop < 8, 'no status-bar slab inside the card, got ' + box.padTop);
+    assert.ok(box.gapAboveTitle < 20,
+      'the heading starts at the top of its card, got ' + box.gapAboveTitle);
+    assert.ok(box.widerThanCard <= 0, 'and does not bleed past the card edges');
+
+    // And it travels with the page. A sticky one stayed pinned at the top of
+    // the screen, which is how it came to sit over "Hello Aditya".
+    const moved = await page.evaluate(async () => {
+      const top = () => document.querySelector('.away header').getBoundingClientRect().top;
+      const was = top();
+      window.scrollTo(0, 400);
+      await new Promise(r => setTimeout(r, 200));
+      return { by: was - top(), scrolled: window.scrollY };
+    });
+    assert.ok(moved.scrolled > 20, 'the page had room to scroll, got ' + moved.scrolled);
+    assert.ok(Math.abs(moved.by - moved.scrolled) < 2,
+      'the strip scrolled with the page, got ' + moved.by + ' for ' + moved.scrolled);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('lost follows come back from the board the phone already has', async () => {
     // Silence is what losing your follows looks like: nothing is polled, so
     // nothing ever alerts you, and the app itself looks perfectly well. The

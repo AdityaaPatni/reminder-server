@@ -413,6 +413,14 @@ then kick-offs. It appears only if the board you booted with was over twenty min
 and something actually changed, shows at most four lines, and can be dismissed. In
 spoiler-free mode it names the fixtures without giving the scores away.
 
+Its own heading lives in a `<header>`, and the page header's rules were written on the
+bare element, so for a while the strip inherited them: a slab of status-bar padding as
+empty space above the heading, full-bleed negative margins, and `position:sticky` at
+`z-index:30`, which pinned the heading to the top of the screen and slid it over
+"Hello Aditya" as soon as the page moved. The page header is now `.shell > header`, and
+a browser check asserts the strip's heading starts at the top of its card and scrolls
+with the page.
+
 ### The icon
 
 Two rounded bars on a near-black ground, white over accent blue, sharing a left edge so
