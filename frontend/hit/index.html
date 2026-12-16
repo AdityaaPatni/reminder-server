@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0a12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hit Aditya">
+<title>Hit Aditya</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0b0a12; --ink:#fff; --dim:#8b86a8; --hot:#ff2d55; --gold:#ffc83d;
+  --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;
+  --heavy:"Arial Black","Helvetica Neue",Impact,sans-serif;
+}
+html,body{width:100%;height:100%;background:var(--bg);overflow:hidden;font-family:var(--sans);
+  color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{display:flex;align-items:center;justify-content:center}
+
+#stage{position:absolute;left:50%;top:50%;width:400px;height:640px;transform-origin:50% 50%;
+  transform:translate(-50%,-50%);overflow:hidden;border-radius:2px}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;
+  padding:22px 20px;background:radial-gradient(ellipse at 50% 18%,#241a33 0%,var(--bg) 62%)}
+.screen.on{display:flex;animation:fade .22s ease both}
+@keyframes fade{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+
+h1{font-family:var(--heavy);font-size:50px;line-height:.92;letter-spacing:-1px;text-align:center;
+  background:linear-gradient(180deg,#fff 10%,var(--hot) 95%);-webkit-background-clip:text;
+  background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(255,45,85,.45))}
+.tag{font-size:12px;color:var(--dim);letter-spacing:1.6px;text-transform:uppercase;
+  text-align:center;margin-top:9px;line-height:1.5}
+
+.btn{width:100%;max-width:290px;padding:16px 0;border:none;border-radius:16px;font-family:var(--heavy);
+  font-size:17px;letter-spacing:1.2px;cursor:pointer;transition:transform .07s;margin-top:10px;color:#fff}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:linear-gradient(180deg,#ff5a7a,#e2103c);box-shadow:0 6px 0 #8d0a24,0 10px 24px rgba(255,45,85,.3)}
+.btn.primary:active{box-shadow:0 2px 0 #8d0a24;transform:translateY(4px) scale(.98)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);font-size:15px;box-shadow:none}
+.btn.small{max-width:132px;font-size:14px;padding:13px 0}
+
+.row{display:flex;gap:10px;justify-content:center;width:100%;max-width:290px}
+.spacer{flex:1}
+
+/* menu face + stats */
+#menuFace{width:116px;height:116px;border-radius:50%;margin:16px 0 4px;position:relative;
+  box-shadow:0 0 0 3px rgba(255,255,255,.14),0 14px 34px rgba(0,0,0,.6);overflow:hidden;background:#1a1726}
+#menuFace canvas{width:100%;height:100%;display:block}
+.counter{font-size:13px;color:var(--dim);text-align:center;margin-top:12px;line-height:1.7}
+.counter b{color:var(--gold);font-family:var(--heavy);font-size:15px}
+
+/* mode cards */
+.card{width:100%;max-width:300px;padding:15px 17px;background:var(--card);border:1px solid var(--line);
+  border-radius:18px;text-align:left;cursor:pointer;transition:transform .07s,background .15s;margin-top:11px;color:#fff}
+.card:active{transform:scale(.97);background:rgba(255,255,255,.11)}
+.card h3{font-family:var(--heavy);font-size:17px;letter-spacing:.3px}
+.card p{font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.45}
+.card .em{font-size:26px;float:right;margin-left:10px;line-height:1}
+
+/* game */
+#s-game{padding:0;background:#0b0a12;justify-content:flex-start}
+#hud{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px 6px;height:62px}
+#score{font-family:var(--heavy);font-size:26px;letter-spacing:-.5px;line-height:1}
+#scoreLbl{font-size:10px;color:var(--dim);letter-spacing:1.6px;text-transform:uppercase}
+#timer{font-family:var(--heavy);font-size:24px;color:var(--gold);min-width:44px;text-align:right}
+#combo{font-family:var(--heavy);font-size:15px;color:var(--hot);text-align:center;height:18px;
+  transition:transform .1s;min-width:70px}
+#rageWrap{width:100%;padding:0 16px 6px}
+#rageTrack{height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}
+#rageFill{height:100%;width:0%;border-radius:4px;background:linear-gradient(90deg,#ff2d55,#ffc83d);
+  transition:width .12s linear}
+canvas#c{display:block;touch-action:none}
+#tools{display:flex;gap:8px;justify-content:center;padding:8px 10px 14px;width:100%}
+.tool{width:60px;height:56px;border-radius:15px;background:var(--card);border:1px solid var(--line);
+  font-size:25px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:1px;transition:transform .07s;line-height:1;padding:0}
+.tool span{font-size:8.5px;letter-spacing:.6px;color:var(--dim);font-family:var(--sans);text-transform:uppercase}
+.tool.sel{background:rgba(255,45,85,.22);border-color:var(--hot)}
+.tool.sel span{color:#ffb9c6}
+.tool:active{transform:scale(.93)}
+#quit{width:34px;height:34px;flex:0 0 34px;border-radius:50%;margin-left:12px;
+  background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--dim);font-size:15px;cursor:pointer}
+
+/* results */
+.big{font-family:var(--heavy);font-size:62px;color:var(--gold);line-height:1;
+  text-shadow:0 0 40px rgba(255,200,61,.5)}
+.rank{font-family:var(--heavy);font-size:21px;color:#fff;text-align:center;margin-top:6px}
+.note{font-size:13px;color:var(--dim);text-align:center;margin-top:8px;line-height:1.6;max-width:300px}
+.statgrid{display:flex;gap:9px;margin-top:16px;width:100%;max-width:300px}
+.stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 6px;text-align:center}
+.stat b{display:block;font-family:var(--heavy);font-size:19px}
+.stat i{display:block;font-size:9.5px;color:var(--dim);font-style:normal;letter-spacing:1px;
+  text-transform:uppercase;margin-top:3px}
+
+/* face setup */
+#cropWrap{position:relative;width:250px;height:250px;margin:14px auto 0;border-radius:50%;
+  overflow:hidden;background:#17142180;box-shadow:0 0 0 3px rgba(255,255,255,.15),inset 0 0 40px rgba(0,0,0,.6)}
+#cropWrap canvas{width:250px;height:250px;display:block;touch-action:none}
+#cropHint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  text-align:center;font-size:13px;color:var(--dim);padding:40px;line-height:1.6;pointer-events:none}
+input[type=range]{-webkit-appearance:none;width:250px;height:28px;background:transparent;margin-top:6px}
+input[type=range]::-webkit-slider-runnable-track{height:5px;background:rgba(255,255,255,.14);border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;
+  background:#fff;margin-top:-8.5px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#file{display:none}
+.crime{font-size:12px;color:var(--dim);text-align:center;margin-top:14px;letter-spacing:.4px}
+.crime b{color:#ff8ea3;font-weight:700}
+.ask{font-family:var(--heavy);font-size:16px;text-align:center;margin-top:16px;letter-spacing:.4px}
+#peaceFace{width:150px;height:150px;border-radius:50%;margin:10px 0 2px;overflow:hidden;
+  box-shadow:0 0 0 3px rgba(255,255,255,.14),0 14px 34px rgba(0,0,0,.6);background:#1a1726}
+#peaceFace canvas{width:100%;height:100%;display:block}
+.quote{font-size:15px;color:#fff;text-align:center;line-height:1.65;max-width:290px;margin-top:14px;
+  background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px 16px}
+.hearts{font-size:30px;letter-spacing:4px;margin-top:14px}
+.kicker{font-family:var(--heavy);font-size:25px;text-align:center}
+.sub2{font-size:12.5px;color:var(--dim);text-align:center;margin-top:7px;line-height:1.55;max-width:300px}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ── MENU ───────────────────────────────────────────── -->
+  <div class="screen on" id="s-menu">
+    <h1>HIT<br>ADITYA</h1>
+    <div class="tag">Khushboo's official<br>stress relief system</div>
+    <div id="menuFace"></div>
+    <div class="spacer"></div>
+    <button class="btn primary" id="go-play">LET IT OUT</button>
+    <button class="btn ghost" id="go-face">📸 Set Aditya's face</button>
+    <div class="counter" id="menuStats">He has taken <b>0</b> hits so far</div>
+  </div>
+
+  <!-- ── WHAT DID HE DO ─────────────────────────────────── -->
+  <div class="screen" id="s-why">
+    <div class="kicker">WHAT DID HE DO?</div>
+    <div class="sub2">He will apologise for this specifically.</div>
+    <div class="spacer"></div>
+    <button class="card why" data-g="reply"><span class="em">📵</span><h3>LEFT ME ON READ</h3>
+      <p>Hours. No reply. Phone "on silent".</p></button>
+    <button class="card why" data-g="friends"><span class="em">🍻</span><h3>OUT WITH HIS FRIENDS</h3>
+      <p>Again. For much longer than he said.</p></button>
+    <button class="card why" data-g="calm"><span class="em">🗣️</span><h3>"YOU'RE OVERREACTING"</h3>
+      <p>He said the forbidden sentence.</p></button>
+    <button class="card why" data-g="forgot"><span class="em">🎂</span><h3>HE FORGOT</h3>
+      <p>Something important. He knows which.</p></button>
+    <button class="card why" data-g="because"><span class="em">😤</span><h3>NO REASON</h3>
+      <p>I don't need one. Let me in.</p></button>
+    <div class="spacer"></div>
+    <button class="btn ghost small" id="back-why">← Back</button>
+  </div>
+
+  <!-- ── MODE SELECT ────────────────────────────────────── -->
+  <div class="screen" id="s-modes">
+    <div class="kicker">PICK YOUR THERAPY</div>
+    <div class="sub2">He has agreed to all of this.</div>
+    <div class="spacer"></div>
+    <button class="card" id="m-whack"><span class="em">🩴</span><h3>WHACK-A-ADITYA</h3>
+      <p>60 seconds. He keeps popping up. Keep hitting him.</p></button>
+    <button class="card" id="m-bag"><span class="em">🥊</span><h3>RAGE BAG</h3>
+      <p>Just one Aditya. No timer. Hit until he apologises properly.</p></button>
+    <div class="spacer"></div>
+    <button class="btn ghost small" id="back-menu">← Back</button>
+  </div>
+
+  <!-- ── GAME ───────────────────────────────────────────── -->
+  <div class="screen" id="s-game">
+    <div id="hud">
+      <div><div id="score">0</div><div id="scoreLbl">Damage</div></div>
+      <div class="spacer"></div><div id="combo"></div><div class="spacer"></div>
+      <div id="timer">60</div>
+      <button id="quit">✕</button>
+    </div>
+    <div id="rageWrap"><div id="rageTrack"><div id="rageFill"></div></div></div>
+    <canvas id="c"></canvas>
+    <div id="tools">
+      <button class="tool sel" data-w="hand">🖐️<span>Slap</span></button>
+      <button class="tool" data-w="slipper">🩴<span>Chappal</span></button>
+      <button class="tool" data-w="pan">🍳<span>Pan</span></button>
+      <button class="tool" data-w="pin">🥖<span>Belan</span></button>
+    </div>
+  </div>
+
+  <!-- ── RESULT ─────────────────────────────────────────── -->
+  <div class="screen" id="s-result">
+    <div class="spacer"></div>
+    <div class="big" id="r-score">0</div>
+    <div class="rank" id="r-rank">—</div>
+    <div class="note" id="r-note"></div>
+    <div class="statgrid">
+      <div class="stat"><b id="r-hits">0</b><i>Hits</i></div>
+      <div class="stat"><b id="r-combo">0</b><i>Best combo</i></div>
+      <div class="stat"><b id="r-best">0</b><i>Record</i></div>
+    </div>
+    <div class="crime" id="r-crime"></div>
+    <div class="ask">APOLOGY ACCEPTED?</div>
+    <div class="row">
+      <button class="btn primary small" id="r-again">NOT YET 😤</button>
+      <button class="btn ghost small" id="r-peace">FINE 💐</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="row"><button class="btn ghost small" id="r-menu">Menu</button>
+      <button class="btn ghost small" id="r-share">Share 📤</button></div>
+  </div>
+
+  <!-- ── PEACE ──────────────────────────────────────────── -->
+  <div class="screen" id="s-peace">
+    <div class="spacer"></div>
+    <div class="kicker" style="color:#ffc83d">HE'S LEARNED</div>
+    <div id="peaceFace"></div>
+    <div class="quote" id="peaceQuote"></div>
+    <div class="hearts">💐 ❤️ 💐</div>
+    <div class="spacer"></div>
+    <button class="btn primary" id="p-done">OKAY, HE CAN STAY</button>
+    <button class="btn ghost small" id="p-again" style="max-width:290px">Actually, one more round</button>
+  </div>
+
+  <!-- ── FACE SETUP ─────────────────────────────────────── -->
+  <div class="screen" id="s-face">
+    <div class="kicker">ADITYA'S FACE</div>
+    <div class="sub2">A photo of him is already loaded. Pick a worse one if you like — drag to centre, pinch to zoom.</div>
+    <div id="cropWrap"><canvas id="crop" width="250" height="250"></canvas>
+      <div id="cropHint">No photo yet.<br>Tap below to choose one.</div></div>
+    <input type="range" id="zoom" min="100" max="320" value="100">
+    <input type="file" id="file" accept="image/*">
+    <button class="btn ghost" id="pick">📷 Choose photo</button>
+    <div class="spacer"></div>
+    <button class="btn primary" id="saveFace">USE THIS FACE</button>
+    <div class="row"><button class="btn ghost small" id="clearFace">Reset to his face</button>
+      <button class="btn ghost small" id="back-face">← Back</button></div>
+  </div>
+
+</div>
+<script src="game.js"></script>
+</body>
+</html>
