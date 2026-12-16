@@ -319,6 +319,9 @@ function normalizeEvent(leagueId, ev) {
     return {
       id: String(t.id || c.id || ''),
       abbr: t.abbreviation || t.shortDisplayName || t.displayName || '?',
+      // "Strikers" where the full name is "Adelaide Strikers" and the
+      // abbreviation is "ADS": what a title falls back to before initials.
+      short: t.shortDisplayName || t.abbreviation || t.displayName || '?',
       name: t.displayName || t.name || '?',
       // The scoreboard says logo, a match summary says logos[]. Both are fed
       // through here, because a match that has left the board is rebuilt from
@@ -383,14 +386,14 @@ async function leagueEvents(leagueId, maxAgeMs = 20000) {
  * the row prints both teams in full underneath it anyway. Notifications ask for
  * `full`, because a lock screen shows the line and nothing else.
  */
-function scoreline(ev, { full = false } = {}) {
+function scoreline(ev, { full = false, short = false } = {}) {
   const t = ev.teams;
   if (t.length < 2) return (full && ev.fixture) || ev.name;
-  const who = x => (full ? x.name : x.abbr);
+  const who = x => (short ? (x.short || x.abbr) : full ? x.name : x.abbr);
   if (ev.sport === 'cricket') {
     // Before a ball is bowled there is no score to show, just the fixture.
     if (t.every(x => !x.score)) return t.map(who).join(' v ');
-    return t.map(x => `${who(x)} ${x.score || 'yet to bat'}`.trim()).join(full ? ' · ' : '  |  ');
+    return t.map(x => `${who(x)} ${x.score || 'yet to bat'}`.trim()).join(full || short ? ' · ' : '  |  ');
   }
   const home = t.find(x => x.home) || t[0];
   const away = t.find(x => !x.home) || t[1];
@@ -429,26 +432,152 @@ const KIND_EMOJI = {
   batterMilestone: '💯', bowlerMilestone: '🎯',
 };
 
+/* ----------------------------------------------- one line, not two ----
+
+   A notification body wraps, and a wrapped line is what turns a tidy alert
+   into a paragraph with one orphaned word on the second row. Counting
+   characters does not predict the wrap: "WW" is as wide as six "i"s. So
+   measure, roughly, in ems.
+
+   The widths below were measured in a browser, rounded to a tenth of an em;
+   they are a stand-in for SF Pro, close enough to call the wrap but not the
+   font iOS actually draws, which is why the budget keeps a little room. The
+   budget itself is from a real lock screen: the text column is about 273pt
+   and the body is set at 15pt, so eighteen ems is a line. */
+const CHAR_EM = new Map();
+for (const [em, chars] of [
+  [0.2, 'ijl\u2032'],
+  [0.3, " !',.:;I`t|\u00b7"],
+  [0.4, '1()/[]fr{}\\'],
+  [0.5, '"*-?^_ksx\u2013'],
+  [0.7, '+<=>ABCDGHKUVXY~\u00d7'],
+  [0.8, 'NOQw'],
+  [0.9, 'Mm\u2026'],
+  [1.0, '%@W'],
+]) for (const ch of chars) CHAR_EM.set(ch, em);
+const EM = 0.6;                            // digits and most lowercase
+const WIDE = 1.3;                          // an emoji, which is square
+// What one row holds. An iPhone 15 fitted 19.3 ems of the alert in the report
+// that prompted all this and broke before the next word, so the row is a
+// little wider than this; the rest is margin for the font being a stand-in.
+const LINE = 19;
+// A title is bold, so the same row holds a little less of it. iOS never wraps
+// one: it cuts it, which on a result would lose the side that won.
+const TITLE = 18;
+
+const width = s => [...String(s || '')].reduce(
+  (w, ch) => w + (CHAR_EM.get(ch) ?? (ch.codePointAt(0) > 0x2fff ? WIDE : EM)), 0);
+const oneLine = s => width(s) <= LINE;
+
+/** Last resort, when no shorter wording was offered: cut at a word boundary. */
+function fit(text) {
+  const s = String(text || '').trim();
+  if (oneLine(s)) return s;
+  let cut = s;
+  while (cut && !oneLine(cut + '\u2026')) cut = cut.slice(0, -1);
+  const space = cut.lastIndexOf(' ');
+  if (space > 0 && width(cut.slice(space)) < 4) cut = cut.slice(0, space);
+  return cut.replace(/[\s\u00b7,]+$/, '') + '\u2026';
+}
+
+/**
+ * One alert as one line. An alert may offer shorter wordings of itself, in
+ * order; the first that fits wins, because scorecard shorthand says more than
+ * an ellipsis does — "P Rathnayake 8 (7)" names a batter, "Pavan Rathnay…"
+ * names nobody.
+ */
+function alertLine(a) {
+  const tries = [a.who, ...(a.whoAlts || [])].filter(Boolean);
+  // The label can give way too, but only after the wording has: "Wicket" is
+  // the point of a wicket alert, and the name is what makes it worth reading.
+  const labels = [a.what, ...(a.whatAlts || [])];
+  if (!tries.length) return fit(a.what || '');
+  for (const what of labels) {
+    for (const who of tries) {
+      const line = joinDot(what, who);
+      if (oneLine(line)) return line;
+    }
+  }
+  return fit(joinDot(labels[labels.length - 1], tries[tries.length - 1]));
+}
+
+const words = s => String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+// A season tells you nothing during a live match, and it is what pushes the
+// line over: "Sri Lanka tour of India 2026/27".
+const SEASON = /\b(19|20)\d{2}\s*(?:[/-]\s*\d{2,4})?\b/g;
+// Words that carry no competition of their own once the sides are known.
+const FILLER = new Set(['tour', 'tours', 'series', 'of', 'in', 'at', 'the', 'v', 'vs', 'and']);
+
+/**
+ * The competition, unless the fixture has already said it.
+ *
+ * Cricket names a tour after the two sides playing it, so "India v Sri Lanka ·
+ * Sri Lanka tour of India 2026/27" is the same fact twice and takes two rows
+ * to say it. Where every word of the competition is either a side's name or
+ * joining language, the competition is dropped. A name of its own —
+ * Border-Gavaskar Trophy, Premier League — has words the fixture does not,
+ * and stays.
+ */
+function competition(ev) {
+  const label = String(ev.leagueLabel || '').replace(SEASON, ' ').replace(/\s+/g, ' ').trim();
+  if (!label) return '';
+  const said = new Set(words(named(ev)));
+  return words(label).some(w => !said.has(w) && !FILLER.has(w)) ? label : '';
+}
+
 /**
  * Turn the moments of one poll cycle into one notification.
  *
  * The title carries the emoji and the score, so a single glance says which
  * match and where it stands. The body says what happened, one moment to a
  * line, and ends with the competition. Every fact appears exactly once: the
- * teams are named in the title, so nothing underneath repeats them.
+ * teams are named in the title, so nothing underneath repeats them. Every
+ * line is kept to one row — an alert is read at arm's length, in a second.
  */
+// A cricket score arrives as "205/8 (20 ov, target 224)". The overs and the
+// target are the first thing a title can do without.
+const noAside = s => String(s || '').replace(/\s*\([^)]*\)/g, '').trim();
+
+/**
+ * The title, shortened until it fits on its row.
+ *
+ * A cricket result spells both innings out — "Sydney Thunder 205/8 (20 ov,
+ * target 224) · Adelaide Strikers 223/3" is thirty-three ems — and iOS cuts a
+ * title rather than wrapping it, so the side that won would be the part that
+ * went. Drop the asides first, then fall back to the short names teams are
+ * known by, and only then to abbreviations.
+ */
+function titleLine(ev, emoji, given) {
+  const tries = given
+    ? [given, noAside(given)]
+    : [fullLine(ev), noAside(fullLine(ev)),
+       noAside(scoreline(ev, { short: true })), noAside(scoreline(ev))];
+  for (const t of tries) if (width(`${emoji} ${t}`) <= TITLE) return t;
+  return fit(tries[tries.length - 1]);
+}
+
 function compose(ev, ranked) {
   const top = ranked[0] || {};
-  const title = `${top.emoji || KIND_EMOJI[top.kind] || '•'} ${top.line || fullLine(ev)}`;
-  const lines = ranked.slice(0, 3).map(a => joinDot(a.what, a.who)).filter(Boolean);
+  const emoji = top.emoji || KIND_EMOJI[top.kind] || '•';
+  const title = `${emoji} ${titleLine(ev, emoji, top.line)}`;
+  const lines = ranked.slice(0, 3).map(alertLine).filter(Boolean);
   // A cricket title shows the side that is batting, so the fixture still has
   // to be said. A football title already names both sides.
   const where = top.line && ev.sport === 'cricket'
-    ? joinDot(named(ev), ev.leagueLabel)
-    : ev.leagueLabel;
-  if (where) lines.push(where);
+    ? joinDot(named(ev), competition(ev))
+    : competition(ev);
+  if (where) lines.push(fit(where));
   return { title, body: lines.join('\n') };
 }
+
+/* How a scorecard writes a margin. A result is one sentence from the feed, so
+   there are no names in it to shorten — only the words cricket already
+   abbreviates. */
+const SHORTER = [
+  [/\bwickets\b/gi, 'wkts'], [/\bwicket\b/gi, 'wkt'],
+  [/\ban innings and\b/gi, 'an inns &'], [/\bovers\b/gi, 'ov'],
+];
+const shortResult = s => SHORTER.reduce((t, [re, to]) => t.replace(re, to), String(s || ''));
 
 const BREAK_RE = /half|break|innings|interval|delay|suspend|rain|postpon|extra time|shootout/i;
 const isBreak = d => !!d && !/^in progress$/i.test(d) && BREAK_RE.test(d);
@@ -520,10 +649,14 @@ function diffEvent(prev, ev, enriched) {
   }
 
   if (prev.state !== 'post' && ev.state === 'post') {
+    const result = ev.summary || ev.detail || '';
     out.push({
       kind: 'final',
       what: ev.sport === 'cricket' ? 'Match over' : 'Full time',
-      who: ev.summary || ev.detail || '',
+      who: result,
+      whoAlts: [shortResult(result)],
+      // The flag in the title has already said the match is over.
+      whatAlts: ev.sport === 'cricket' ? ['Result'] : [],
     });
   }
 
@@ -950,7 +1083,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             kind: 'sports',
             title: `\u{1F4CB} ${mine.length - 6} more matches`,
             body: mine.slice(6).map(({ ev, alerts }) =>
-              joinDot(scoreline(ev), alerts[alerts.length - 1].what)).join('\n'),
+              fit(joinDot(scoreline(ev), alerts[alerts.length - 1].what))).join('\n'),
             tag: 'sports:overflow',
             url: '/sports.html',
             ts: now,
@@ -967,8 +1100,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
               kind: 'sports',
               title: one ? `\u{1F4CB} ${fullLine(one)}` : `\u{1F4CB} ${live.length} matches live`,
               body: one
-                ? joinDot(one.detail, one.leagueLabel)
-                : live.slice(0, 5).map(ev => joinDot(scoreline(ev), minute(ev.clock))).join('\n'),
+                ? fit(joinDot(one.detail, competition(one)))
+                : live.slice(0, 5).map(ev => fit(joinDot(scoreline(ev), minute(ev.clock)))).join('\n'),
               tag: 'sports:digest',
               id: one ? String(one.id) : null,
               league: one ? one.league : null,
@@ -1173,7 +1306,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const ok = await send(userId, {
         kind: 'sports',
         title: '✅ Notifications are on',
-        body: 'Goals, cards, wickets and milestones arrive like this — with the app closed.\nTap one to open that match.',
+        body: 'Goals, wickets and cards, app closed.\nTap one to open that match.',
         ts: Date.now(),
         tag: 'sports:test',
         url: '/sports.html',
@@ -1574,4 +1707,5 @@ module.exports = {
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
+  width, oneLine, fit, alertLine, competition, titleLine,
 };

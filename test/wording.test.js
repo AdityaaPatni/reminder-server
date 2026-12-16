@@ -8,7 +8,10 @@
    in the title, so no line underneath repeats them. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { scoreline, diffEvent, normalizeEvent, compose, minute } = require('../backend/sports.js');
+const {
+  scoreline, diffEvent, normalizeEvent, compose, minute, width, oneLine, alertLine, competition,
+  titleLine,
+} = require('../backend/sports.js');
 const detail = require('../backend/sportsDetail.js');
 const { football, cricket, snapOf } = require('./helpers.js');
 
@@ -102,7 +105,9 @@ test('the loudest moment of a cycle leads, the rest follow in order', () => {
   const { title, lines } = note(ev, fromFeed(ev, feed));
   assert.equal(title, '🟥 Arsenal 2–1 Chelsea');   // the red card, not the sub
   assert.equal(lines[0], 'Red card · Gabriel (Arsenal) 62′');
-  assert.equal(lines[1], 'Substitution · Havertz on for Jesus (Arsenal) 60′');
+  // The side drops out of the sub line: it is the one line long enough to
+  // wrap, and the two names are already in the title's scoreline.
+  assert.equal(lines[1], 'Substitution · Havertz on for Jesus 60′');
 });
 
 test('a body never runs past four lines, whatever the minute brings', () => {
@@ -121,7 +126,10 @@ test('a goal names the scorer, their side and who set it up', () => {
     text: 'Goal! Arsenal 2, Chelsea 1. Bukayo Saka. Assisted by Declan Rice with a cross.',
   })];
   const { lines } = note(ev, fromFeed(ev, feed));
-  assert.equal(lines[0], 'Goal · Bukayo Saka (Arsenal) 67′, assist Declan Rice');
+  // Both facts survive, the names give way: the full wording is 24.7 ems and
+  // a row holds 19, so the scorer goes to initials and the assist to a
+  // surname rather than either of them being cut off mid-word.
+  assert.equal(lines[0], 'Goal · B Saka (Arsenal) 67′, assist Rice');
 });
 
 test('a penalty and an own goal say so instead of just "goal"', () => {
@@ -193,4 +201,140 @@ test('normalizeEvent builds the fixture line the alerts rely on', () => {
 
 test('nothing is announced when nothing changed', () => {
   assert.deepEqual(diffEvent(snapOf(football()), football(), false), []);
+});
+
+/* ------------------------------------------------------- one row each */
+/* A body line that wraps turns a tidy alert into a paragraph with one
+   orphaned word under it. Nothing the server sends should do that. */
+
+test('a line is measured in ems, because characters are not all one width', () => {
+  assert.ok(width('WWWW') > width('iiii') * 3, 'W is far wider than i');
+  assert.equal(width(''), 0);
+  assert.ok(oneLine('India v Sri Lanka'), 'a short fixture fits');
+  assert.ok(!oneLine('India v Sri Lanka · Sri Lanka tour of India 2026/27'),
+    'the line from the report does not');
+});
+
+test('an alert shortens its names rather than being cut off', () => {
+  const alert = {
+    what: 'Wicket',
+    who: 'Pavan Rathnayake 8 (7) · Nitish Kumar Reddy',
+    whoAlts: ['P Rathnayake 8 (7) · N K Reddy', 'P Rathnayake 8 (7) · Reddy', 'P Rathnayake 8 (7)'],
+  };
+  const line = alertLine(alert);
+  assert.equal(line, 'Wicket · P Rathnayake 8 (7) · Reddy');
+  assert.ok(oneLine(line), 'and it fits');
+  assert.ok(!line.includes('…'), 'nothing was cut off: a shorter wording was offered');
+});
+
+test('an alert with no shorter wording on offer is cut at a word', () => {
+  const line = alertLine({ what: 'Delay', who: 'the players have left the field because of the weather' });
+  assert.ok(oneLine(line), 'it fits: ' + line);
+  assert.ok(line.endsWith('…'), 'and says it was cut');
+  assert.ok(!/\s…$/.test(line), 'with no space before the ellipsis');
+});
+
+test('a cricket wicket keeps the bowler by shortening him, not dropping him', () => {
+  const ev = cricket();
+  const alerts = [{
+    kind: 'wicket', what: 'Wicket',
+    who: 'Pavan Rathnayake 8 (7) · Nitish Kumar Reddy',
+    whoAlts: ['P Rathnayake 8 (7) · N K Reddy', 'P Rathnayake 8 (7) · Reddy', 'P Rathnayake 8 (7)'],
+    line: 'Sri Lanka 93/4',
+  }];
+  const { title, lines } = note(ev, alerts);
+  assert.equal(title, '🏏 Sri Lanka 93/4');
+  assert.match(lines[0], /Reddy$/, 'the bowler is still named');
+  for (const line of lines) assert.ok(oneLine(line), 'one row: ' + line);
+});
+
+test('a tour named after the two sides is not said twice', () => {
+  assert.equal(competition({ leagueLabel: 'Sri Lanka tour of India 2026/27', fixture: 'India v Sri Lanka' }), '');
+  assert.equal(competition({ leagueLabel: 'England tour of Australia', fixture: 'Australia v England' }), '');
+  // A competition with a name of its own keeps it, season stripped.
+  assert.equal(competition({ leagueLabel: 'Border-Gavaskar Trophy 2026/27', fixture: 'India v Australia' }),
+    'Border-Gavaskar Trophy');
+  assert.equal(competition({ leagueLabel: 'Premier League', fixture: 'Arsenal v Chelsea' }), 'Premier League');
+  assert.equal(competition({ leagueLabel: 'ICC World Cup 2027', fixture: 'India v Australia' }), 'ICC World Cup');
+});
+
+test('the report that prompted this now reads in four single rows', () => {
+  const ev = cricket({ leagueLabel: 'Sri Lanka tour of India 2026/27', fixture: 'India v Sri Lanka' });
+  const alerts = [{
+    kind: 'wicket', what: 'Wicket',
+    who: 'Pavan Rathnayake 8 (7) · Nitish Kumar Reddy',
+    whoAlts: ['P Rathnayake 8 (7) · N K Reddy', 'P Rathnayake 8 (7) · Reddy', 'P Rathnayake 8 (7)'],
+    line: 'Sri Lanka 93/4',
+  }];
+  const { title, lines } = note(ev, alerts);
+  assert.deepEqual([title, ...lines], [
+    '🏏 Sri Lanka 93/4',
+    'Wicket · P Rathnayake 8 (7) · Reddy',
+    'India v Sri Lanka',
+  ]);
+  for (const line of lines) assert.ok(oneLine(line), 'one row: ' + line);
+});
+
+test('every line of every alert the feeds can produce fits on one row', () => {
+  const long = {
+    id: 'k', typeText: 'Goal', text: 'Goal! Assisted by Alexander Isak with a cross.',
+    shortText: '', clock: "90'+4'", teamId: '1',
+    teamName: 'Brighton & Hove Albion', players: ['Trent Alexander-Arnold'],
+  };
+  const feeds = [
+    [long],
+    [{ ...long, typeText: 'Yellow Card' }],
+    [{ ...long, typeText: 'Red Card' }],
+    [{ ...long, typeText: 'Substitution', players: ['Trent Alexander-Arnold', 'Alexis Mac Allister'] }],
+  ];
+  for (const feed of feeds) {
+    const ev = football();
+    const { lines } = note(ev, fromFeed(ev, feed.map(keyEvent)));
+    for (const line of lines) assert.ok(oneLine(line), 'one row: ' + line);
+  }
+});
+
+test('names shorten the way a scorecard writes them', () => {
+  assert.equal(detail.shortName('Pavan Rathnayake'), 'P Rathnayake');
+  assert.equal(detail.shortName('Nitish Kumar Reddy'), 'N K Reddy');
+  assert.equal(detail.shortName('AB de Villiers'), 'AB de Villiers');
+  assert.equal(detail.shortName('Jaiswal'), 'Jaiswal');          // one word is already short
+  assert.equal(detail.shortName(''), '');
+  assert.equal(detail.surname('Nitish Kumar Reddy'), 'Reddy');
+  assert.equal(detail.surname('AB de Villiers'), 'de Villiers');
+});
+
+test('a title shortens rather than letting iOS cut it', () => {
+  const side = (name, short, abbr, score, home) => ({ name, short, abbr, score, home, wickets: null });
+  // Spelled out where it fits.
+  const small = { sport: 'football', teams: [side('Arsenal', 'Arsenal', 'ARS', '2', true), side('Chelsea', 'Chelsea', 'CHE', '1', false)] };
+  assert.equal(titleLine(small, '⚽'), 'Arsenal 2–1 Chelsea');
+
+  // Two long clubs fall back to the names they are known by, not initials.
+  const big = {
+    sport: 'football',
+    teams: [side('Wolverhampton Wanderers', 'Wolves', 'WOL', '1', true),
+      side('Brighton & Hove Albion', 'Brighton', 'BHA', '0', false)],
+  };
+  assert.equal(titleLine(big, '⚽'), 'Wolves 1–0 Brighton');
+
+  // A cricket result spells out two innings and cannot fit; both scores
+  // survive, which is what would have been lost to an ellipsis.
+  const done = {
+    sport: 'cricket',
+    teams: [side('Sydney Thunder', 'ST', 'ST', '205/8 (20 ov, target 224)', true),
+      side('Adelaide Strikers', 'AS', 'AS', '223/3', false)],
+  };
+  const t = titleLine(done, '🏁');
+  assert.ok(width('🏁 ' + t) <= 18, 'it fits: ' + t);
+  assert.match(t, /205\/8/, 'the first innings is there');
+  assert.match(t, /223\/3/, 'and so is the second');
+  assert.ok(!t.includes('…'), 'nothing was cut off');
+
+  // An alert that supplies its own line keeps it, asides aside.
+  assert.equal(titleLine(done, '🏏', 'Sri Lanka 93/4'), 'Sri Lanka 93/4');
+});
+
+test('an emoji is measured as the square it is', () => {
+  assert.ok(width('🏏') > width('m'), 'wider than the widest letter');
 });

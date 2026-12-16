@@ -106,6 +106,36 @@ const minute = clock => {
 const nameAndTeam = (player, team) =>
   player ? (team ? `${player} (${team})` : player) : (team || '');
 
+// Surname particles stay with the surname: "AB de Villiers" is not "A D
+// Villiers". Initials already written as initials stay as they are.
+const PARTICLE = /^(de|del|della|van|von|der|den|du|da|di|le|la|al|bin|ibn|dos|das|el)$/i;
+const asInitial = p => (/^[A-Z]{1,3}$/.test(p) ? p : p[0].toUpperCase());
+
+/**
+ * "Pavan Rathnayake" becomes "P Rathnayake", "Nitish Kumar Reddy" becomes
+ * "N K Reddy". Scorecards have written names this way for a century, so it
+ * reads as shorthand rather than as something that got cut off — which is
+ * what matters on a lock screen, where the alternative is a wrapped line
+ * with one orphaned word on it. A single word is left alone: a surname on
+ * its own is already as short as a name goes.
+ */
+function shortName(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts.join(' ');
+  const last = [parts.pop()];
+  while (parts.length > 1 && PARTICLE.test(parts[parts.length - 1])) last.unshift(parts.pop());
+  return parts.map(asInitial).join(' ') + ' ' + last.join(' ');
+}
+
+/** "Nitish Kumar Reddy" becomes "Reddy". The last rung before facts start to go. */
+function surname(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  const last = [parts.pop()];
+  while (parts.length && PARTICLE.test(parts[parts.length - 1])) last.unshift(parts.pop());
+  return last.join(' ');
+}
+
 async function footballKeyEvents(leagueId, eventId) {
   return keyEventsFrom(await matchSummary(leagueId, eventId));
 }
@@ -156,6 +186,25 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         // word "own goal" already says whose mistake it was.
         who: `${own ? (k.players[0] || '') : nameAndTeam(k.players[0], k.teamName)}` +
           `${when ? ' ' + when : ''}` + (assist ? `, assist ${assist.trim()}` : ''),
+        // Shorter wordings, longest first. The scorer's name shortens before
+        // the assist is given up, because both facts fit that way.
+        whoAlts: (() => {
+          const scorer = own
+            ? shortName(k.players[0] || '')
+            : nameAndTeam(shortName(k.players[0]), k.teamName);
+          const at = when ? ' ' + when : '';
+          const full = own
+            ? (k.players[0] || '')
+            : nameAndTeam(k.players[0], k.teamName);
+          return [
+            assist ? `${scorer}${at}, assist ${shortName(assist.trim())}` : '',
+            assist ? `${scorer}${at}, assist ${surname(assist.trim())}` : '',
+            // Once the assist has to go there is room for the scorer's whole
+            // name again, so give it back rather than keep the initials.
+            `${full}${at}`,
+            `${scorer}${at}`,
+          ].filter(Boolean);
+        })(),
         // The detail feed knows the new score before the scoreboard does.
         line: scoreFromGoalText(ev, k.text) || scoreline,
         crest: crestByName(ev, k.teamName),
@@ -168,6 +217,7 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         kind: 'red',
         what: 'Red card',
         who: `${nameAndTeam(k.players[0], k.teamName) || 'player'}${when ? ' ' + when : ''}`,
+        whoAlts: [`${nameAndTeam(shortName(k.players[0]), k.teamName) || 'player'}${when ? ' ' + when : ''}`],
         line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
@@ -176,6 +226,7 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         kind: 'yellow',
         what: 'Booked',
         who: `${nameAndTeam(k.players[0], k.teamName) || 'player'}${when ? ' ' + when : ''}`,
+        whoAlts: [`${nameAndTeam(shortName(k.players[0]), k.teamName) || 'player'}${when ? ' ' + when : ''}`],
         line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
@@ -186,6 +237,10 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         what: 'Substitution',
         who: `${nameAndTeam(on && off ? `${on} on for ${off}` : (k.text || k.shortText || ''), k.teamName)}` +
           (when ? ' ' + when : ''),
+        whoAlts: on && off ? [
+          `${shortName(on)} on for ${shortName(off)}${when ? ' ' + when : ''}`,
+          `${shortName(on)} on for ${shortName(off)}`,
+        ] : [],
         line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
@@ -312,6 +367,17 @@ function diffCricket(ev, state, balls, pageCount) {
           `${batName || 'batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim(),
           bowlName,
         ),
+        // Longest first. The bowler shortens to a surname before being
+        // dropped: a wicket is the batter's news, but it is the bowler's too.
+        whoAlts: (() => {
+          const out = `${shortName(batName) || 'batter'} ${bat.totalRuns ?? ''}`
+            + `${bat.faced ? ' (' + bat.faced + ')' : ''}`;
+          return [
+            joinDot(out.trim(), shortName(bowlName)),
+            joinDot(out.trim(), surname(bowlName)),
+            out.trim(),
+          ];
+        })(),
         line,
         crest: crestById(ev, battingId),
       });
@@ -333,6 +399,11 @@ function diffCricket(ev, state, balls, pageCount) {
           what: word,
           who: `${batName} ${after} off ${bat.faced || '?'}` +
             (bat.fours || bat.sixes ? ` (${bat.fours || 0}×4, ${bat.sixes || 0}×6)` : ''),
+          whoAlts: [
+            `${shortName(batName)} ${after} off ${bat.faced || '?'}` +
+              (bat.fours || bat.sixes ? ` (${bat.fours || 0}\u00d74, ${bat.sixes || 0}\u00d76)` : ''),
+            `${shortName(batName)} ${after} off ${bat.faced || '?'}`,
+          ],
           line,
           crest: crestById(ev, battingId),
         });
@@ -363,6 +434,7 @@ function diffCricket(ev, state, balls, pageCount) {
           kind: 'bowlerMilestone',
           what: `${mark} wickets`,
           who: `${bowlName} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`,
+          whoAlts: [`${shortName(bowlName)} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`],
           line,
           crest: crestOfOther(ev, battingId),
         });
@@ -376,6 +448,7 @@ function diffCricket(ev, state, balls, pageCount) {
         emoji: play === 'six' ? '💥' : '4️⃣',
         what: play === 'six' ? 'Six' : 'Four',
         who: joinDot(batName, b.shortText || ''),
+        whoAlts: [joinDot(shortName(batName), b.shortText || ''), shortName(batName)],
         line,
         crest: crestById(ev, battingId),
       });
@@ -884,4 +957,5 @@ module.exports = {
   matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
   oversToDecimal, cricketAllBalls, cardFromBalls,
   crestOf, crestByName, crestById, crestOfOther,
+  shortName, surname,
 };

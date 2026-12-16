@@ -169,16 +169,75 @@ The rules behind that:
   a prime (`54′`), and a player's side in brackets after their name.
 - **One buzz per match per cycle.** Everything else that happened in the same
   poll goes in the body underneath.
+- **Every line fits on one row.** See below.
+
+#### One row a line
+
+A body line that wraps turns a tidy alert into a paragraph with one orphaned word
+under it:
+
+```
+🏏 Sri Lanka 93/4
+Wicket · Pavan Rathnayake 8 (7) · Nitish      ← one line, wrapped onto two
+Kumar Reddy
+India v Sri Lanka · Sri Lanka tour of India   ← and again
+2026/27
+```
+
+Counting characters does not predict the wrap — `WW` is as wide as six `i`s — so
+`width()` in `backend/sports.js` measures a string in ems against a table of
+character widths, and `LINE` is the row: 19 ems. That number is from the phone,
+not a guess. The alert above fitted 19.3 ems on its first row before breaking,
+and the table is a stand-in for SF Pro, so the rest is margin.
+
+Two things then keep every line inside it.
+
+**Names give way before facts do.** An alert offers shorter wordings of itself,
+longest first, and the first that fits wins — scorecard shorthand says more than
+an ellipsis, because `P Rathnayake 8 (7)` names a batter and `Pavan Rathnay…`
+names nobody. A wicket shortens the bowler to initials, then to a surname, and
+only drops him if even that will not fit. A goal shortens the scorer and the
+assister rather than giving either of them up. An alert that offers nothing
+shorter is cut at a word boundary, which is the last resort, not the first.
+
+**A tour is not named twice.** Cricket names a tour after the two sides playing
+it, so `India v Sri Lanka · Sri Lanka tour of India 2026/27` is the same fact
+twice and needs two rows to say it. `competition()` drops the competition when
+every word of it is either a side's name or joining language (*tour*, *series*,
+*of*). A name of its own has words the fixture does not, so Border-Gavaskar
+Trophy, LaLiga and the Premier League all stay. The season goes either way:
+during a live match nobody is wondering which year it is.
+
+The same alert now reads:
+
+```
+🏏 Sri Lanka 93/4
+Wicket · P Rathnayake 8 (7) · Reddy           ← 17.1 ems
+India v Sri Lanka                             ← 7.9 ems
+```
+
+**A title is cut, not wrapped.** iOS never runs a title onto a second row — it
+truncates it, and on a cricket result that is exactly where the side that won
+goes. `🏁 Sydney Thunder 205/8 (20 ov, target 224) · Adelaide Strikers 223/3`
+is 33 ems. So `titleLine()` drops the asides first, then falls back to the
+short name a team is known by, and only then to its abbreviation. Two long
+football clubs become `⚽ Wolves 1–0 Brighton`; a two-innings cricket result
+goes all the way down to `🏁 ST 205/8 · AS 223/3`, which is terse but keeps
+both scores — the ellipsis kept neither.
+
+One thing here is not mine to fix. iOS prints **"from Live Scores"** under the
+title itself, taking the name from `sports-manifest.json`. No field in the push
+payload removes or replaces it.
 
 **Football**
 
 | Moment | Title | Underneath |
 |---|---|---|
-| Goal | `⚽ Crystal Palace 0–2 Liverpool` | *Goal · Florian Wirtz (Liverpool) 54′, assist Bradley Barcola* |
-| Penalty | `⚽ Crystal Palace 1–3 Liverpool` | *Penalty · Mohamed Salah (Liverpool) 72′* |
+| Goal | `⚽ Crystal Palace 0–2 Liverpool` | *Goal · Florian Wirtz (Liverpool) 54′* |
+| Penalty | `⚽ Crystal Palace 1–3 Liverpool` | *Penalty · M Salah (Liverpool) 72′* |
 | Own goal | `⚽ Crystal Palace 0–1 Liverpool` | *Own goal · Antónín Kinsky 10′* |
 | Red card | `🟥 Crystal Palace 0–2 Liverpool` | *Red card · Ronald Araujo (Liverpool) 71′* |
-| Substitution | `🔄 Crystal Palace 0–2 Liverpool` | *Substitution · Darío Osorio on for Quinten Timber (Crystal Palace) 60′* |
+| Substitution | `🔄 Crystal Palace 0–2 Liverpool` | *Substitution · D Osorio on for Q Timber* |
 | Kick-off | `🔴 Crystal Palace 0–0 Liverpool` | *Kick-off* |
 | Half-time | `⏸ Crystal Palace 0–1 Liverpool` | *Half-time* |
 | Second half | `▶️ Crystal Palace 0–1 Liverpool` | *Second half under way* |
@@ -190,6 +249,10 @@ An own goal is the one case where the player gets no team in brackets: ESPN file
 it under the side that *gained* by it, so naming that side after the player would
 put them in the wrong shirt.
 
+The wordings above are what these moments actually produce, shortening and all —
+Wirtz's assist and Osorio's club are what gave way to keep each line on one row,
+and `Match over` becomes `Result` because the flag in the title has said it.
+
 **Cricket**
 
 A cricket title shows the side that is batting, because that is the score that
@@ -197,13 +260,13 @@ just moved — so the fixture is named on the last line instead of the title.
 
 | Moment | Title | Underneath |
 |---|---|---|
-| Wicket | `🏏 Queensland 138/3` | *Wicket · Hugo Burdon 70 (148) · Riley Meredith* |
-| Batter 50 / 100 / 150 … | `💯 Queensland 221/4` | *Hundred · Jack Clayton 104 off 142 (12×4, 1×6)* |
+| Wicket | `🏏 Queensland 138/3` | *Wicket · H Burdon 70 (148) · R Meredith* |
+| Batter 50 / 100 / 150 … | `💯 Queensland 221/4` | *Hundred · J Clayton 104 off 142* |
 | Team total past each 50 | `🏏 Queensland 150/3` | *150 up* |
 | Bowling haul (3/5/7/10) | `🎯 Tasmania 133` | *5 wickets · Riley Meredith 5/48 in 17 ov* |
 | First ball | `🔴 Queensland v Tasmania` | *Play underway* |
 | Innings break | `🏏 Tasmania 0/0` | *2nd innings* |
-| Result | `🏁 Queensland 348 · Tasmania 233` | *Match over · Queensland won by 10 wickets* |
+| Result | `🏁 Queensland 348 · Tasmania 233` | *Result · Queensland won by 10 wickets* |
 | Fours & sixes | `💥 …` | off by default, a T20 would buzz 30 times |
 
 Where the feed has not given a score yet, the title falls back to the board's own
@@ -718,7 +781,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 132 checks, no network, about a second
+npm test        # the logic: 142 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 
