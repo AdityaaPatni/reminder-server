@@ -290,9 +290,13 @@ reopening the app later does not reopen the match. A notification you open the n
 morning still works: the match has left the board by then, so the page asks the server
 for it by id and opens it anyway.
 
-**The Home Screen icon carries a badge** while you are away, counted in the service
-worker and cleared the moment you open or focus the app. iOS 16.4 and up show it; other
-browsers ignore it silently.
+**The Home Screen icon badge counts matches that are on**, not alerts you have not
+read. A number meaning *something is being played* is worth a glance from across the
+room; one meaning *you missed six notifications* only ever asks to be cleared. So opening
+the app does not clear it — nothing does but the last match ending. Every push carries
+the subscriber's live count so the worker can set it with the app shut, and an open page
+sets it from the board it just drew, which is the better authority of the two. iOS 16.4
+and up show it; other browsers ignore it silently.
 
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping

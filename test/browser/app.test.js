@@ -291,6 +291,53 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     } finally { await local.stop(); }
   });
 
+  test('the icon badge counts matches that are on, not alerts unread', async () => {
+    let live = 2;
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': { subscribed: false, prefs: { leagues: ['soccer/eng.1'] } },
+      '/sports/my-board': () => ({
+        at: new Date().toISOString(),
+        events: [
+          match({ id: 'a', state: live > 0 ? 'in' : 'post', detail: live > 0 ? "67'" : 'FT' }),
+          match({ id: 'b', state: live > 1 ? 'in' : 'post', detail: live > 1 ? "12'" : 'FT' }),
+          match({ id: 'c', state: 'pre', clock: '', detail: '' }),
+        ],
+      }),
+    });
+    try {
+      const { ctx, page, errors } = await open();
+      // Record what the page asks of the platform: headless Chromium has the
+      // Badging API on the page but will not honour it, and the point here is
+      // the number, not the pixels.
+      await page.addInitScript(() => {
+        window.__badge = [];
+        navigator.setAppBadge = n => { window.__badge.push(n); return Promise.resolve(); };
+        navigator.clearAppBadge = () => { window.__badge.push(0); return Promise.resolve(); };
+      });
+      await seed(page, { leagues: ['soccer/eng.1'] });
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+
+      await page.waitForFunction(() => window.__badge.length > 0);
+      assert.equal(await page.evaluate(() => window.__badge.at(-1)), 2,
+        'two matches are being played');
+
+      // The third is a fixture, not a live match, so it must not be counted.
+      assert.equal(await page.evaluate(() => document.querySelectorAll('.mrow').length), 3);
+
+      // Opening the app is not what clears it — the last match ending is.
+      live = 0;
+      await page.evaluate(() => window.__badge.length = 0);
+      await page.click('#refreshBtn');
+      await page.waitForFunction(() => window.__badge.length > 0);
+      assert.equal(await page.evaluate(() => window.__badge.at(-1)), 0,
+        'nothing live, no badge');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
   test('the widget panel hands over the script and the code', async () => {
     const { ctx, page, errors } = await open({ permissions: ['clipboard-read', 'clipboard-write'] });
     await seed(page, { leagues: ['soccer/eng.1'] });

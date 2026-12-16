@@ -1133,6 +1133,7 @@ async function loadBoard(manual) {
     drawTrouble();
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
     drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh);
+    setBadge(fresh.filter(e => e.state === 'in').length);
   } catch (e) {
     if (token !== boardToken) return;
     loadingBoard = false;
@@ -2129,12 +2130,22 @@ function repairPush() {
 
 /* --------------------- notifications: badge and deep links -------------- */
 
-// Opening the app is the signal that you have seen what it was nagging about.
-function markSeen() {
-  try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (_) {}
+/* The number on the Home Screen icon counts the matches you follow that are
+   being played right now. Not alerts you have not read: a number that means
+   "something is on" is worth a glance from across the room, and one that means
+   "you missed six notifications" only ever asks to be cleared.
+   So opening the app does not clear it, and nothing does but the last match
+   ending. The page is the better authority while it is open — it has the board
+   in front of it — and it tells the worker, so the two never disagree. */
+function setBadge(live) {
+  const n = Math.max(0, Number(live) || 0);
+  try {
+    if (n > 0) { if (navigator.setAppBadge) navigator.setAppBadge(n); }
+    else if (navigator.clearAppBadge) navigator.clearAppBadge();
+  } catch (_) { /* a browser without the Badging API loses nothing else */ }
   try {
     const w = navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (w) w.postMessage({ type: 'seen' });
+    if (w) w.postMessage({ type: 'badge', live: n });
   } catch (_) {}
 }
 
@@ -2527,7 +2538,7 @@ $('#customAdd').onclick = async () => {
 navigator.serviceWorker?.addEventListener('message', e => {
   const d = e.data || {};
   if (d.type === 'resubscribe') enablePush();
-  if (d.type === 'open') { markSeen(); openById(d.id, d.tab, d.league); }
+  if (d.type === 'open') { openById(d.id, d.tab, d.league); }
   if (d.type === 'push') {
     // An alert landed while the app was open: catch up now rather than wait
     // for the next poll, so the screen never disagrees with the banner.
@@ -2536,7 +2547,11 @@ navigator.serviceWorker?.addEventListener('message', e => {
     if (openEvent && String(openEvent.id) === String(d.id)) loadDetail(openEvent);
   }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) markSeen(); });
+// Coming back to the app does not clear the badge, but the board behind it
+// may have moved on while it was away.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) setBadge((events || []).filter(e => e.state === 'in').length);
+});
 addEventListener('online', () => { offline = false; loadBoard(); });
 addEventListener('offline', () => { offline = true; syncHeaderSub(); });
 document.addEventListener('visibilitychange', () => {
@@ -2635,7 +2650,7 @@ function applyTheme(t) {
   }
 
   // Catalogue, server prefs and the subscription have all landed by here.
-  markSeen();
+  // loadBoard below sets the badge from whatever it finds.
   syncSportSeg(); syncHeaderSub();
   await loadBoard();
   openFromLink();

@@ -897,6 +897,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
         if (inQuietHours(prefs)) continue;
 
+        // How many of this subscriber's matches are on right now. It rides
+        // along on every push so the icon badge can say it while the app is
+        // shut — the one thing a web app can show on the Home Screen.
+        const liveNow = liveFollowed.filter(ev => notifies(prefs, ev)).length;
+
         const now = Date.now();
         for (const { ev, alerts } of mine.slice(0, 6)) {
           const ranked = [...alerts].sort((x, y) => (PRIORITY[y.kind] || 0) - (PRIORITY[x.kind] || 0));
@@ -918,6 +923,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             // the app icon: it is a 24px monochrome stamp, not a picture.
             icon: top.crest || undefined,
             ts: now,
+            live: liveNow,
             quiet: LOWKEY.has(top.kind),
           }, { ...deliveryFor(top.kind), topic: topicFor(ev) });
         }
@@ -930,6 +936,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             tag: 'sports:overflow',
             url: '/sports.html',
             ts: now,
+            live: liveNow,
           }, { urgency: 'normal', TTL: 600 });
         }
 
@@ -950,6 +957,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
               tab: one ? tabFor(one, 'digest') : null,
               url: one ? matchUrl(one, 'digest') : '/sports.html',
               ts: Date.now(),
+              live: live.length,
               quiet: true,                       // a scheduled catch-up, not news
             }, { urgency: 'normal', TTL: Math.max(300, every * 60) });
             if (ok) rec.lastDigest = Date.now();

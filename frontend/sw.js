@@ -113,24 +113,29 @@ async function writeCfg(url, value) {
 const saveUid = uid => writeCfg(UID_URL, uid);
 const readUid = () => readCfg(UID_URL);
 
-/* The red number on the Home Screen icon. iOS 16.4 and up honour this for an
-   installed web app, and it is the only thing the app can show while it is shut. */
-async function bumpBadge() {
-  const n = Number(await readCfg(BADGE_URL) || 0) + 1;
-  await writeCfg(BADGE_URL, n);
-  try { if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n); } catch (_) {}
-  return n;
+/* The number on the Home Screen icon. iOS 16.4 and up honour this for an
+   installed web app, and it is the only thing the app can show while it is
+   shut.
+
+   It counts the matches you follow that are being played right now — not
+   alerts you have not read. So it appears when something kicks off and goes
+   when the last match ends, whether or not you ever opened the app, and
+   opening the app does not clear it: the matches are still on. */
+async function setBadge(n) {
+  const count = Math.max(0, Number(n) || 0);
+  await writeCfg(BADGE_URL, count);
+  try {
+    if (count > 0) { if (self.navigator.setAppBadge) await self.navigator.setAppBadge(count); }
+    else if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge();
+  } catch (_) { /* a browser without the Badging API loses nothing else */ }
+  return count;
 }
-async function clearBadge() {
-  await writeCfg(BADGE_URL, 0);
-  try { if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge(); } catch (_) {}
-}
-/* When a page tells us it has been seen, that page has already cleared the
-   badge itself; all that is left here is the count. Asking the platform a
-   second time is not merely wasted — a browser that exposes the Badging API
-   to a worker without wiring it up kills the renderer over it, and a try/catch
-   cannot help, because the failure is below JavaScript. */
-const forgetBadgeCount = () => writeCfg(BADGE_URL, 0);
+/* The page sets the badge itself while it is open, so all that is left here is
+   the count the worker keeps. Asking the platform a second time is not merely
+   wasted — a browser that exposes the Badging API to a worker without wiring
+   it up kills the renderer over it, and a try/catch cannot help, because the
+   failure is below JavaScript. */
+const rememberBadge = n => writeCfg(BADGE_URL, Math.max(0, Number(n) || 0));
 
 /* ----------------------------------------------------------- the log ---- */
 
@@ -158,7 +163,7 @@ const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolle
 self.addEventListener('message', event => {
   const d = event.data || {};
   if (d.type === 'uid' && d.uid) event.waitUntil(saveUid(d.uid));
-  if (d.type === 'seen') event.waitUntil(forgetBadgeCount());
+  if (d.type === 'badge') event.waitUntil(rememberBadge(d.live));
   if (d.type === 'clearLog') event.waitUntil(writeCfg(LOG_URL, '[]'));
 });
 
@@ -217,8 +222,12 @@ self.addEventListener('push', event => {
       } catch (_) { /* no banner, but the log and the badge still stand */ }
     }
     const open = await windows();
-    // A badge for an app you are already looking at is just noise.
-    if (!open.some(c => c.visibilityState === 'visible')) await bumpBadge();
+    // A page that is open sets the badge from the board it just drew, which is
+    // better evidence than a push, so the worker only does it when none is.
+    if (typeof d.live === 'number') {
+      if (open.some(c => c.visibilityState === 'visible')) await rememberBadge(d.live);
+      else await setBadge(d.live);
+    }
     // An open page should not have to wait for its next poll to catch up.
     open.forEach(c => c.postMessage({ type: 'push', id: d.id, league: d.league, kind: d.kind }));
   })());
@@ -229,7 +238,9 @@ self.addEventListener('notificationclick', event => {
   const data = event.notification.data || {};
   const url = data.url || '/sports.html';
   event.waitUntil((async () => {
-    await clearBadge();
+    // The badge is not an unread count, so opening a notification does not
+    // earn its removal: the matches are still being played. The page will set
+    // it from the board as soon as it has one.
     const open = await windows();
     for (const c of open) {
       if (c.url.includes('/sports.html') && 'focus' in c) {
