@@ -1102,7 +1102,15 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
     app.get('/sports/prefs', (req, res) => {
       const rec = store.sportsSubs[String(req.query.userId || '')];
-      res.json({ subscribed: !!rec, prefs: rec ? migratePrefs(rec.prefs || {}) : DEFAULT_PREFS });
+      res.json({
+        // Whether this phone can be SENT anything, which is not the same as
+        // whether the server has heard of it. A record holding choices but no
+        // push subscription used to answer yes here, so the app believed it
+        // was registered, both of its repair paths stayed shut, and it sat
+        // showing "updates are on" while the poller skipped it entirely.
+        subscribed: !!(rec && rec.subscription),
+        prefs: rec ? migratePrefs(rec.prefs || {}) : DEFAULT_PREFS,
+      });
     });
 
     app.post('/sports/unsubscribe', (req, res) => {
@@ -1261,7 +1269,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (name !== id) names[id] = name;
       }
 
-      return { mine, names, knowsYou: userId ? !!rec : undefined };
+      // Same question as /sports/prefs answers: can this phone be reached?
+      // The choices in the record are still used above either way.
+      return { mine, names, knowsYou: userId ? !!(rec && rec.subscription) : undefined };
     }
 
     app.get('/sports/my-board', async (req, res) => {

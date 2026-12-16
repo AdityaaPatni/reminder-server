@@ -298,6 +298,16 @@ the subscriber's live count so the worker can set it with the app shut, and an o
 sets it from the board it just drew, which is the better authority of the two. iOS 16.4
 and up show it; other browsers ignore it silently.
 
+**"Subscribed" means reachable, not known.** A record in `sportsSubs` can hold
+someone's choices without holding a push subscription — which is what a redeploy on the
+free tier leaves behind. The poller skips such a record, so nothing can ever be sent for
+it. `/sports/prefs` and `my-board`'s `knowsYou` used to answer "yes, I know you" for one
+all the same, which shut both of the paths that hand the subscription back: the app sat
+showing *updates are on*, in permanent silence, and only an explicit tap on **Turn on
+live updates** fixed it. Both now answer on `rec.subscription`, so the app repairs itself
+on the next board it loads. `/health` reports `withPush`, `active` and `leaguesWatched`
+so the three ways a server can go quiet are told apart at a glance.
+
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
 phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes
@@ -687,7 +697,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 128 checks, no network, about a second
+npm test        # the logic: 129 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

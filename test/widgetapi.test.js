@@ -127,3 +127,46 @@ test('each match carries a link back to itself', async () => {
   const { body } = await get('user=u1&' + mine);
   assert.match(body.matches[0].url, /^\/sports\.html\?i=401&m=soccer%2Feng\.1/);
 });
+
+/* Whether the server can actually reach a phone.
+
+   A record in sportsSubs can hold someone's choices without holding a push
+   subscription — after a redeploy wipes the disk, say. The poller skips such a
+   record, so no notification can ever be sent for it. If the app is told it is
+   subscribed anyway, both of the paths that would hand the subscription back
+   stay shut, and it sits showing "updates are on" in permanent silence. */
+test('a record with no push subscription is not called subscribed', async () => {
+  const app = express();
+  const subs = {
+    reachable: { subscription: { endpoint: 'https://push/a' }, prefs: { leagues: ['soccer/eng.1'] } },
+    // Choices kept, but nothing to send to.
+    orphan: { prefs: { leagues: ['soccer/eng.1'] } },
+  };
+  const svc = createSportsService({
+    store: { sportsSubs: subs },
+    persist: () => {},
+    discovery: {
+      competitions: async () => [], leaguesForTeams: async () => [],
+      scanLeagues: async () => [], fixtures: async () => [],
+    },
+    leagueEvents: async () => [football()],
+  });
+  svc.register(app);
+  const srv = http.createServer(app);
+  await new Promise(r => srv.listen(0, r));
+  const at = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const live = await (await fetch(at + '/sports/prefs?userId=reachable')).json();
+    assert.equal(live.subscribed, true);
+
+    const dead = await (await fetch(at + '/sports/prefs?userId=orphan')).json();
+    assert.equal(dead.subscribed, false, 'no subscription, not subscribed');
+    assert.deepEqual(dead.prefs.leagues, ['soccer/eng.1'], 'but the choices are still there');
+
+    // The board says the same, which is what makes the app hand its
+    // subscription back without anybody tapping anything.
+    const board = await (await fetch(at + '/sports/my-board?userId=orphan')).json();
+    assert.equal(board.knowsYou, false);
+    assert.equal(board.events.length, 1, 'and the board is still drawn from the kept choices');
+  } finally { await new Promise(r => srv.close(r)); }
+});
