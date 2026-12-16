@@ -772,12 +772,29 @@ function syncTz() {
   return false;
 }
 let saveTimer = null;
+/**
+ * Keep what you picked, here and on the server.
+ *
+ * The server is what polls, so a pick it never hears about is a pick that
+ * never alerts you. This used to give up without a word whenever the page
+ * thought it was not subscribed, and a pick made in that state stayed on the
+ * phone for good: the app looked right, the server followed nothing, and the
+ * silence was the only sign. So when the server does not know this phone,
+ * hand it the subscription and the picks together instead of dropping them.
+ */
 function savePrefs() {
   cachePrefs();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    if (!subscribed) return;
-    try { await post('/sports/prefs', { userId: uid, prefs }); } catch (_) {}
+    try {
+      if (subscribed) { await post('/sports/prefs', { userId: uid, prefs }); return; }
+      await registerPush();
+    } catch (_) {
+      // A record the server has forgotten answers 404 here. The subscription
+      // lives on the phone, so handing it over again both restores the record
+      // and carries the picks with it.
+      try { await registerPush(); } catch (_) { /* offline: the cache holds it */ }
+    }
   }, 450);
 }
 const followedTeams = () => [...(prefs.follow.cricket || []), ...(prefs.follow.football || [])];
