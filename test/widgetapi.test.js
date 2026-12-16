@@ -137,6 +137,7 @@ test('each match carries a link back to itself', async () => {
    stay shut, and it sits showing "updates are on" in permanent silence. */
 test('a record with no push subscription is not called subscribed', async () => {
   const app = express();
+  app.use(express.json());            // as the real server does
   const subs = {
     reachable: { subscription: { endpoint: 'https://push/a' }, prefs: { leagues: ['soccer/eng.1'] } },
     // Choices kept, but nothing to send to.
@@ -168,5 +169,96 @@ test('a record with no push subscription is not called subscribed', async () => 
     const board = await (await fetch(at + '/sports/my-board?userId=orphan')).json();
     assert.equal(board.knowsYou, false);
     assert.equal(board.events.length, 1, 'and the board is still drawn from the kept choices');
+  } finally { await new Promise(r => srv.close(r)); }
+});
+
+/* Saying hello must not erase what you follow.
+
+   Re-registering sends the phone's whole prefs object. A phone that has lost
+   its own copy sends empty lists, and spreading those over a good record wipes
+   it: the server then follows nothing, polls nothing and goes quiet, and the
+   phone cannot put it back because it has nothing to put. That is how a real
+   account went silent. */
+test('re-registering with an empty list does not wipe the stored follows', async () => {
+  const app = express();
+  app.use(express.json());            // as the real server does
+  const subs = {
+    u: {
+      subscription: { endpoint: 'https://push/old' },
+      prefs: {
+        leagues: ['soccer/eng.1', 'cricket/8828'],
+        follow: { football: ['359'], cricket: [] },
+        matches: [{ id: '401', league: 'soccer/eng.1' }],
+      },
+    },
+  };
+  const svc = createSportsService({
+    store: { sportsSubs: subs }, persist: () => {},
+    discovery: {
+      competitions: async () => [], leaguesForTeams: async () => [],
+      scanLeagues: async () => [], fixtures: async () => [],
+    },
+    leagueEvents: async () => [],
+  });
+  svc.register(app);
+  const srv = http.createServer(app);
+  await new Promise(r => srv.listen(0, r));
+  const at = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const res = await fetch(at + '/sports/subscribe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u',
+        subscription: { endpoint: 'https://push/new' },
+        prefs: { leagues: [], follow: { football: [], cricket: [] }, matches: [], digestMinutes: 15 },
+      }),
+    });
+    const body = await res.json();
+    assert.deepEqual(body.prefs.leagues, ['soccer/eng.1', 'cricket/8828'], 'competitions kept');
+    assert.deepEqual(body.prefs.follow.football, ['359'], 'teams kept');
+    assert.equal(body.prefs.matches.length, 1, 'single matches kept');
+    // Everything else the phone sent is still taken, and so is the new endpoint.
+    assert.equal(body.prefs.digestMinutes, 15, 'other settings still come from the phone');
+    assert.equal(subs.u.subscription.endpoint, 'https://push/new');
+  } finally { await new Promise(r => srv.close(r)); }
+});
+
+test('a real change to what you follow still goes through', async () => {
+  // The guard must only catch an empty list, never a deliberate edit.
+  const app = express();
+  app.use(express.json());            // as the real server does
+  const subs = { u: { subscription: { endpoint: 'https://push/a' }, prefs: { leagues: ['soccer/eng.1'] } } };
+  const svc = createSportsService({
+    store: { sportsSubs: subs }, persist: () => {},
+    discovery: {
+      competitions: async () => [], leaguesForTeams: async () => [],
+      scanLeagues: async () => [], fixtures: async () => [],
+    },
+    leagueEvents: async () => [],
+  });
+  svc.register(app);
+  const srv = http.createServer(app);
+  await new Promise(r => srv.listen(0, r));
+  const at = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    const res = await fetch(at + '/sports/subscribe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u',
+        subscription: { endpoint: 'https://push/a' },
+        prefs: { leagues: ['cricket/8828'] },
+      }),
+    });
+    assert.deepEqual((await res.json()).prefs.leagues, ['cricket/8828']);
+
+    // And clearing one on purpose, which goes through /sports/prefs, still works.
+    const cleared = await fetch(at + '/sports/prefs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ userId: 'u', prefs: { leagues: [] } }),
+    });
+    assert.deepEqual((await cleared.json()).prefs.leagues, [], 'the app can still empty it');
   } finally { await new Promise(r => srv.close(r)); }
 });

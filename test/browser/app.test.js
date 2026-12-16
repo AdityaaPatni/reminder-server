@@ -291,6 +291,53 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     } finally { await local.stop(); }
   });
 
+  test('lost follows come back from the board the phone already has', async () => {
+    // Silence is what losing your follows looks like: nothing is polled, so
+    // nothing ever alerts you, and the app itself looks perfectly well. The
+    // last board this phone drew names the competitions it came from.
+    const { ctx, page, errors } = await open();
+    // seed() follows the Premier League by default; this phone follows nothing.
+    await seed(page, { leagues: [] }, {          // no follows, but a board
+      at: new Date().toISOString(),
+      events: [
+        match({ id: 'x', league: 'soccer/eng.1' }),
+        match({ id: 'y', league: 'cricket/24286', sport: 'cricket' }),
+        match({ id: 'z', league: 'soccer/eng.1' }),
+      ],
+    });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => {
+      const p = JSON.parse(localStorage.getItem('sportsPrefs') || '{}');
+      return (p.leagues || []).length > 0;
+    }, null, { timeout: 15000 });
+
+    const back = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sportsPrefs')).leagues);
+    assert.deepEqual(back.sort(), ['cricket/24286', 'soccer/eng.1'],
+      'each competition once, from the matches it had');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('following nothing is said out loud, not left looking fine', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: [] });            // nothing followed, no board either
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.tabbar button[data-view="alerts"][aria-selected]');
+    await page.click('.tabbar button[data-view="alerts"]');
+    await page.waitForSelector('#nothingPanel:not([hidden])');
+
+    const said = (await page.textContent('#nothingPanel')).replace(/\s+/g, ' ');
+    assert.match(said, /nothing for an alert to be about/i);
+    // The switches below are beside the point until something is followed.
+    assert.equal(await page.isHidden('#pushPanel'), true);
+
+    await page.click('#goFollow');
+    await page.waitForSelector('#v-follow:not([hidden])');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('the icon badge counts matches that are on, not alerts unread', async () => {
     let live = 2;
     const local = await serve({

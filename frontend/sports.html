@@ -528,6 +528,14 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <div id="alertLog"></div>
       </div>
 
+      <div class="panel" id="nothingPanel" hidden>
+        <h2>Nothing is being watched</h2>
+        <p class="sub">You follow no teams and no tournaments, so there is nothing for an
+          alert to be about — notifications being on makes no difference until something
+          is followed.</p>
+        <button class="btn" id="goFollow">Pick what to follow</button>
+      </div>
+
       <div class="panel" id="pushPanel">
         <h2>Notifications</h2>
         <p class="sub" id="pushNote">Turn this on once. Alerts then arrive with the app closed, swiped away or force quit.</p>
@@ -703,6 +711,8 @@ let prefs = {
 const BLANK_PREFS = JSON.parse(JSON.stringify(prefs));
 const teamNames = {};
 let catalog = [], subscribed = false, reg = null;
+// How many competitions were put back from the last board, if any.
+let recovered = 0;
 let view = 'scores', sportFilter = 'all';
 let events = [], boardAt = null, boardErr = null, loadingBoard = true, offline = false;
 // What the server says about itself: whether it is reaching ESPN, and
@@ -2019,6 +2029,11 @@ function fillSw(host, sport, defs) {
 }
 function renderAlerts() {
   renderAlertLog();
+  // Following nothing is the one state where every switch on this page is
+  // beside the point, and it used to look identical to working.
+  const empty = followsNothing();
+  $('#nothingPanel').hidden = !empty;
+  $('#pushPanel').hidden = empty;
   const have = followedSports();
   $('[data-alerts="football"]').hidden = !have.has('football');
   $('[data-alerts="cricket"]').hidden = !have.has('cricket');
@@ -2312,6 +2327,8 @@ function renderWidgetPanel() {
   const box = $('#widgetCode');
   if (box) box.value = uid;
 }
+
+$('#goFollow').onclick = () => setView('follow');
 
 $('#copyCode').onclick = async () => {
   $('#widgetCode').value = uid;
@@ -2613,6 +2630,20 @@ function applyTheme(t) {
       boardAt = cb.at; loadingBoard = false;
       bootBoard = { at: cb.at, events };
     }
+    // Follows have gone missing before — wiped on the server, or lost with the
+    // phone's own storage — and the symptom is silence: nothing is polled, so
+    // nothing ever alerts you, and the app looks fine. The last board this
+    // phone drew names the competitions it was drawn from, so when the follow
+    // list is empty and that board is not, put them back rather than leaving
+    // someone to remember what they had picked.
+    if (followsNothing() && events.length) {
+      const back = [...new Set(events.map(e => e.league).filter(Boolean))];
+      if (back.length) {
+        prefs.leagues = back;
+        cachePrefs();
+        recovered = back.length;
+      }
+    }
   } catch (_) {}
 
   setView('scores');
@@ -2653,6 +2684,11 @@ function applyTheme(t) {
   // loadBoard below sets the badge from whatever it finds.
   syncSportSeg(); syncHeaderSub();
   await loadBoard();
+  if (recovered) {
+    toast(recovered + (recovered === 1 ? ' competition was' : ' competitions were') +
+      ' restored from your last board.');
+    savePrefs();
+  }
   openFromLink();
   setInterval(() => { if (!document.hidden && view === 'scores') loadBoard(); }, 30000);
 })();

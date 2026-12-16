@@ -308,6 +308,19 @@ live updates** fixed it. Both now answer on `rec.subscription`, so the app repai
 on the next board it loads. `/health` reports `withPush`, `active` and `leaguesWatched`
 so the three ways a server can go quiet are told apart at a glance.
 
+**Saying hello cannot erase what you follow.** Re-registering sends the phone's whole
+prefs object, and a phone that has lost its own copy sends empty lists — which used to
+spread straight over a good record. The server then followed nothing, polled nothing and
+went silent, and the phone could not put it back because it had nothing to put. An empty
+list arriving at `/sports/subscribe` now leaves the stored one alone; emptying a list on
+purpose goes through `/sports/prefs`, which still does exactly what it is told.
+
+Two things catch it if it happens anyway. The app rebuilds its follows from the last
+board it drew — those matches name the competitions they came from — so nobody has to
+remember what they had picked. And following nothing now says so on the Alerts tab,
+where every switch is beside the point until something is followed, instead of looking
+exactly like working.
+
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
 phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes
@@ -697,7 +710,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 130 checks, no network, about a second
+npm test        # the logic: 132 checks, no network, about a second
 npm run test:ui # the same app in a real browser, also no network
 ```
 

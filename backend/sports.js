@@ -1089,6 +1089,39 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       } catch (e) { res.status(404).json({ ok: false, error: e.message }); }
     });
 
+    /**
+     * Merge what a phone sent over what is stored, without letting it erase
+     * what it follows.
+     *
+     * Re-registering sends the phone's whole prefs object, and a phone that
+     * has lost its own copy sends empty lists. Spreading that over a good
+     * record wipes it: the server then follows nothing, polls nothing and goes
+     * silent, and the phone cannot put it back because it has nothing to put.
+     * Clearing a follow list is something you do in the app, through
+     * /sports/prefs, one change at a time — never a side effect of saying
+     * hello. So an empty list from a registration leaves the stored one alone.
+     */
+    function keepFollows(stored, sent) {
+      const was = stored || {};
+      const now = { ...was, ...(sent || {}) };
+      if (!(sent && (sent.leagues || []).length) && (was.leagues || []).length) {
+        now.leagues = was.leagues;
+      }
+      const sentTeams = (sent || {}).follow || {};
+      const wasTeams = was.follow || {};
+      const follow = { ...wasTeams, ...sentTeams };
+      for (const sport of ['football', 'cricket']) {
+        if (!(sentTeams[sport] || []).length && (wasTeams[sport] || []).length) {
+          follow[sport] = wasTeams[sport];
+        }
+      }
+      now.follow = follow;
+      if (!((sent || {}).matches || []).length && (was.matches || []).length) {
+        now.matches = was.matches;
+      }
+      return now;
+    }
+
     app.post('/sports/subscribe', (req, res) => {
       const { userId, subscription, prefs } = req.body || {};
       if (!userId || !subscription) return res.status(400).json({ error: 'missing fields' });
@@ -1096,7 +1129,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       store.sportsSubs[userId] = {
         ...existing,
         subscription,
-        prefs: migratePrefs({ ...(existing.prefs || {}), ...(prefs || {}) }),
+        prefs: migratePrefs(keepFollows(existing.prefs, prefs)),
       };
       persist();
       res.json({ ok: true, prefs: store.sportsSubs[userId].prefs });
