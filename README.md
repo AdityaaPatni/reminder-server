@@ -646,6 +646,36 @@ from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
+**A row keeps the team its name.** ESPN writes a cricket score as
+`205/8 (20 ov, target 224)` — three facts in one cell, 185px of a 361px row.
+That left 70px for the team, so `Sydney Thunder` wrapped onto two lines, the
+two sides of the match came out different heights, and each crest sat level
+with the wrong line. The score itself never gives way: it is what the row is
+for. The aside does. While a match is on the overs stay and the chase target
+goes, because the line above already says `Thunder need 24 runs`; once it is
+over the whole aside goes, because that line now says `Strikers won by 18
+runs`. `.side` also carries a `min-height`, so a name that does wrap cannot
+pull its crest out of line.
+
+**Nobody is batting once the match is over.** ESPN leaves `isBatting` set on
+whichever innings happened to come last, so a finished match kept a live green
+dot beside the side that had lost. `normalizeEvent` now only sets it while the
+match is actually live, and the board and the widget both read it from there.
+
+**Words, not initials.** The match sheet said `LIV v TOT` in a header with
+room for `Liverpool v Spurs`, and the form panel said `LIV` in a column with
+140pt of space beside it. Both use the short name a team is known by, with an
+ellipsis rule behind them for the few that are still too long.
+
+**One detent.** The sheet was sized to whatever its tab held, so moving from
+Table, which is twenty rows, to an empty "team news is not out yet" threw it
+most of the way down the screen and back again. It is one height now, and the
+body scrolls inside it.
+
+**44pt under every icon.** A 34px circle is the right size to look at and the
+wrong size to hit. The refresh, bell, close and dismiss buttons keep their
+artwork and carry an invisible 44pt hit area, which is what Apple asks for.
+
 **Spacing.** Every gap, padding and margin on the page comes from one scale —
 2, 4, 6, 8, 12, 16, 20, 24, 32 — and three names carry the structure:
 
@@ -782,7 +812,7 @@ opening from the Home Screen never flashes white.
 
 ```
 npm test        # the logic: 142 checks, no network, about a second
-npm run test:ui # the same app in a real browser, also no network
+npm run test:ui # the same app in a real browser, 17 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what

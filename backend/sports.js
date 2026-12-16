@@ -312,6 +312,8 @@ function normalizeEvent(leagueId, ev) {
   const st = comp.status || ev.status || {};
   const type = st.type || {};
 
+  const live = (type.state || 'pre') === 'in';
+
   const teams = (comp.competitors || []).map(c => {
     const t = c.team || {};
     const lines = Array.isArray(c.linescores) ? c.linescores : [];
@@ -330,7 +332,10 @@ function normalizeEvent(leagueId, ev) {
       home: c.homeAway === 'home',
       score: c.score === undefined || c.score === null ? '' : String(c.score).trim(),
       wickets: cur && cur.isBatting ? Number(cur.wickets || 0) : null,
-      batting: !!(cur && cur.isBatting),
+      // ESPN leaves isBatting set on whichever innings came last, so a
+      // finished match reported a side as still at the crease and the board
+      // drew it a live green dot beside the team that had lost.
+      batting: live && !!(cur && cur.isBatting),
     };
   });
 
@@ -1491,13 +1496,15 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       // before anyone kicks anything. On a tile with no other context that
       // reads as a goalless draw in progress, so a match that has not started
       // carries no score at all.
-      const side = (t, started) => ({
+      const side = (t, started, live) => ({
         abbr: t.abbr || '?',
         name: t.name || t.abbr || '?',
         score: !started || t.score === '' || t.score === undefined || t.score === null
           ? '' : String(t.score),
         logo: t.logo || '',
-        batting: !!t.batting,
+        // ESPN leaves isBatting set on whichever innings came last, so a
+        // finished match would keep a side marked as still at the crease.
+        batting: !!t.batting && !!live,
       });
 
       const matches = board.mine.slice(0, n).map(ev => {
@@ -1517,8 +1524,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             : ev.state === 'post' ? (ev.detail || 'Final')
               : (ev.date || ''),
           note: ev.state === 'pre' ? (ev.title || '') : (ev.summary || ev.title || ''),
-          a: side(a || {}, started),
-          b: side(b || {}, started),
+          a: side(a || {}, started, ev.state === 'in'),
+          b: side(b || {}, started, ev.state === 'in'),
           url: matchUrl(ev),
         };
       });

@@ -55,6 +55,20 @@ const match = (over = {}) => ({
   ...over,
 });
 
+/** A cricket match, the shape the board actually receives one in. */
+const cricketMatch = (over = {}) => ({
+  id: '9001', league: 'cricket/8044', leagueLabel: 'Big Bash League', sport: 'cricket',
+  venue: 'Manuka Oval, Canberra \u00b7 Australia',
+  state: 'in', date: new Date().toISOString(), desc: '', detail: 'Live', clock: '',
+  period: 2, summary: 'Thunder need 24 runs', line: 'Sydney Thunder 205/8',
+  fixture: 'Sydney Thunder v Adelaide Strikers', name: 'Sydney Thunder v Adelaide Strikers',
+  teams: [
+    { id: '1', name: 'Sydney Thunder', short: 'ST', abbr: 'ST', score: '205/8 (20 ov, target 224)', wickets: 8, batting: true, home: true, logo: '' },
+    { id: '2', name: 'Adelaide Strikers', short: 'AS', abbr: 'AS', score: '223/3', wickets: 3, batting: false, home: false, logo: '' },
+  ],
+  ...over,
+});
+
 const LEAGUES = {
   leagues: [
     { id: 'soccer/eng.1', group: 'Football', label: 'Premier League' },
@@ -79,4 +93,4 @@ function playwright() {
   try { return require('playwright'); } catch (_) { return null; }
 }
 
-module.exports = { serve, match, LEAGUES, seed, playwright };
+module.exports = { serve, match, cricketMatch, LEAGUES, seed, playwright };

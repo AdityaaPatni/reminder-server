@@ -491,6 +491,8 @@ const statOf = (stats, ...names) => {
 const teamBits = t => ({
   id: String((t || {}).id || ''),
   name: (t || {}).displayName || (t || {}).name || '',
+  // "Spurs" rather than "TOT" where a panel has room for a word.
+  short: (t || {}).shortDisplayName || (t || {}).abbreviation || '',
   abbr: (t || {}).abbreviation || (t || {}).shortDisplayName || '',
   logo: (((t || {}).logos || [])[0] || {}).href || (t || {}).logo || ((t || {}).flag || {}).href || '',
 });

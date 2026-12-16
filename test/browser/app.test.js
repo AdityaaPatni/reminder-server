@@ -2,21 +2,24 @@
 /* The four things that only exist in a browser: opening with no signal, the
    catch-up strip, the record of alerts the worker keeps, and whether anything
    on the page actually lines up. */
-const { test, before, after, describe } = require('node:test');
+const { test, before, after, afterEach, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { serve, match, LEAGUES, seed, playwright } = require('./harness.js');
+const { serve, match, cricketMatch, LEAGUES, seed, playwright } = require('./harness.js');
 
 const pw = playwright();
 const H = 3600 * 1000;
 
 describe('the app in a browser', { skip: pw ? false : 'playwright is not installed' }, () => {
   let site, browser;
+  // Set by a test that needs a board of its own; cleared after each.
+  let board = null;
+  afterEach(() => { board = null; });
 
   before(async () => {
     site = await serve({
       '/sports/leagues': LEAGUES,
       '/sports/prefs': { subscribed: false, prefs: {} },
-      '/sports/my-board': () => ({ events: [match()], at: new Date().toISOString() }),
+      '/sports/my-board': () => board || { events: [match()], at: new Date().toISOString() },
     });
     browser = await pw.chromium.launch();
   });
@@ -459,6 +462,95 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.waitForSelector('.mrow');
     const line = await page.textContent('.mrow .mvenue');
     assert.equal(line.trim(), 'Emirates Stadium \u00b7 London, England');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a cricket row leaves the team its name', async () => {
+    // "205/8 (20 ov, target 224)" took 185px of a 361px row, so "Sydney
+    // Thunder" wrapped onto two lines and its crest ended up level with the
+    // wrong one. The target is in the line above either way.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    board = { events: [cricketMatch()], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    const rows = await page.$$eval('.side', ss => ss.map(s => {
+      const nm = s.querySelector('.nm'), sc = s.querySelector('.sc');
+      const lh = parseFloat(getComputedStyle(nm).lineHeight) || 20;
+      return {
+        name: nm.textContent.trim(),
+        lines: Math.round(nm.getBoundingClientRect().height / lh),
+        score: sc ? sc.textContent.replace(/\s+/g, ' ').trim() : '',
+        top: Math.round(s.getBoundingClientRect().top),
+        height: Math.round(s.getBoundingClientRect().height),
+      };
+    }));
+    assert.equal(rows.length, 2);
+    for (const r of rows) assert.equal(r.lines, 1, `"${r.name}" on one line`);
+    assert.equal(rows[0].height, rows[1].height, 'both rows the same height');
+    // Live: the overs stay, the chase target goes.
+    assert.equal(rows[0].score, '205/8 (20 ov)');
+    assert.equal(rows[1].score, '223/3');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('nobody is batting once the match is over', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    // ESPN leaves isBatting set on the innings that came last.
+    board = {
+      events: [cricketMatch({ state: 'post', detail: 'Final', summary: 'Strikers won by 18 runs' })],
+      at: new Date().toISOString(),
+    };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    assert.equal(await page.locator('.bat').count(), 0, 'no live dot on a finished match');
+    // And the overs go with it: the result line has already said everything.
+    const scores = await page.$$eval('.sc', ss => ss.map(s => s.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(scores, ['205/8', '223/3']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the match sheet stays put when you change tab', async () => {
+    // It was sized to whatever the tab held, so moving from Table, which is
+    // twenty rows, to an empty "team news is not out yet" threw the sheet
+    // most of the way down the screen and back again.
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    board = { events: [match({ state: 'pre', detail: '', clock: '' })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.locator('.mrow').first().click();
+    await page.waitForTimeout(900);
+
+    const tops = [];
+    for (const name of ['Preview', 'Line-ups', 'Table']) {
+      const tab = page.locator('#sheetSeg button').filter({ hasText: name });
+      if (!(await tab.count())) continue;
+      await tab.first().click();
+      await page.waitForTimeout(500);
+      tops.push(Math.round(await page.evaluate(() => document.querySelector('.sheet').getBoundingClientRect().top)));
+    }
+    assert.ok(tops.length >= 2, 'the sheet has tabs to switch between');
+    assert.equal(new Set(tops).size, 1, 'one height, whatever the tab holds: ' + tops.join(', '));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the controls you tap with a thumb are 44pt', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    const small = await page.$$eval('.iconbtn, .close, .away .x', bs => bs.map(el => {
+      const a = getComputedStyle(el, '::after');
+      return { w: parseFloat(a.width), h: parseFloat(a.height), label: el.getAttribute('aria-label') || '' };
+    }).filter(x => !(x.w >= 44 && x.h >= 44)));
+    assert.deepEqual(small, [], 'every icon button has a 44pt hit area');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
