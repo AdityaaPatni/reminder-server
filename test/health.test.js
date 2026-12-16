@@ -87,3 +87,28 @@ test('a dead subscription is not counted as a delivery failure', async () => {
   health.sendFailures = Math.max(0, health.sendFailures - 1);
   assert.equal(svc.status().sendFailures, 0);
 });
+
+test('health tells a record apart from a phone that will be sent anything', () => {
+  // "One subscriber" counts records. A record with no push subscription, one
+  // with updates switched off, and one following nothing all look identical
+  // from that number, and each makes the server silent for a different
+  // reason, so each has to be visible on its own.
+  const svc = service({
+    noPush: { prefs: { leagues: ['soccer/eng.1'] } },
+    off: { subscription: { endpoint: 'https://push/b' }, prefs: { enabled: false, leagues: ['soccer/eng.1'] } },
+    ready: { subscription: { endpoint: 'https://push/c' }, prefs: { leagues: ['soccer/eng.1'] } },
+  });
+  const s = svc.status();
+  assert.equal(s.withPush, 2, 'two records carry a push subscription');
+  assert.equal(s.active, 1, 'only one of those has updates switched on');
+});
+
+test('a silent server says whether it has anything to watch', () => {
+  const svc = service({ a: { subscription: { endpoint: 'https://push/a' }, prefs: {} } });
+  svc.__health.nothingToPoll = true;
+  svc.__health.leaguesWatched = 0;
+  assert.equal(svc.status().leaguesWatched, 0, 'nothing followed, nothing polled');
+  svc.__health.nothingToPoll = false;
+  svc.__health.leaguesWatched = 4;
+  assert.equal(svc.status().leaguesWatched, 4);
+});

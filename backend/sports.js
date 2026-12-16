@@ -603,6 +603,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     lastSendError: null,
     sendFailures: 0,         // consecutive, across everyone
     nothingToPoll: false,    // no subscriber follows anything
+    leaguesWatched: 0,       // competitions the last poll actually asked about
   };
 
   let lastLiveCount = 0;
@@ -825,10 +826,12 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         // Nobody follows anything, so there is nothing to ask ESPN for. That is
         // an idle server, not a broken one, and it must not raise the flag.
         lastLiveCount = lastKeenCount = 0;
+        health.leaguesWatched = 0;
         health.nothingToPoll = true;
         return { live: 0 };
       }
       health.nothingToPoll = false;
+      health.leaguesWatched = leagues.length;
 
       const byLeague = {};
       for (const leagueId of leagues) {
@@ -1482,6 +1485,14 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       sendError: health.lastSendError,
       feedOk: feedOk(),
       nothingToPoll: health.nothingToPoll,
+      // "One subscriber" is a count of records, which is not the same as one
+      // phone that will actually be sent anything. These three say where a
+      // silent server has stopped: a record with no push subscription, a
+      // subscription with updates switched off, or an account following
+      // nothing. Counts only — whose, and what they follow, stays private.
+      withPush: Object.values(store.sportsSubs).filter(r => r && r.subscription).length,
+      active: activeSubs().length,
+      leaguesWatched: health.leaguesWatched,
     }),
     __health: health,
     __onBoard: onBoard, __notifies: notifies,
