@@ -1,3 +1,10 @@
 # Installed at the root only to run the tests; the server's own dependencies
 # live in backend/ and are installed there.
 node_modules/
+
+# The face the game at frontend/hit/ draws. This repo is public, so a photo of
+# a real person is not committed here: it would be in the history for good and
+# served to anyone. The game falls back to a drawn cartoon when it is absent,
+# and anyone can set their own face from the camera roll, which stays in that
+# phone's localStorage. Ask before changing this.
+frontend/hit/aditya.jpg
