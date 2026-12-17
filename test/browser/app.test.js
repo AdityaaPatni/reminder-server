@@ -541,6 +541,44 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('the sheet names the sides as fully as the header will hold', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const cases = [
+      // Whole names, where they fit — and on a phone most of them do.
+      [[{ name: 'Arsenal', short: 'Arsenal', abbr: 'ARS' },
+        { name: 'Chelsea', short: 'Chelsea', abbr: 'CHE' }], 'Arsenal v Chelsea'],
+      // Too long whole: the words they are known by. ESPN's short name is an
+      // initialism for these, so the word comes from the end of the full name.
+      [[{ name: 'Melbourne Stars', short: 'MS', abbr: 'MS' },
+        { name: 'Adelaide Strikers', short: 'AS', abbr: 'AS' }], 'Stars v Strikers'],
+      [[{ name: 'Royal Challengers Bengaluru', short: 'RCB', abbr: 'RCB' },
+        { name: 'Kolkata Knight Riders', short: 'KKR', abbr: 'KKR' }], 'Bengaluru v Riders'],
+      // Those words collide, so initials: "Warriors v Warriors" names neither.
+      [[{ name: 'Arunachal Pradesh Warriors', short: 'AP', abbr: 'AP' },
+        { name: 'Madhya Pradesh Warriors', short: 'MP', abbr: 'MP' }], 'AP v MP'],
+    ];
+    for (const [teams, want] of cases) {
+      board = {
+        events: [match({ teams: teams.map((t, i) => ({ ...t, id: String(i), score: '0', wickets: null, home: i === 0, logo: '' })) })],
+        at: new Date().toISOString(),
+      };
+      await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      await page.locator('.mrow').first().click();
+      await page.waitForTimeout(700);
+      assert.equal((await page.locator('#sheetTitle').textContent()).trim(), want);
+      // And whatever it chose, the header is not clipping it.
+      const clipped = await page.evaluate(() => {
+        const h = document.querySelector('#sheetTitle');
+        return h.scrollWidth > h.clientWidth;
+      });
+      assert.equal(clipped, false, 'the chosen title fits: ' + want);
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('the controls you tap with a thumb are 44pt', async () => {
     const { ctx, page, errors } = await open();
     await seed(page, {});

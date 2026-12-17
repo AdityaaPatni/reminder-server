@@ -663,9 +663,24 @@ dot beside the side that had lost. `normalizeEvent` now only sets it while the
 match is actually live, and the board and the widget both read it from there.
 
 **Words, not initials.** The match sheet said `LIV v TOT` in a header with
-room for `Liverpool v Spurs`, and the form panel said `LIV` in a column with
-140pt of space beside it. Both use the short name a team is known by, with an
-ellipsis rule behind them for the few that are still too long.
+room for `Liverpool v Tottenham Hotspur`, and the form panel said `LIV` in a
+column with 140pt of space beside it.
+
+`setSheetTitle()` now names the sides as fully as the header will hold, and
+asks the browser which that is rather than guessing from a character count —
+the answer depends on the font, the text size the phone is set to, how wide
+the phone is, and whether the bell is showing, which it is only for a match
+you can still be alerted about. Whole names first. Then the word a side is
+known by: ESPN's short name, which is a word for most football clubs
+(`Spurs`, `Man City`) but an initialism for cricket (`MS`, `AS`) — and where
+it is initials the last word of the full name says more and costs nothing, so
+`Melbourne Stars v Adelaide Strikers` becomes `Stars v Strikers`. Then
+initials, which is all that is left for a pair like Arunachal Pradesh and
+Madhya Pradesh: their last words are the same word, and `Pradesh v Pradesh`
+names neither of them.
+
+The title is chosen again whenever the bell appears or disappears, because
+that is what decides how much of the header is left.
 
 **One detent.** The sheet was sized to whatever its tab held, so moving from
 Table, which is twenty rows, to an empty "team news is not out yet" threw it
@@ -812,7 +827,7 @@ opening from the Home Screen never flashes white.
 
 ```
 npm test        # the logic: 142 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 17 checks, also no network
+npm run test:ui # the same app in a real browser, 18 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what

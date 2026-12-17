@@ -1039,6 +1039,54 @@ function sideRow(e, t) {
     (batting ? '<span class="bat" title="batting"></span>' : '') + score + '</div>';
 }
 
+/**
+ * The word a side is known by.
+ *
+ * ESPN's short name is a word for most football clubs ("Spurs", "Man United")
+ * but an initialism for cricket ("MS", "AS"). Where it is initials, the last
+ * word of the full name says more and costs nothing: Melbourne Stars are the
+ * Stars, Adelaide Strikers the Strikers. A one-word name is that word.
+ */
+function teamWord(t) {
+  const short = String((t || {}).short || (t || {}).abbr || '').trim();
+  const full = String((t || {}).name || '').trim();
+  if (short.length > 3 || !full) return short || full;
+  const parts = full.split(/\s+/);
+  return parts.length > 1 ? parts[parts.length - 1] : full;
+}
+
+/**
+ * Name the match in the sheet's header, as fully as the header will hold.
+ *
+ * Whole names first — "Arsenal v Chelsea" fits and reads best. Then the words
+ * the sides are known by, which is how "Melbourne Stars v Adelaide Strikers"
+ * becomes "Stars v Strikers". Then initials, which is all that is left for a
+ * pair like Arunachal Pradesh and Madhya Pradesh: their last words are the
+ * same word, and "Pradesh v Pradesh" names neither of them.
+ *
+ * Which one fits is asked of the browser rather than guessed at from a
+ * character count, because the answer depends on the font, the text size the
+ * phone is set to, and how wide the phone is.
+ */
+function setSheetTitle(e) {
+  const h = $('#sheetTitle');
+  const teams = e.teams || [];
+  const join = f => teams.map(f).filter(Boolean).join(' v ');
+  const words = teams.map(teamWord);
+  const tries = [
+    join(t => t.name || t.abbr),
+    new Set(words).size === words.length ? words.join(' v ') : '',
+    join(t => t.abbr || t.short),
+    e.name || '',
+  ].filter(Boolean);
+  for (const t of tries) {
+    h.textContent = t;
+    // The header clips with an ellipsis, so this is the browser saying so.
+    if (h.scrollWidth <= h.clientWidth) return;
+  }
+  h.textContent = tries[tries.length - 1] || '';
+}
+
 function pushCard() {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window;
   if (supported && subscribed && prefs.enabled !== false && Notification.permission === 'granted') return null;
@@ -1447,10 +1495,7 @@ function openMatch(e, pre) {
   openEvent = pre ? { ...e, ...pre.event } : e;
   openDetail = pre || null;
   sheetTab = tabsFor(openEvent)[0];
-  // "Liverpool v Tottenham", not "LIV v TOT". The header has room, and the
-  // name is the thing you came to read; the rule below trims it if it has not.
-  $('#sheetTitle').textContent =
-    (e.teams || []).map(t => t.short || t.abbr).join(' v ') || e.name;
+  setSheetTitle(e);
   $('#sheetBody').innerHTML = pre ? '' : skel();
   showSheet(true);
   drawSheet(openEvent, openDetail);
@@ -1807,6 +1852,10 @@ function syncBell(e) {
   b.setAttribute('aria-pressed', String(on));
   b.setAttribute('aria-label', on ? 'Stop alerts for this match' : 'Alert me about this match');
   b.onclick = () => toggleMatchFollow(e);
+  // The bell is what decides how much of the header is left for the name, and
+  // it can come and go while the sheet is open — a live match ends, or you
+  // take it off the list — so the title is chosen again each time it moves.
+  setSheetTitle(e);
 }
 
 function toggleMatchFollow(e) {
