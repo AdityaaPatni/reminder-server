@@ -88,3 +88,10 @@ test('a switched-off moment is not pushed', () => {
   const p = noPrefs({ leagues: ['soccer/eng.1'], football: { goal: false } });
   assert.equal(svc.__wants ? svc.__wants(p, football(), { kind: 'goal' }) : false, false);
 });
+
+test("turning kick-off off also silences the reminder before it", () => {
+  const on = noPrefs({ leagues: ['soccer/eng.1'] });
+  const off = noPrefs({ leagues: ['soccer/eng.1'], football: { start: false } });
+  assert.equal(svc.__wants(on, football(), { kind: 'soon' }), true);
+  assert.equal(svc.__wants(off, football(), { kind: 'soon' }), false);
+});

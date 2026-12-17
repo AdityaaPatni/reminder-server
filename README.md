@@ -171,6 +171,30 @@ The rules behind that:
   poll goes in the body underneath.
 - **Every line fits on one row.** See below.
 
+#### Before it starts
+
+Fifteen minutes before the first ball there is a reminder, with no score in it
+because there is nothing to score yet:
+
+```
+⏰ Everton v Fleetwood Town
+Kick-off in 15 min
+Carabao Cup
+```
+
+It is the same three facts a native app puts on your lock screen as a live
+card — the two sides, when it starts, which competition — which is as close as
+a web app can get: the Dynamic Island and those persistent lock-screen cards are
+Live Activities, and iOS only lets a native app with a widget extension create
+one. There is no web API for it, in any browser on the phone.
+
+Cricket says "Play starts in 15 min". The reminder has no switch of its own: it
+belongs to whoever asked to hear about kick-off, so turning **Kick-off** off in
+Alerts silences both. It goes out once per match — the poller sees a fixture
+sitting in that window several times over — and it carries a short delivery
+deadline, because a reminder that arrives after kick-off is worse than no
+reminder. A kick-off ESPN has quietly let slip past does not produce one at all.
+
 #### One row a line
 
 A body line that wraps turns a tidy alert into a paragraph with one orphaned word
@@ -826,7 +850,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 142 checks, no network, about a second
+npm test        # the logic: 148 checks, no network, about a second
 npm run test:ui # the same app in a real browser, 18 checks, also no network
 ```
 

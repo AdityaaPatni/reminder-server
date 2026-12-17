@@ -107,7 +107,7 @@ const CRICKET_KINDS = ['start', 'wicket', 'batterMilestone', 'teamMilestone', 'b
 // the notification title; the rest go in a second, quieter one.
 const PRIORITY = {
   goal: 100, red: 90, final: 85, wicket: 80, batterMilestone: 70, bowlerMilestone: 65,
-  teamMilestone: 60, other: 55, lead: 52, start: 50, innings: 45, sub: 40, break: 35,
+  teamMilestone: 60, other: 55, lead: 52, start: 50, soon: 48, innings: 45, sub: 40, break: 35,
   boundary: 20, yellow: 15,
 };
 
@@ -118,6 +118,9 @@ const SHEET_TAB = {
   batterMilestone: 'card', bowlerMilestone: 'card', teamMilestone: 'card', final: 'card',
 };
 function tabFor(ev, kind) {
+  // Nothing has happened yet, so the only tab with anything in it is the one
+  // that says who is playing and where.
+  if (ev.state === 'pre') return 'preview';
   if (ev.sport === 'cricket') return SHEET_TAB[kind] || 'comm';
   return 'timeline';
 }
@@ -132,7 +135,9 @@ const URGENT = new Set(['goal', 'red', 'final', 'wicket', 'lead', 'start']);
 const LOWKEY = new Set(['yellow', 'boundary', 'sub']);
 const deliveryFor = kind => ({
   urgency: URGENT.has(kind) ? 'high' : 'normal',
-  TTL: kind === 'final' ? 3600 : URGENT.has(kind) ? 900 : 600,
+  // A reminder that the match is about to start is worthless once it has, so
+  // it is the one update better dropped than delivered late.
+  TTL: kind === 'final' ? 3600 : kind === 'soon' ? 300 : URGENT.has(kind) ? 900 : 600,
 });
 // Topic lets the push service replace an update for this match that it has not
 // managed to deliver yet, rather than queue both and buzz twice.
@@ -402,6 +407,9 @@ function scoreline(ev, { full = false, short = false } = {}) {
   }
   const home = t.find(x => x.home) || t[0];
   const away = t.find(x => !x.home) || t[1];
+  // Nobody has scored, so "0–0" reads as a goalless draw rather than as a
+  // match still to be played.
+  if (ev.state === 'pre') return `${who(home)} v ${who(away)}`;
   // An en dash. A score is a span between two numbers, not a hyphenated word,
   // and the difference is visible at a glance on a lock screen.
   return `${who(home)} ${home.score || 0}–${away.score || 0} ${who(away)}`;
@@ -431,7 +439,7 @@ const nameAndTeam = (player, team) =>
 // lands on first; the lines underneath are read, not scanned.
 const KIND_EMOJI = {
   goal: '⚽', red: '🟥', yellow: '🟨', sub: '🔄',
-  start: '🔴', break: '⏸', final: '🏁', other: '⚠️',
+  start: '🔴', soon: '⏰', break: '⏸', final: '🏁', other: '⚠️',
   lead: '📈', wicket: '🏏', innings: '🏏',
   boundary: '🏏', teamMilestone: '🏏',
   batterMilestone: '💯', bowlerMilestone: '🎯',
@@ -568,7 +576,7 @@ function compose(ev, ranked) {
   const lines = ranked.slice(0, 3).map(alertLine).filter(Boolean);
   // A cricket title shows the side that is batting, so the fixture still has
   // to be said. A football title already names both sides.
-  const where = top.line && ev.sport === 'cricket'
+  const where = top.line && top.kind !== 'soon' && ev.sport === 'cricket'
     ? joinDot(named(ev), competition(ev))
     : competition(ev);
   if (where) lines.push(fit(where));
@@ -587,13 +595,35 @@ const shortResult = s => SHORTER.reduce((t, [re, to]) => t.replace(re, to), Stri
 const BREAK_RE = /half|break|innings|interval|delay|suspend|rain|postpon|extra time|shootout/i;
 const isBreak = d => !!d && !/^in progress$/i.test(d) && BREAK_RE.test(d);
 
-function snapshotOf(ev) {
+/**
+ * How long before the first ball the reminder goes out.
+ *
+ * Fifteen minutes is long enough to put the kettle on and short enough that
+ * the fixture is still the next thing happening rather than something later
+ * today. The floor stops a match whose start ESPN has quietly let slip from
+ * reminding anyone about a kick-off that has already been and gone.
+ */
+const SOON_MS = 15 * 60 * 1000;
+const SOON_FLOOR_MS = -2 * 60 * 1000;
+
+function startsSoon(ev, now = Date.now()) {
+  if (ev.state !== 'pre') return false;
+  const at = Date.parse(ev.date || ev.at || '');
+  if (!Number.isFinite(at)) return false;
+  const away = at - now;
+  return away <= SOON_MS && away > SOON_FLOOR_MS;
+}
+
+function snapshotOf(ev, prev) {
   const snap = {
     state: ev.state,
     desc: ev.desc,
     period: ev.period,
     scores: ev.teams.map(t => t.score),
     wickets: ev.teams.map(t => t.wickets),
+    // Sticky: a fixture sits inside the window for several poll cycles, and
+    // the reminder is worth exactly one of them.
+    soon: !!((prev && prev.soon) || startsSoon(ev)),
   };
   return snap;
 }
@@ -620,6 +650,16 @@ function whoLostAWicket(prev, ev) {
 
 function diffEvent(prev, ev, enriched) {
   const out = [];
+
+  if (!prev.soon && startsSoon(ev)) {
+    const mins = Math.max(1, Math.round((Date.parse(ev.date || ev.at) - Date.now()) / 60000));
+    out.push({
+      kind: 'soon',
+      what: `${ev.sport === 'cricket' ? 'Play starts' : 'Kick-off'} in ${mins} min`,
+      // There is no score to put in the title yet, only the fixture.
+      line: named(ev),
+    });
+  }
 
   if (prev.state === 'pre' && ev.state === 'in') {
     out.push({ kind: 'start', what: ev.sport === 'cricket' ? 'Play underway' : 'Kick-off' });
@@ -900,7 +940,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   /** Does this subscriber want this particular alert? */
   function wants(prefs, ev, alert) {
     const block = prefs[ev.sport] || {};
-    if (block[alert.kind] === false) return false;
+    // The reminder has no switch of its own: it is the kick-off alert, early.
+    const key = alert.kind === 'soon' ? 'start' : alert.kind;
+    if (block[key] === false) return false;
     return true;
   }
 
@@ -1030,7 +1072,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         const nextSnaps = {};
         for (const ev of events) {
           const prev = prevSnaps[ev.id];
-          nextSnaps[ev.id] = snapshotOf(ev);
+          nextSnaps[ev.id] = snapshotOf(ev, prev);
           const fromDetail = enrichedAlerts.get(ev.id) || [];
           let fromBoard = seeded && prev ? diffEvent(prev, ev, enrichedAlerts.has(ev.id)) : [];
           if ((store.sportsDetail[ev.id] || {}).finalAnnounced) {
@@ -1696,7 +1738,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       discoveryError: health.discoveryError,
     }),
     __health: health,
-    __onBoard: onBoard, __notifies: notifies,
+    __onBoard: onBoard, __notifies: notifies, __wants: wants,
     __keenlyFollowed: keenlyFollowed, __cadenceSeconds: cadenceSeconds,
     __repairFootballLeagues: repairFootballLeagues, __formerLeagueId: formerLeagueId,
     __labelFor: labelFor,
@@ -1712,7 +1754,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 module.exports = {
   createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS,
   tooOld, unplayable, worthShowing,
-  normalizeEvent, diffEvent, snapshotOf, scoreline, migratePrefs, DEFAULT_PREFS,
+  normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
   width, oneLine, fit, alertLine, competition, titleLine,
 };

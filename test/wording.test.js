@@ -10,14 +10,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   scoreline, diffEvent, normalizeEvent, compose, minute, width, oneLine, alertLine, competition,
-  titleLine,
+  titleLine, startsSoon, snapshotOf,
 } = require('../backend/sports.js');
 const detail = require('../backend/sportsDetail.js');
 const { football, cricket, snapOf } = require('./helpers.js');
 
 const PRIORITY = {
   goal: 100, red: 90, final: 85, wicket: 80, batterMilestone: 70, bowlerMilestone: 65,
-  teamMilestone: 60, other: 55, start: 50, innings: 45, sub: 40, break: 35,
+  teamMilestone: 60, other: 55, start: 50, soon: 48, innings: 45, sub: 40, break: 35,
   boundary: 20, yellow: 15,
 };
 const rank = alerts => [...alerts].sort((a, b) => (PRIORITY[b.kind] || 0) - (PRIORITY[a.kind] || 0));
@@ -158,6 +158,49 @@ test('kick-off reads as a goalless score, not as a fixture with no news', () => 
   const { title, lines } = note(kickoff, diffEvent(snapOf(football({ state: 'pre' }), { state: 'pre' }), kickoff, false));
   assert.equal(title, '🔴 Arsenal 0–0 Chelsea');
   assert.deepEqual(lines, ['Kick-off', 'Premier League']);
+});
+
+/* ----------------------------------------------------- before it starts */
+
+const inMinutes = m => new Date(Date.now() + m * 60000).toISOString();
+
+test('a fixture about to start says so, with no score in the title', () => {
+  const ev = football({ state: 'pre', date: inMinutes(12), teams: football().teams.map(t => ({ ...t, score: '' })) });
+  const { title, lines } = note(ev, diffEvent(snapOf(ev), ev, false));
+  assert.equal(title, '⏰ Arsenal v Chelsea');
+  assert.deepEqual(lines, ['Kick-off in 12 min', 'Premier League']);
+});
+
+test('the reminder names the fixture once, cricket included', () => {
+  const ev = cricket({ state: 'pre', date: inMinutes(5), teams: cricket().teams.map(t => ({ ...t, score: '' })) });
+  const { title, lines } = note(ev, diffEvent(snapOf(ev), ev, false));
+  assert.equal(title, '⏰ India v Sri Lanka');
+  assert.deepEqual(lines, ['Play starts in 5 min', 'Test series']);
+});
+
+test('the reminder goes out once, however many times the poller looks', () => {
+  const ev = football({ state: 'pre', date: inMinutes(9) });
+  const first = snapshotOf(ev, undefined);
+  assert.equal(first.soon, true);
+  assert.equal(diffEvent(first, ev, false).length, 0);
+  // And it stays sent once the fixture leaves the window the other way.
+  assert.equal(snapshotOf(football({ state: 'pre', date: inMinutes(9) }), first).soon, true);
+});
+
+test('a fixture still hours away is not about to start', () => {
+  assert.equal(startsSoon(football({ state: 'pre', date: inMinutes(90) })), false);
+  assert.equal(startsSoon(football({ state: 'pre', date: inMinutes(14) })), true);
+  // A start ESPN has let slip is not a kick-off anyone can still catch.
+  assert.equal(startsSoon(football({ state: 'pre', date: inMinutes(-30) })), false);
+  // Nor is a match already under way, or one with no kick-off on record.
+  assert.equal(startsSoon(football({ state: 'in', date: inMinutes(5) })), false);
+  assert.equal(startsSoon(football({ state: 'pre', date: null })), false);
+});
+
+test('a fixture with no score is a fixture, not a goalless draw', () => {
+  const ev = football({ state: 'pre', teams: football().teams.map(t => ({ ...t, score: '' })) });
+  assert.equal(scoreline(ev), 'ARS v CHE');
+  assert.equal(scoreline(ev, { full: true }), 'Arsenal v Chelsea');
 });
 
 test('full time says the result once and does not repeat the fixture', () => {
