@@ -1,3 +1,6 @@
 # Installed at the root only to run the tests; the server's own dependencies
 # live in backend/ and are installed there.
 node_modules/
+
+# Playwright writes this when a run is driven straight from its own CLI.
+test-results/
