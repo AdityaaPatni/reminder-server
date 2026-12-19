@@ -2829,8 +2829,25 @@ $$('.tabbar button').forEach(b => {
   // Swiping sideways moves through the sport filter, in the order of the
   // segmented control above it.
   let sx = 0, sy = 0, swiping = false;
+
+  /* A drag that starts on something which itself scrolls sideways belongs to
+     that thing. The live strip is a rail you flick along, and flicking it was
+     changing the sport out from under you — you went looking at the third
+     live match and landed on Cricket. Asking each element whether it scrolls,
+     rather than naming the strip, keeps any rail added later out of the
+     gesture's way too. */
+  const inSideRail = node => {
+    for (let n = node; n && n !== scores; n = n.parentElement) {
+      if (n.nodeType !== 1) continue;
+      const ox = getComputedStyle(n).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 1) return true;
+    }
+    return false;
+  };
+
   scores.addEventListener('touchstart', ev => {
-    swiping = ev.touches.length === 1 && !$('#sheet').classList.contains('open');
+    swiping = ev.touches.length === 1 && !$('#sheet').classList.contains('open')
+      && !inSideRail(ev.target);
     if (swiping) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; }
   }, { passive: true });
   scores.addEventListener('touchend', ev => {

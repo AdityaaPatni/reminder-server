@@ -720,6 +720,71 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('flicking along the live strip scrolls it, and does not change the sport', async () => {
+    // Sideways on the board moves through the sport filter. The strip is a
+    // rail you flick along, so the same gesture meant going to look at the
+    // third live match and landing on Cricket instead.
+    const { ctx, page, errors } = await open({ hasTouch: true });
+    await seed(page, { leagues: ['soccer/eng.1', 'cricket/8044'] }, null);
+    board = {
+      at: new Date().toISOString(),
+      events: [
+        match({ id: '401', clock: "67'" }), match({ id: '402', clock: "12'" }),
+        match({ id: '403', clock: "81'" }), cricketMatch({ id: '9001' }),
+      ],
+    };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.ltile');
+
+    const sport = () => page.$eval('#sportSeg button[aria-selected="true"]', b => b.textContent.trim());
+    assert.equal(await sport(), 'All');
+    // The rail has somewhere to go, which is what makes it a rail: the page
+    // leaves a drag alone only because the element under it can scroll.
+    assert.ok(await page.$eval('.lstrip', r => r.scrollWidth > r.clientWidth + 1),
+      'four live matches overflow the strip');
+
+    // Wake the touch stack somewhere inert: a tap on a match row opens the
+    // sheet, and the sheet suspends the sideways gesture entirely.
+    const inert = await page.$eval('.sect-t', n => {
+      const b = n.getBoundingClientRect();
+      return Math.round(b.top + b.height / 2);
+    });
+    await page.touchscreen.tap(200, inert);
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
+    const flick = async y => {
+      await touch('touchStart', 300, y);
+      for (let x = 270; x >= 90; x -= 30) await touch('touchMove', x, y);
+      await touch('touchEnd', 90, y);
+      await page.waitForTimeout(260);
+    };
+
+    const rail = await page.$eval('.lstrip', r => {
+      const b = r.getBoundingClientRect();
+      return Math.round(b.top + b.height / 2);
+    });
+    await flick(rail);
+    assert.equal(await sport(), 'All', 'flicking the strip left the sport alone');
+
+    // Below the strip the gesture still belongs to the page -- which is also
+    // what proves the flick above was delivered at all.
+    assert.equal(await page.$eval('#sheet', n => n.classList.contains('open')), false,
+      'nothing opened a sheet, which would suspend the gesture');
+    // With four matches on the strip the first row starts low and runs under
+    // the tab bar, so take a point inside it that is still on screen.
+    const row = await page.evaluate(() => {
+      const b = document.querySelector('.mrow').getBoundingClientRect();
+      const bar = document.querySelector('.tabbar').getBoundingClientRect().top;
+      return Math.round(Math.min(b.top + b.height / 2, bar - 20));
+    });
+    await flick(row);
+    assert.notEqual(await sport(), 'All', 'a flick on the board still moves the filter');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('everything you tap, on every screen, reaches 44pt', async () => {
     // Not only the icon buttons: the segmented controls were 34pt tall, the
     // chips 36 and the switches 31, and each of them is something you hit
@@ -781,6 +846,11 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.waitForSelector('.mrow');
     await page.click('.mrow');
     await page.waitForSelector('#sheet.open');
+    // The sheet slides in, and a crest measures nothing until it is laid out.
+    await page.waitForFunction(() => {
+      const ns = document.querySelectorAll('.bigscore .logo, .bigscore .logo-ph');
+      return ns.length === 2 && [...ns].every(n => n.getBoundingClientRect().width > 0);
+    }, null, { timeout: 5000 });
     const marks = await page.$$eval('.bigscore .logo, .bigscore .logo-ph',
       ns => ns.map(n => Math.round(n.getBoundingClientRect().width)));
     assert.equal(marks.length, 2, 'both sides are marked');

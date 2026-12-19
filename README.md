@@ -691,6 +691,15 @@ page without opening it. It has three states, because two would lie: lit
 means you asked for this match by name, plain means a competition or a team
 you follow already covers it, and struck through means nothing does.
 
+**The rail keeps its own drag.** Sideways anywhere on the first page moves
+through the sport filter, which meant a flick along the strip to reach the
+third live match landed you on Cricket instead. A drag that starts on
+something which itself scrolls sideways now belongs to that thing: the
+handler walks up from whatever was touched and stands down if it finds an
+element that can scroll horizontally, rather than naming the strip, so any
+rail added later is out of the gesture's way too. Below the strip the flick
+still changes the sport.
+
 A tile is 158 square, and `fitTileNames()` names the sides as fully as that
 will hold: the words first, and if either side's word does not fit — "Borussia
 M." beside a two-goal score, "Thunder" beside `205/8` — the initials for both.
@@ -915,7 +924,7 @@ opening from the Home Screen never flashes white.
 
 ```
 npm test        # the logic: 153 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 26 checks, also no network
+npm run test:ui # the same app in a real browser, 27 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what
