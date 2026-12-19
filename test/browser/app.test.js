@@ -258,11 +258,8 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       const first = asked;
 
       // A real finger: down near the top, dragged well past the trip point,
-      // in steps, then lifted. The waking tap goes on the section heading,
-      // which is text: a live match is a card-sized button now, and tapping
-      // one of those opens the match, which is a sheet, which cancels a pull.
-      const heading = await page.locator('.sect-t').first().boundingBox();
-      await page.touchscreen.tap(Math.round(heading.x + 4), Math.round(heading.y + heading.height / 2));
+      // in steps, then lifted.
+      await page.touchscreen.tap(200, 300);              // wakes the touch stack
       const cdp = await ctx.newCDPSession(page);
       const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {
         type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }],
@@ -582,96 +579,143 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
-  test('a live match gets a card of its own, not a row among twenty', async () => {
+  test('what is on right now sits in a strip across the top', async () => {
     const { ctx, page, errors } = await open();
     await seed(page, { leagues: ['soccer/eng.1'] }, null);
     board = {
       events: [
-        match({ id: '401', clock: "67'", teams: [
-          { id: '359', name: 'Arsenal', short: 'Arsenal', abbr: 'ARS', score: '2', home: true, logo: '' },
-          { id: '363', name: 'Chelsea', short: 'Chelsea', abbr: 'CHE', score: '1', home: false, logo: '' }] }),
+        match({ id: '401', clock: "67'" }),
         match({ id: '402', state: 'pre', clock: '', detail: 'Scheduled', summary: '',
           date: new Date(Date.now() + 3 * 3600e3).toISOString() }),
       ],
       at: new Date().toISOString(),
     };
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
-    await page.waitForSelector('.hero');
+    await page.waitForSelector('.ltile');
 
     // The live one, and only the live one.
-    assert.equal(await page.locator('.hero').count(), 1);
-    assert.equal(await page.locator('.hero').getAttribute('data-id'), '401');
-    assert.equal(await page.locator('.hero .ht-sc').textContent(), '2\u20131');
-    // Its competition rides on the card, so "Live now" has no grouping header.
-    assert.equal((await page.locator('.hero .hero-lg').textContent()).trim(), 'Premier League');
-    assert.equal(await page.locator('#board > section').first().locator('.card-h').count(), 0);
-    // The score is display size, and much bigger than a row's.
-    const sizes = await page.evaluate(() => ({
-      hero: parseFloat(getComputedStyle(document.querySelector('.ht-sc')).fontSize),
-      row: parseFloat(getComputedStyle(document.querySelector('.mrow:not(.hero) .sc')).fontSize),
-    }));
-    assert.ok(sizes.hero > sizes.row * 1.5, `hero score ${sizes.hero} vs row ${sizes.row}`);
-    // The two sides get the same width, so the crests sit level.
-    const even = await page.evaluate(() => {
-      const [a, , b] = document.querySelector('.ht').children;
-      return Math.abs(a.getBoundingClientRect().width - b.getBoundingClientRect().width);
+    assert.equal(await page.locator('.ltile').count(), 1);
+    assert.equal(await page.locator('.ltile').getAttribute('data-id'), '401');
+    // Above everything else the page draws.
+    const order = await page.evaluate(() => {
+      const strip = document.querySelector('#livestrip').getBoundingClientRect().top;
+      const board = document.querySelector('#board').getBoundingClientRect().top;
+      return { strip, board };
     });
-    assert.ok(even <= 1, 'the head-to-head is symmetrical, off by ' + even);
-    // Sixty-seven minutes of ninety, as a bar.
-    const bar = await page.evaluate(() => {
-      const b = document.querySelector('.ht-bar'), i = b.querySelector('i');
-      return i.getBoundingClientRect().width / b.getBoundingClientRect().width;
+    assert.ok(order.strip < order.board, 'the strip comes before the board');
+    // Square, on the gutter, and the rail runs to both screen edges so the
+    // next tile peeks.
+    const geom = await page.evaluate(() => {
+      const t = document.querySelector('.ltile').getBoundingClientRect();
+      const r = document.querySelector('.lstrip').getBoundingClientRect();
+      return { w: Math.round(t.width), h: Math.round(t.height), left: t.left,
+        rail: [r.left, innerWidth - r.right] };
     });
-    assert.ok(Math.abs(bar - 67 / 90) < 0.02, 'the clock bar is ' + bar);
-    // And it still opens the match.
-    await page.click('.hero');
+    assert.equal(geom.w, geom.h, 'the tile is square');
+    assert.equal(geom.left, 16, 'the first tile is on the page gutter');
+    assert.deepEqual(geom.rail, [0, 0], 'the rail runs edge to edge');
+    // Tapping the tile opens the match.
+    await page.click('.lt-b');
     await page.waitForSelector('#sheet.open');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
 
-  test('a live card keeps the clock out of the way of the names', async () => {
-    // "Arunachal Pradesh" beside "389/9 d (142.3 ov)" does not fit a phone.
-    // The overs are in the line above, so they are what goes.
+  test('crossing a match off the top leaves it on the board', async () => {
     const { ctx, page, errors } = await open();
-    await seed(page, { leagues: ['cricket/8044'] }, null);
-    board = {
-      events: [cricketMatch({
-        teams: [
-          { id: 'a', name: 'Arunachal Pradesh', short: 'AP', abbr: 'AP', score: '389/9 d (142.3 ov)', wickets: 9, batting: false, home: true, logo: '' },
-          { id: 'b', name: 'Madhya Pradesh', short: 'MP', abbr: 'MP', score: '112/4 (41 ov, target 278)', wickets: 4, batting: true, home: false, logo: '' },
-        ],
-      })],
-      at: new Date().toISOString(),
-    };
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
-    await page.waitForSelector('.hero');
+    await page.waitForSelector('.ltile');
+    assert.equal(await page.locator('.mrow[data-id="401"]').count(), 1, 'on the board to begin with');
 
-    const rows = await page.$$eval('.hero-sides .side', ss => ss.map(s => ({
-      name: s.querySelector('.nm').textContent.trim(),
-      cut: s.querySelector('.nm').scrollHeight > s.querySelector('.nm').clientHeight + 1,
-      score: s.querySelector('.sc').textContent.replace(/\s+/g, ' ').trim(),
-      height: Math.round(s.getBoundingClientRect().height),
-    })));
-    assert.deepEqual(rows.map(r => r.name), ['Arunachal Pradesh', 'Madhya Pradesh']);
-    for (const r of rows) assert.equal(r.cut, false, `"${r.name}" is shown whole`);
-    assert.deepEqual(rows.map(r => r.score), ['389/9 d', '112/4'], 'the overs gave way');
-    assert.equal(rows[0].height, rows[1].height, 'the crests sit level');
+    await page.click('.lt-x');
+    assert.equal(await page.locator('.ltile').count(), 0, 'gone from the strip');
+    assert.equal(await page.locator('#livestrip').isHidden(), true, 'and the strip with it');
+    // The point of the cross: off the top, not off the board.
+    assert.equal(await page.locator('.mrow[data-id="401"]').count(), 1, 'still on the board');
+    assert.equal(await page.locator('.sect-t').first().textContent(), 'Live now');
+
+    // And it stays crossed off across a reload, or it is not a decision.
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('.mrow[data-id="401"]');
+    assert.equal(await page.locator('.ltile').count(), 0, 'still gone after a reload');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
 
-  test('a live card keeps the overs when there is room for them', async () => {
+  test('a match that is over takes its dismissal with it', async () => {
     const { ctx, page, errors } = await open();
-    await seed(page, { leagues: ['cricket/8044'] }, null);
-    board = { events: [cricketMatch()], at: new Date().toISOString() };
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
-    await page.waitForSelector('.hero');
-    const scores = await page.$$eval('.hero-sides .sc',
-      ss => ss.map(s => s.textContent.replace(/\s+/g, ' ').trim()));
-    assert.deepEqual(scores, ['205/8 (20 ov)', '223/3']);
-    // The chase is the match, not a footnote.
-    assert.equal((await page.locator('.hero-note').textContent()).trim(), 'Thunder need 24 runs');
+    await page.waitForSelector('.ltile');
+    await page.click('.lt-x');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.sportsHiddenLive)), ['401']);
+
+    // Full time, and the stored dismissal has nothing left to apply to.
+    board = { events: [match({ id: '401', state: 'post', clock: '', detail: 'FT', summary: 'Arsenal won' })],
+      at: new Date().toISOString() };
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('.mrow[data-id="401"]');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.sportsHiddenLive)), [],
+      'a finished match cannot come back, so its dismissal is dropped');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the bell on a tile starts alerts for that match alone', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.ltile');
+
+    // A league you follow already covers it, so the bell starts plain.
+    assert.equal(await page.locator('.lt-bell').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.lt-bell.on').count(), 0);
+
+    await page.click('.lt-bell');
+    await page.waitForSelector('.lt-bell.on');
+    assert.equal(await page.locator('.lt-bell').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.sportsPrefs).matches.map(m => m.id)), ['401']);
+    // The same follow the match sheet sets, so the board shows its bell too.
+    assert.equal(await page.locator('.mrow[data-id="401"] .belled').count(), 1);
+
+    await page.click('.lt-bell');
+    await page.waitForSelector('.lt-bell:not(.on)');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.sportsPrefs).matches), []);
+    // Pressing a control must never open the match underneath it.
+    assert.equal(await page.locator('#sheet.open').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a tile names the sides as fully as 158 square will hold', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1', 'cricket/8044'] }, null);
+    board = {
+      events: [
+        match({ id: '401', clock: "67'", teams: [
+          { id: '359', name: 'Arsenal', short: 'Arsenal', abbr: 'ARS', score: '2', home: true, logo: '' },
+          { id: '363', name: 'Chelsea', short: 'Chelsea', abbr: 'CHE', score: '1', home: false, logo: '' }] }),
+        cricketMatch({ id: '9001' }),
+      ],
+      at: new Date().toISOString(),
+    };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.ltile');
+
+    const tiles = await page.$$eval('.ltile', ts => ts.map(t => ({
+      names: [...t.querySelectorAll('.lt-n')].map(n => n.textContent.trim()),
+      cut: [...t.querySelectorAll('.lt-n, .lt-sc')].some(n => n.scrollWidth > n.clientWidth + 1),
+    })));
+    // Football has room for the words.
+    assert.deepEqual(tiles[0].names, ['Arsenal', 'Chelsea']);
+    // Cricket does not, once "205/8" has taken its share — so both sides go
+    // to initials together, never one of each.
+    assert.deepEqual(tiles[1].names, ['ST', 'AS']);
+    for (const t of tiles) assert.equal(t.cut, false, 'nothing on a tile is cut off');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -681,7 +725,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await seed(page, {});
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForSelector('.mrow');
-    const small = await page.$$eval('.iconbtn, .close, .away .x', bs => bs.map(el => {
+    const small = await page.$$eval('.iconbtn, .close, .away .x, .lt-x, .lt-bell', bs => bs.map(el => {
       const a = getComputedStyle(el, '::after');
       return { w: parseFloat(a.width), h: parseFloat(a.height), label: el.getAttribute('aria-label') || '' };
     }).filter(x => !(x.w >= 44 && x.h >= 44)));

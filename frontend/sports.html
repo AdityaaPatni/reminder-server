@@ -181,57 +181,61 @@ main{padding-top:var(--gutter)}
 
 /* ---------- forms, chips, lists ---------- */
 
-/* ------------------------------------------------------- a live match ---
-   Its own card, not a row. The clock and the competition across the top, the
-   crests facing each other with the score between them, and under that
-   whatever the feed last said. */
-.mrow.hero{padding:0;border-top:0;text-align:left;width:100%}
-.hero-t{display:flex;align-items:center;gap:8px;padding:12px var(--pad) 0;font-size:12px}
-.hero-t .state{font-size:calc(13px * var(--ts))}
-.hero-lg{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font-size:11px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.04em}
-/* Head to head. The score is the middle column and takes only what it needs,
-   so the two sides share what is left evenly and their crests stay centred
-   under each other however long the names are. */
-.ht{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
-  padding:12px var(--pad) 16px}
-.ht-s{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
-.ht-s .logo,.ht-s .logo-ph{width:40px;height:40px;flex:0 0 40px}
-.ht-s .logo-ph{font-size:12px}
-.ht-n{font-size:calc(13px * var(--ts));font-weight:600;letter-spacing:-.01em;color:var(--label-2);
-  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* line-height 1 cut 3px of the font's own line box off the bottom of the
-   score. Nothing shows on a digit, but it would on the first phone set to a
-   larger text size. */
-.ht-sc{font-family:var(--font-d);font-size:calc(34px * var(--ts));font-weight:700;
-  letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.12;padding:0;margin:0;
-  display:flex;align-items:baseline;justify-content:center}
-.ht-d{color:var(--label-3);font-weight:500;padding:0 8px}
-/* Ninety minutes as a hairline. Late in a match looks like late in a match. */
-.ht-bar{height:2px;background:var(--fill-2);margin:0 var(--pad) 12px;border-radius:2px;overflow:hidden}
-.ht-bar i{display:block;height:100%;background:var(--live);border-radius:2px;
-  transition:width .6s cubic-bezier(.32,.72,0,1)}
-.hero-sides{padding:8px var(--pad) 12px}
-.hero-sides .logo,.hero-sides .logo-ph{width:32px;height:32px;flex:0 0 32px}
-.hero-sides .side{min-height:40px}
-/* One line, always. On the board a long name may take two; in a live card
-   that makes one row taller than the other and the crests stop lining up.
-   "Arunachal Pradesh" beside "389/9 d (142.3 ov)" is the case. */
-.hero-sides .nm{-webkit-line-clamp:1}
-/* The runs grow; the overs beside them do not. At one size the whole cell was
-   127px of a 326px row and "Sydney Thunder" wrapped under its own crest. */
-.hero-sides .sc.small{font-size:calc(17px * var(--ts));font-weight:700}
-.hero-sides .sc.small i{font-size:calc(13px * var(--ts))}
-.hero-note{padding:0 var(--pad) 12px;font-size:calc(13px * var(--ts));font-weight:600;
-  color:var(--live);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hero .mvenue{padding:0 var(--pad) 12px}
-/* The row's flash fades to transparent, which is right for a row inside a
-   card and wrong for a card: it blinked the whole thing out. */
-@keyframes flash-hero{0%{background:color-mix(in srgb,var(--live) 18%,var(--surface))}
+/* --------------------------------------------- the live strip ----------
+   Square tiles across the top of the first page, one per match that is on.
+   The rail runs edge to edge so the next tile peeks past the gutter and the
+   strip reads as something you scroll; its own padding puts the first tile
+   back on the gutter, in line with everything else. */
+#livestrip{margin-bottom:24px}
+.lstrip{display:flex;gap:var(--gap);overflow-x:auto;scroll-snap-type:x mandatory;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  margin:0 calc(var(--gutter) * -1);padding:0 var(--gutter) 4px;
+  /* Snap to the gutter, not to the screen edge. Without this the rail opens
+     already scrolled by one gutter and the first tile has no margin. */
+  scroll-padding-left:var(--gutter)}
+.lstrip::-webkit-scrollbar{display:none}
+/* Square, and wide enough that "Big Bash League" is not ellipsised by a
+   pixel once the bell has taken its 32 out of the bottom line. */
+.ltile{position:relative;flex:0 0 158px;height:158px;scroll-snap-align:start;
+  background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
+/* The whole tile opens the match; the cross and the bell sit on top of it,
+   which is why they are siblings rather than children — a button inside a
+   button is not a thing a browser will render. */
+.lt-b{position:absolute;inset:0;width:100%;text-align:left;padding:12px;
+  display:flex;flex-direction:column;border-radius:var(--r)}
+.lt-b:active{background:var(--fill-2)}
+.lt-clock{font-size:calc(12px * var(--ts));padding-right:32px}
+/* The two sides take the middle of the tile and sit centred in it, so the
+   space left over by a short competition name is shared rather than pooled
+   under the second crest. */
+.lt-sides{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.lt-s{display:flex;align-items:center;gap:8px;min-width:0}
+.lt-s .logo,.lt-s .logo-ph{width:20px;height:20px;flex:0 0 20px}
+.lt-s .logo-ph{font-size:8px}
+.lt-n{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:-.01em;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-sc{margin-left:auto;font-size:calc(16px * var(--ts));padding-left:8px}
+.lt-sc.small{font-size:calc(13px * var(--ts));font-weight:600;letter-spacing:0}
+.lt-lg{margin-top:auto;font-size:10px;font-weight:600;color:var(--label-3);
+  text-transform:uppercase;letter-spacing:.04em;
+  /* The bell is 24px wide and sits 8px in, so the text has to stop 32px
+     short of the edge or it runs underneath it. */
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:32px}
+/* Both controls are small marks with a 44pt reach, the same bargain the
+   header's icon buttons strike. */
+.lt-x,.lt-bell{position:absolute;width:24px;height:24px;border-radius:50%;
+  display:grid;place-items:center;background:var(--fill);color:var(--label-2)}
+.lt-x::after,.lt-bell::after{content:"";position:absolute;left:50%;top:50%;
+  width:44px;height:44px;transform:translate(-50%,-50%)}
+.lt-x{top:8px;right:8px}
+.lt-bell{bottom:8px;right:8px}
+.lt-bell.on{background:var(--accent);color:#fff}
+.lt-bell.off{color:var(--label-3)}
+.lt-x:active,.lt-bell:active{transform:scale(.9)}
+.ltile.spoiled .lt-sc{filter:blur(7px)}
+@keyframes flash-tile{0%{background:color-mix(in srgb,var(--live) 20%,var(--surface))}
   100%{background:var(--surface)}}
-.mrow.hero.flash{animation:flash-hero 1.3s ease-out}
-.mrow.hero.spoiled::after{bottom:8px}
-@media (prefers-reduced-motion:reduce){.ht-bar i{transition:none}}
+.ltile.flash{animation:flash-tile 1.3s ease-out}
 
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:var(--pad);margin-bottom:var(--gap)}
 .panel h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;margin-bottom:4px}
@@ -491,7 +495,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .chase b{font-weight:700;font-variant-numeric:tabular-nums}
 
 /* ---------- spoiler-free, pull to refresh, followed matches ---------- */
-.mrow.spoiled .sc,.mrow.spoiled .mnote,.mrow.spoiled .hero-note{filter:blur(7px);transition:filter .3s}
+.mrow.spoiled .sc,.mrow.spoiled .mnote{filter:blur(7px);transition:filter .3s}
 .mrow.spoiled{position:relative}
 .mrow.spoiled::after{content:"Tap to reveal";position:absolute;right:var(--pad);bottom:12px;font-size:11px;font-weight:600;
   color:var(--label-3);letter-spacing:.01em;pointer-events:none}
@@ -552,6 +556,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
     <div id="v-scores">
       <div id="trouble" class="banner" hidden></div>
       <div id="away" hidden></div>
+      <div id="livestrip" hidden></div>
       <div id="board"></div>
     </div>
 
@@ -754,7 +759,19 @@ const api = async (path, opts) => {
 const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 const UID_KEY = 'sportsUserId', PREFS_KEY = 'sportsPrefs', NAMES_KEY = 'sportsTeamNames',
-      BOARD_KEY = 'sportsBoardCache', THEME_KEY = 'sportsTheme', LABEL_KEY = 'sportsCompLabels';
+      BOARD_KEY = 'sportsBoardCache', THEME_KEY = 'sportsTheme', LABEL_KEY = 'sportsCompLabels',
+      HIDDEN_KEY = 'sportsHiddenLive';
+
+/* Live matches you have crossed off the strip at the top. Only the strip
+   reads this: the match keeps its place in the list underneath, because
+   crossing it off says "not at the top", not "stop following". Kept across a
+   reload — a match you dismissed at kick-off should not be back by half time
+   — and pruned to what is live, so the list cannot grow for ever. */
+let hiddenLive = new Set();
+try { hiddenLive = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]').map(String)); } catch (_) {}
+const saveHidden = () => {
+  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hiddenLive])); } catch (_) {}
+};
 
 // Discovered series (tours, qualifiers) are not in the fixed catalogue, so their
 // proper names are learned from the board and kept for next time.
@@ -1013,102 +1030,6 @@ function logoOf(t) {
   return '<span class="logo-ph">' + esc(String(t.abbr || '?').slice(0, 3)) + '</span>';
 }
 
-/**
- * Whether this match will reach you: a bell if it is followed on its own, a
- * struck-through one if it is on the board but switched off.
- */
-function bellMark(e) {
-  if (matchFollowed(e)) return '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>';
-  if (!willAlert(e)) return '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>';
-  return '';
-}
-
-/**
- * How far through a football match the clock is, 0 to 1, or null.
- *
- * ESPN writes it as "67'" and stoppage as "90'+3'". Ninety minutes is the
- * denominator even in extra time, which is why it is clamped: a bar that is
- * full says "the end is near" perfectly well, and one that overflows says
- * nothing at all.
- */
-function clockFraction(e) {
-  if (e.sport !== 'football') return null;
-  const m = String(e.clock || '').match(/^(\d+)/);
-  if (!m) return null;
-  return Math.min(1, Math.max(0, Number(m[1]) / 90));
-}
-
-/**
- * A live match, given the whole width of a card.
- *
- * On the board a live match used to be one row among twenty, told apart only
- * by a green chip. It is the thing the app is for, so it gets its own card:
- * the clock and the competition across the top, the crests facing each other
- * with the score between them at display size, and underneath whatever the
- * feed last said — "Thunder need 24 runs" is the match, not a footnote.
- *
- * Cricket keeps the two stacked rows it needs, because "205/8 (20 ov)" is not
- * a number you can put either side of a dash. Football gets the head-to-head.
- */
-function heroCard(e) {
-  // It is a card as much as a row: the board's own card styling comes with
-  // the class, and the hero rules below only change what is inside it.
-  const row = el('button', 'mrow hero card');
-  row.dataset.id = e.id;
-  row.setAttribute('aria-label', (e.line || e.name) + ', live, ' + (e.detail || ''));
-  if (spoiled(e)) row.classList.add('spoiled');
-
-  const clock = e.clock || e.detail || 'Live';
-  let inner = '<div class="hero-t">' +
-    '<span class="state live"><span class="pulse"></span>' + esc(clock) + '</span>' +
-    bellMark(e) +
-    '<span class="hero-lg">' + esc(e.leagueLabel || e.league || '') + '</span></div>';
-
-  if (e.sport === 'football') {
-    const [a, b] = orderSides(e);
-    const side = t => '<div class="ht-s">' + logoOf(t) +
-      '<span class="ht-n">' + esc(teamWord(t)) + '</span></div>';
-    inner += '<div class="ht">' + side(a) +
-      '<div class="sc ht-sc">' + esc(a.score || '0') +
-        '<span class="ht-d">\u2013</span>' + esc(b.score || '0') + '</div>' +
-      side(b) + '</div>';
-    const f = clockFraction(e);
-    if (f !== null) {
-      inner += '<div class="ht-bar"><i style="width:' + Math.round(f * 100) + '%"></i></div>';
-    }
-  } else {
-    const [a, b] = orderSides(e);
-    inner += '<div class="hero-sides">' + sideRow(e, a) + sideRow(e, b) + '</div>';
-  }
-
-  const note = e.summary || e.title || '';
-  if (note) inner += '<div class="hero-note">' + esc(note) + '</div>';
-  inner += venueLine(e);
-
-  row.innerHTML = inner;
-  row.onclick = () => {
-    if (spoiled(e)) { revealed.add(String(e.id)); row.classList.remove('spoiled'); return; }
-    openMatch(e);
-  };
-  return row;
-}
-
-/**
- * Give a clipped team name the overs back.
- *
- * "Arunachal Pradesh" beside "389/9 d (142.3 ov)" does not fit a phone, and
- * the name is the half you cannot guess from the other one. The overs are
- * also in the line above, so where a name is being cut they go. Asked of the
- * browser once the card is on the page, because whether it fits depends on
- * the font, the text size the phone is set to, and how wide the phone is.
- */
-function trimHeroAside(card) {
-  const clipped = () => [...card.querySelectorAll('.nm')]
-    .some(n => n.scrollHeight > n.clientHeight + 1);
-  if (!clipped()) return;
-  card.querySelectorAll('.sc i').forEach(i => i.remove());
-}
-
 function matchRow(e) {
   const row = el('button', 'mrow');
   row.dataset.id = e.id;
@@ -1118,7 +1039,8 @@ function matchRow(e) {
   if (hid) row.classList.add('spoiled');
   const note = e.state === 'in' ? (e.summary || e.title || '') : (e.state === 'pre' ? (e.title || '') : (e.summary || e.title || ''));
   let inner = '<div class="mtop">' + stateChip(e) +
-    bellMark(e) +
+    (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>'
+      : !willAlert(e) ? '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>' : '') +
     (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
@@ -1263,9 +1185,126 @@ function pushCard() {
   return card;
 }
 
+/* ------------------------------------------------- the live strip ----
+
+   A square tile for every match that is on right now, across the top of the
+   first page, before anything else. It is the glance: who is playing, where
+   it stands, how long it has been going. The list underneath is unchanged —
+   a live match is still a row in its competition's card, which is where you
+   go for the detail.
+
+   Two controls ride on each tile. The cross takes the tile off the strip and
+   nothing else: the match stays on the board and stays followed. The bell is
+   the same per-match alert the match sheet offers, so you can start being
+   told about a match from the top of the page without opening it. */
+
+/** The tile's two lines: crest, the word the side is known by, its score. */
+function tileSide(e, t) {
+  const cricket = e.sport === 'cricket';
+  const score = cricket ? cricketScore(e, t)[0] : (t.score || '0');
+  return '<div class="lt-s">' + logoOf(t) +
+    '<span class="lt-n" data-abbr="' + esc(t.abbr || t.short || '') + '">' +
+      esc(teamWord(t)) + '</span>' +
+    (t.batting && e.state === 'in' ? '<span class="bat"></span>' : '') +
+    '<span class="sc lt-sc' + (cricket ? ' small' : '') + '">' +
+      esc(score || '\u2014') + '</span></div>';
+}
+
+function liveTile(e) {
+  const tile = el('div', 'ltile');
+  tile.dataset.id = e.id;
+  if (spoiled(e)) tile.classList.add('spoiled');
+
+  const [a, b] = orderSides(e);
+  const body = el('button', 'lt-b');
+  body.setAttribute('aria-label', (e.line || e.name) + ', live, ' + (e.detail || ''));
+  body.innerHTML =
+    '<span class="state live lt-clock"><span class="pulse"></span>' +
+      esc(e.clock || e.detail || 'Live') + '</span>' +
+    '<span class="lt-sides">' + tileSide(e, a) + tileSide(e, b) + '</span>' +
+    '<span class="lt-lg">' + esc(e.leagueLabel || e.league || '') + '</span>';
+  body.onclick = () => {
+    if (spoiled(e)) { revealed.add(String(e.id)); tile.classList.remove('spoiled'); return; }
+    openMatch(e);
+  };
+
+  const what = (e.teams || []).map(t => t.abbr || t.name).join(' v ');
+  const x = el('button', 'lt-x', '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>');
+  x.setAttribute('aria-label', 'Take ' + what + ' off the top');
+  x.onclick = ev => {
+    ev.stopPropagation();
+    hiddenLive.add(String(e.id));
+    saveHidden();
+    drawLiveStrip();
+  };
+
+  // Three states, because two would lie. Lit: you asked for this match by
+  // name. Plain: a competition or a team you follow already covers it, so you
+  // will hear about it whether or not you press this. Struck through: nothing
+  // covers it, and until you press this it will happen without you.
+  const pinned = matchFollowed(e), covered = willAlert(e);
+  const bell = el('button', 'lt-bell' + (pinned ? ' on' : covered ? '' : ' off'),
+    covered || pinned ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg>' : '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg>');
+  bell.setAttribute('aria-pressed', String(pinned));
+  bell.setAttribute('aria-label',
+    pinned ? 'Stop alerts for ' + what : 'Alert me about ' + what);
+  bell.onclick = ev => { ev.stopPropagation(); toggleMatchFollow(e); };
+
+  tile.append(body, x, bell);
+  return tile;
+}
+
+/**
+ * Name the sides on a tile as fully as 150 square will hold.
+ *
+ * "Borussia M." beside a two-goal score, or "Thunder" beside "205/8", is a
+ * few pixels over, and a name with its tail cut off is worse than the
+ * initials every supporter already reads. So: the words first, and if either
+ * side's word does not fit, the initials for both. Asked of the browser once
+ * the tile is on the page, because the answer moves with the font, the text
+ * size the phone is set to, and how wide the phone is.
+ */
+function fitTileNames(tile) {
+  const names = [...tile.querySelectorAll('.lt-n')];
+  // Both or neither. One side spelled out beside the other's initials reads
+  // as a bug, and "ST" against "Strik\u2026" is worse than "ST" against "AS".
+  if (!names.some(n => n.scrollWidth > n.clientWidth + 1)) return;
+  names.forEach(n => { if (n.dataset.abbr) n.textContent = n.dataset.abbr; });
+}
+
+function drawLiveStrip() {
+  const host = $('#livestrip');
+  let live = events.filter(e => e.state === 'in' && !stale(e));
+  if (sportFilter !== 'all') live = live.filter(e => e.sport === sportFilter);
+
+  // A match that has finished can never come back, so its dismissal is dead
+  // weight in storage and on the next render.
+  const onNow = new Set(live.map(e => String(e.id)));
+  if ([...hiddenLive].some(id => !onNow.has(id))) {
+    hiddenLive = new Set([...hiddenLive].filter(id => onNow.has(id)));
+    saveHidden();
+  }
+
+  const show = live.filter(e => !hiddenLive.has(String(e.id)));
+  host.hidden = !show.length;
+  if (!show.length) { host.innerHTML = ''; return; }
+
+  // No heading of its own. The page title already says how many are live,
+  // the tiles say it in green, and the list underneath still has its own
+  // "Live now" — two headings a thumb apart saying the same thing read as a
+  // mistake.
+  host.innerHTML = '';
+  const rail = el('div', 'lstrip');
+  const tiles = show.map(e => { const x = liveTile(e); rail.appendChild(x); return x; });
+  host.appendChild(rail);
+  // On the page, so the browser can say what fits.
+  tiles.forEach(fitTileNames);
+}
+
 function drawBoard() {
   const host = $('#board');
   syncSportSeg();
+  drawLiveStrip();
 
   if (loadingBoard && !events.length) {
     host.innerHTML = '<div class="sk"><i></i><i></i><i></i></div><div class="sk"><i></i><i></i><i></i></div><div class="sk"><i></i><i></i><i></i></div>';
@@ -1302,12 +1341,7 @@ function drawBoard() {
   };
 
   const sections = [];
-  // Live matches are their own cards rather than rows grouped under a
-  // competition heading: each one names its competition in its own top line.
-  if (live.length) sections.push({
-    title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''),
-    rows: live, hero: true,
-  });
+  if (live.length) sections.push({ title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''), rows: live });
   groupByDay(soon).forEach(rows => sections.push({
     title: rows[0].date ? dayLabel(rows[0].date) : 'Scheduled',
     n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
@@ -1326,14 +1360,6 @@ function drawBoard() {
     sec.appendChild(el('div', 'sect-h',
       '<span class="sect-t">' + esc(s.title) + '</span>' + (s.n ? '<span class="sect-n">' + esc(s.n) + '</span>' : '')));
     const stack = el('div', 'stack');
-    if (s.hero) {
-      const cards = s.rows.map(e => { const c = heroCard(e); stack.appendChild(c); return c; });
-      sec.appendChild(stack);
-      host.appendChild(sec);
-      // On the page, so the browser can say what fits.
-      cards.forEach(trimHeroAside);
-      return;
-    }
     const byComp = new Map();
     s.rows.forEach(e => { const k = e.leagueLabel || e.league; if (!byComp.has(k)) byComp.set(k, []); byComp.get(k).push(e); });
     byComp.forEach((rows, label) => {
@@ -1448,8 +1474,10 @@ function pulseText(e) {
 function flashChanged() {
   events.forEach(e => {
     if (e._changed) {
-      const row = $('.mrow[data-id="' + CSS.escape(String(e.id)) + '"]');
-      if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+      // The row in the list and, while the match is on, its tile at the top.
+      const id = CSS.escape(String(e.id));
+      document.querySelectorAll('.mrow[data-id="' + id + '"], .ltile[data-id="' + id + '"]')
+        .forEach(n => { n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); });
       e._changed = false;
     }
     if (e._pulse) {

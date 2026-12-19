@@ -670,33 +670,35 @@ from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
-**A live match is a card, not a row.** It used to be one row among twenty,
-told apart only by a green chip, which is the wrong size for the thing the app
-is for. `heroCard()` gives each live match the whole width of a card: the
-clock and the competition across the top, the crests facing each other with
-the score at display size between them, and under that whatever the feed last
-said — `Thunder need 24 runs` is the match, not a footnote. The competition
-rides on the card, so the `Live now` section drops the per-competition
-grouping header the other sections have.
+**What is on right now sits across the top.** Before anything else the first
+page draws, `drawLiveStrip()` puts a square tile on screen for every match in
+progress: the clock in green, the two sides with their scores, the
+competition along the bottom. The rail scrolls sideways and snaps, and runs
+to both screen edges so the next tile peeks past the gutter; its own
+`scroll-padding-left` keeps the first tile on the gutter, in line with
+everything else, instead of letting the snap open the rail already scrolled.
 
-Football gets the head-to-head and a hairline bar under it, the minute out of
-ninety, clamped — a full bar says "nearly over" perfectly well and an
-overflowing one says nothing. Cricket keeps two stacked rows, because
-`205/8 (20 ov)` is not a number you can put either side of a dash.
+Two controls ride on each tile, as siblings of the tile's button rather than
+children of it, because a button inside a button is not a thing a browser
+will render. The **cross** takes the tile off the strip and does nothing
+else: the match keeps its row in the list underneath and stays followed. The
+dismissal is kept in `sportsHiddenLive` so it survives a reload — a match you
+crossed off at kick-off should not be back by half time — and is pruned to
+whatever is still live, because a finished match cannot come back and its
+dismissal is dead weight. The **bell** is the same per-match alert the match
+sheet offers, so you can start being told about a match from the top of the
+page without opening it. It has three states, because two would lie: lit
+means you asked for this match by name, plain means a competition or a team
+you follow already covers it, and struck through means nothing does.
 
-Where a cricket name is being cut — `Arunachal Pradesh` beside
-`389/9 d (142.3 ov)` does not fit a phone — `trimHeroAside()` drops the overs
-and gives the name the room. The overs are in the line above either way, and
-the name is the half you cannot guess from the other one. Which names are
-being cut is asked of the browser once the card is on the page, for the same
-reason `setSheetTitle()` asks: it depends on the font, the text size the phone
-is set to, and how wide the phone is.
-
-A live card is still a `.mrow` with the match's id on it, so the flash on a
-score change, the spoiler blur and the tap that opens the match all work
-unchanged. It carries its own `flash` keyframes, though: the row's fade to
-`transparent` is right for a row inside a card and blinks a card out of the
-page.
+A tile is 158 square, and `fitTileNames()` names the sides as fully as that
+will hold: the words first, and if either side's word does not fit — "Borussia
+M." beside a two-goal score, "Thunder" beside `205/8` — the initials for both.
+Both or neither: `ST` against `Strik…` is worse than `ST` against `AS`. Which
+is which is asked of the browser once the tile is on the page, for the same
+reason `setSheetTitle()` asks. The strip carries no heading of its own; the
+page title already counts what is live, and the list below still has its
+`Live now`.
 
 **A row keeps the team its name.** ESPN writes a cricket score as
 `205/8 (20 ov, target 224)` — three facts in one cell, 185px of a 361px row.
@@ -879,7 +881,7 @@ opening from the Home Screen never flashes white.
 
 ```
 npm test        # the logic: 148 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 21 checks, also no network
+npm run test:ui # the same app in a real browser, 23 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what
