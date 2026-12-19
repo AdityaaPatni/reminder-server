@@ -880,7 +880,7 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 148 checks, no network, about a second
+npm test        # the logic: 153 checks, no network, about a second
 npm run test:ui # the same app in a real browser, 23 checks, also no network
 ```
 
@@ -932,6 +932,17 @@ The free tier hands the service a fresh disk every time anything ships, which cl
 the subscription on the phone stays valid and the VAPID pair comes from the seed — but
 until the app is next opened the server does not know where to send, and that is the one
 failure you cannot see from the phone.
+
+A re-register can also come in *before* the app has read its own list off the phone's
+storage, and that used to be worse than losing the subscription. The record it left held
+a working push subscription and followed nothing, and `buildBoard` trusted a record over
+whatever a request carried — so every board request after it was answered from the empty
+record and the list the phone kept sending was ignored. The board stayed empty, the
+poller had nothing to watch, no alert could fire, and `/health` reported one healthy
+subscriber with push working. `buildBoard` now treats a record that follows nothing as
+no record at all: it answers from what the phone sent and writes that back, because the
+poller reads the record and never the query string. A record that does hold a list is
+still never overwritten by a request.
 
 So the durable half of the store is kept off the box as well. Set two variables and it
 switches itself on:

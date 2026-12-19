@@ -1410,7 +1410,31 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const supplied = (() => {
         try { return JSON.parse(String(rawPrefs || '{}')); } catch { return {}; }
       })();
-      const prefs = migratePrefs(rec ? rec.prefs || {} : supplied);
+      // A record can exist and still hold nothing: a phone that re-registered
+      // after a redeploy, before its own list had been read off disk, leaves
+      // one. Every board request after that was answered from the empty
+      // record and the phone's list ignored, so the board stayed empty, the
+      // poller had nothing to watch, and no alert could ever fire — while
+      // /health reported a healthy subscriber with push working.
+      const stored = rec ? migratePrefs(rec.prefs || {}) : null;
+      const nothingIn = p => !p || (!(p.leagues || []).length &&
+        !((p.follow || {}).football || []).length &&
+        !((p.follow || {}).cricket || []).length &&
+        !(p.matches || []).length);
+      let prefs;
+      if (stored && !nothingIn(stored)) {
+        prefs = stored;
+      } else if (!nothingIn(supplied)) {
+        prefs = migratePrefs(supplied);
+        // Write it back, or only this one request is fixed: the poller reads
+        // the record, not the query string.
+        if (rec) {
+          rec.prefs = { ...(rec.prefs || {}), leagues: prefs.leagues, follow: prefs.follow, matches: prefs.matches };
+          persist();
+        }
+      } else {
+        prefs = stored || migratePrefs(supplied);
+      }
 
       // A football follow saved under ESPN's header number can never be
       // fetched. Put it right here, where discovery is at hand, and write it
