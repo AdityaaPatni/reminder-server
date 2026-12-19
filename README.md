@@ -741,9 +741,43 @@ Table, which is twenty rows, to an empty "team news is not out yet" threw it
 most of the way down the screen and back again. It is one height now, and the
 body scrolls inside it.
 
-**44pt under every icon.** A 34px circle is the right size to look at and the
-wrong size to hit. The refresh, bell, close and dismiss buttons keep their
-artwork and carry an invisible 44pt hit area, which is what Apple asks for.
+**44pt under everything you tap.** A 34px circle is the right size to look at
+and the wrong size to hit. The refresh, bell, close and dismiss buttons keep
+their artwork and carry an invisible 44pt hit area, which is what Apple asks
+for — and so, now, does every other control on the page. A sweep of all three
+views and the match sheet found the segmented controls at 34pt tall, the
+competition chips at 36 and the switches at 51×31, each of them something you
+hit with a thumb on a train. None of them changed size: iOS itself draws a
+segmented control 32pt tall and a switch 51×31, so what is wrong is the reach,
+not the drawing, and a pseudo-element extends the reach for free. The switch
+reaches with `::before`, because its `::after` is already the knob.
+
+The browser suite walks every button, link, input and tab on each screen and
+fails on anything whose reach — the larger of the element, its `::before` and
+its `::after` — comes in under 44.
+
+**A side with no crest.** `.bigscore` sized the crest and forgot the stand-in,
+so a side ESPN has no logo for, which is most of domestic cricket, put a 28px
+lettered pill beside a 42px badge and the sheet's hero came out lopsided. The
+stand-in is now drawn at the crest's size wherever the crest is.
+
+**Competitions in title case, sports in capitals.** The strip tile shouted
+`PREMIER LEAGUE` two inches above a card header that said `Premier League`.
+Uppercase on this page means a sport — the section headings — and a
+competition is a name like any other.
+
+**An empty screen says what to do about it.** "Nothing followed yet" now sits
+on a card like everything else, and carries a button that opens Following.
+Filter the board to a sport with nothing on and it names the sport — "No
+cricket matches from what you follow in the next two weeks" — and offers
+**Show every sport**, because "nothing here" with three tabs on screen leaves
+you guessing which of them is hiding your matches.
+
+**A tab with one line in it.** Four tabs on the match sheet can come back with
+a single sentence — no timeline yet, no table for this competition, team news
+is not out. The sheet is one height, so that sentence sat at the top of
+two-thirds of nothing. A tab whose whole content is one note now fills the
+sheet and centres it.
 
 **Spacing.** Every gap, padding and margin on the page comes from one scale —
 2, 4, 6, 8, 12, 16, 20, 24, 32 — and three names carry the structure:
@@ -881,7 +915,7 @@ opening from the Home Screen never flashes white.
 
 ```
 npm test        # the logic: 153 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 23 checks, also no network
+npm run test:ui # the same app in a real browser, 26 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what

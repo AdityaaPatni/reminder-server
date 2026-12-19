@@ -720,16 +720,118 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
-  test('the controls you tap with a thumb are 44pt', async () => {
+  test('everything you tap, on every screen, reaches 44pt', async () => {
+    // Not only the icon buttons: the segmented controls were 34pt tall, the
+    // chips 36 and the switches 31, and each of them is something you hit
+    // with a thumb while walking. A control is free to be drawn smaller --
+    // iOS draws a segmented control 32pt tall and a switch 51x31 -- so what
+    // is measured is its reach, which a pseudo-element can extend for free.
     const { ctx, page, errors } = await open();
-    await seed(page, {});
+    await seed(page, { leagues: ['soccer/eng.1', 'cricket/8044'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" }), cricketMatch({ id: '9001' })],
+      at: new Date().toISOString() };
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForSelector('.mrow');
-    const small = await page.$$eval('.iconbtn, .close, .away .x, .lt-x, .lt-bell', bs => bs.map(el => {
-      const a = getComputedStyle(el, '::after');
-      return { w: parseFloat(a.width), h: parseFloat(a.height), label: el.getAttribute('aria-label') || '' };
-    }).filter(x => !(x.w >= 44 && x.h >= 44)));
-    assert.deepEqual(small, [], 'every icon button has a 44pt hit area');
+
+    const sweep = () => page.evaluate(() => {
+      const out = [];
+      document.querySelectorAll('button, a[href], input, [role="tab"], [role="button"]').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || el.disabled) return;
+        if (getComputedStyle(el).visibility === 'hidden') return;
+        // The reach may be on either pseudo-element: a switch spends ::after
+        // on its knob and reaches with ::before.
+        const grow = sel => {
+          const c = getComputedStyle(el, sel);
+          return c.content && c.content !== 'none'
+            ? { w: parseFloat(c.width) || 0, h: parseFloat(c.height) || 0 } : { w: 0, h: 0 };
+        };
+        const b = grow('::before'), a = grow('::after');
+        const w = Math.max(r.width, a.w, b.w), h = Math.max(r.height, a.h, b.h);
+        if (w < 43.5 || h < 43.5) {
+          const name = (el.className || el.tagName).toString().split(' ')[0];
+          out.push(`${name} ${Math.round(w)}x${Math.round(h)} "${(el.textContent || '').trim().slice(0, 20)}"`);
+        }
+      });
+      return out;
+    });
+
+    for (const view of ['scores', 'follow', 'alerts']) {
+      await page.click(`.tabbar button[data-view="${view}"]`);
+      await page.waitForTimeout(320);
+      assert.deepEqual(await sweep(), [], `${view}: every control reaches 44pt`);
+    }
+    // And inside the match sheet, which has a segmented control of its own.
+    await page.click('.tabbar button[data-view="scores"]');
+    await page.click('.mrow');
+    await page.waitForSelector('#sheet.open');
+    assert.deepEqual(await sweep(), [], 'match sheet: every control reaches 44pt');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a side with no crest still gets a full-size stand-in', async () => {
+    // .bigscore sized the crest and forgot the stand-in, so a side ESPN has
+    // no logo for -- most domestic cricket -- put a 28px pill beside a 42px
+    // crest and the hero came out lopsided.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    board = { events: [cricketMatch({ id: '9001' })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.click('.mrow');
+    await page.waitForSelector('#sheet.open');
+    const marks = await page.$$eval('.bigscore .logo, .bigscore .logo-ph',
+      ns => ns.map(n => Math.round(n.getBoundingClientRect().width)));
+    assert.equal(marks.length, 2, 'both sides are marked');
+    assert.deepEqual(marks, [42, 42], 'at the same size, crest or not');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a sport filter with nothing in it says which, and offers the way back', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1', 'cricket/8044'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    await page.click('.seg button[data-k="cricket"]').catch(async () => {
+      await page.locator('#sportSeg button', { hasText: 'Cricket' }).click();
+    });
+    await page.waitForSelector('.empty');
+    const said = (await page.textContent('.empty')).replace(/\s+/g, ' ');
+    // "Nothing here" with three tabs on screen leaves you guessing which one
+    // is hiding your matches.
+    assert.match(said, /no cricket matches/i);
+    await page.click('#showAll');
+    await page.waitForSelector('.mrow');
+    assert.equal(await page.locator('.empty').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a tab with one line in it does not leave the sheet empty under it', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    // A match ESPN has no timeline for: the tab is one sentence saying so.
+    await page.route('**/sports/match*', r => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ timeline: null }),
+    }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.click('.mrow');
+    await page.waitForSelector('#sheet.open');
+    await page.waitForSelector('.sheet-b .panel.lone', { timeout: 5000 }).catch(() => {});
+    const fit = await page.evaluate(() => {
+      const body = document.querySelector('.sheet-b');
+      const panel = body.querySelector('.panel');
+      return { lone: panel.classList.contains('lone'),
+        share: panel.getBoundingClientRect().height / body.getBoundingClientRect().height };
+    });
+    assert.equal(fit.lone, true, 'the lone card is marked as such');
+    assert.ok(fit.share > 0.8, 'and takes the room it was left, got ' + fit.share.toFixed(2));
     assert.deepEqual(errors, []);
     await ctx.close();
   });
