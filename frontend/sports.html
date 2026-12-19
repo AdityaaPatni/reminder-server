@@ -108,10 +108,37 @@ img{display:block}
   background:var(--blur);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
   border-bottom:1px solid var(--sep);
 }
-.hello{font-size:calc(13px * var(--ts));line-height:1.35;font-weight:600;color:var(--label-2);letter-spacing:-.01em;margin-bottom:2px}
-.htop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.08;letter-spacing:-.022em;font-weight:700;text-wrap:balance}
-.hsub{display:flex;align-items:center;gap:8px;margin:4px 0 12px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px}
+/* The large title collapses the way iOS collapses one. Pinned, the greeting,
+   the title and the date were holding a quarter of the screen for the whole
+   session; scrolled, they fold away and leave the compact title in their
+   place, on the same line as the refresh button, which never moves. The
+   sport control stays, because it is the one thing up here you still tap.
+
+   Each folding part carries a max-height it never reaches, so the fold has
+   somewhere to animate to without anyone having to know how tall a line of
+   text is at whatever size the phone is set to. */
+.hello,h1,.hsub{overflow:hidden;
+  transition:max-height .32s cubic-bezier(.32,.72,0,1),opacity .2s,transform .32s cubic-bezier(.32,.72,0,1),margin .32s}
+.hello{font-size:calc(13px * var(--ts));line-height:1.35;font-weight:600;color:var(--label-2);letter-spacing:-.01em;margin-bottom:2px;max-height:60px}
+.htop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-height:34px}
+/* 1.08 is tighter than the font's own line box, which never showed while the
+   title could overflow. Folding it needs the overflow clipped, and then the
+   tops of the capitals were the part being clipped. */
+h1{font-family:var(--font-d);font-size:calc(32px * var(--ts));line-height:1.14;letter-spacing:-.022em;font-weight:700;text-wrap:balance;max-height:160px}
+/* Folding it needs the overflow clipped, and clipping it meant that at the
+   largest text size "Live updates off" lost its tail instead of running on
+   to a second line, which it has the room for. */
+.hsub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 12px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px;max-height:140px}
+header.shrunk .hello,header.shrunk h1,header.shrunk .hsub{
+  max-height:0;opacity:0;transform:translateY(-6px);margin-top:0;margin-bottom:0;min-height:0}
+/* Sits over the row the refresh button is on, which is 34 tall whether or not
+   the title is in it, so nothing shifts sideways or down as the two cross. */
+.hbar{position:absolute;left:var(--gutter);right:var(--gutter);top:var(--top);height:34px;
+  display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;
+  transition:opacity .2s,visibility .2s}
+.hbar span{font-size:calc(17px * var(--ts));font-weight:600;letter-spacing:-.01em;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.shrunk .hbar{opacity:1;visibility:visible}
 .dotsep{width:3px;height:3px;border-radius:50%;background:var(--label-3);flex:0 0 auto}
 .hbtns{display:flex;gap:8px;padding-bottom:4px}
 .iconbtn{position:relative;width:34px;height:34px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--accent);transition:transform .15s,background .15s}
@@ -182,6 +209,14 @@ main{padding-top:var(--gutter)}
 .bat{width:7px;height:7px;border-radius:50%;background:var(--live);flex:0 0 auto}
 .sc{margin-left:auto;font-family:var(--font-d);font-size:calc(19px * var(--ts));font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto;padding-left:12px}
 .sc.small{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:0}
+/* A goal is the one thing this app exists to tell you, and it was arriving as
+   a silent character swap. The old number leaves upwards and the new one
+   rises under it, inside a box one line tall so neither is ever seen outside
+   it. Only the number rolls: a cricket aside like "(20 ov)" changes every
+   over and would be strobing. */
+.scv{position:relative;display:inline-block;overflow:hidden;vertical-align:bottom;text-align:right}
+.scv .roll-in{display:block}
+.scv .roll-out{position:absolute;right:0;top:0;white-space:nowrap}
 .sc i{font-style:normal;font-weight:500;color:var(--label-3)}
 
 /* ---------- forms, chips, lists ---------- */
@@ -380,6 +415,9 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
   box-shadow:0 -10px 44px rgba(0,0,0,.22);
 }
 .sheet.open{transform:translate(-50%,0)}
+/* While the crests are travelling the sheet must already be where it is
+   going, or every measurement is of a panel halfway up the screen. */
+.sheet.snap{transition:none}
 .grip{width:36px;height:5px;border-radius:3px;background:var(--label-3);opacity:.45;margin:8px auto 0;flex:0 0 auto}
 .sheet-h{display:flex;align-items:center;gap:12px;padding:12px var(--gutter) 8px}
 .sheet-h h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -557,6 +595,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
 
 <div class="shell">
   <header>
+    <div class="hbar" aria-hidden="true"><span id="ctitle">Scores</span></div>
     <div class="hello">Hello Aditya</div>
     <div class="htop">
       <h1 id="title">Scores</h1>
@@ -824,6 +863,10 @@ let events = [], boardAt = null, boardErr = null, loadingBoard = true, offline =
 let trouble = null;
 const lastLine = new Map();
 const lastPulse = new Map();
+/* The score each side was showing last time the board was drawn, so a change
+   can be rolled rather than swapped. Keyed by match, one entry per side, and
+   it holds what was on screen (cricket shows runs only), not what ESPN sent. */
+const lastScore = new Map();
 // Spoiler-free mode forgets what you revealed as soon as you reopen the app,
 // which is the whole point of it.
 const revealed = new Set();
@@ -919,6 +962,7 @@ function setView(v) {
   $('#v-follow').hidden = v !== 'follow';
   $('#v-alerts').hidden = v !== 'alerts';
   $('#title').textContent = v === 'scores' ? 'Scores' : v === 'follow' ? 'Following' : 'Alerts';
+  $('#ctitle').textContent = $('#title').textContent;
   $('#sportSeg').hidden = v !== 'scores' || followedSports().size < 2;
   $('#refreshBtn').hidden = v !== 'scores';
   window.scrollTo({ top: 0 });
@@ -1068,7 +1112,7 @@ function matchRow(e) {
   row.onclick = () => {
     // One tap lifts the blur, the next opens the match.
     if (spoiled(e)) { revealed.add(String(e.id)); row.classList.remove('spoiled'); return; }
-    openMatch(e);
+    openMatch(e, null, row);
   };
   return row;
 }
@@ -1108,6 +1152,12 @@ function cricketScore(e, t) {
   return [m[1], aside];
 }
 
+/** What a side's score cell says: the one string the roll animates. */
+function scoreText(e, t) {
+  if (e.sport === 'cricket') return cricketScore(e, t)[0] || '';
+  return e.state === 'pre' ? '' : String(t.score || '0');
+}
+
 function sideRow(e, t) {
   if (!t || !t.name) return '';
   const other = (e.teams || []).find(x => x !== t) || {};
@@ -1116,9 +1166,11 @@ function sideRow(e, t) {
   if (e.sport === 'cricket') {
     const [runs, aside] = cricketScore(e, t);
     score = runs
-      ? '<span class="sc small">' + esc(runs) + (aside ? ' <i>(' + esc(aside) + ')</i>' : '') + '</span>'
+      ? '<span class="sc small"><span class="scv">' + esc(runs) + '</span>' +
+        (aside ? ' <i>(' + esc(aside) + ')</i>' : '') + '</span>'
       : '<span class="sc small" style="color:var(--label-3)">—</span>';
-  } else score = '<span class="sc">' + esc(e.state === 'pre' ? '' : (t.score || '0')) + '</span>';
+  } else score = '<span class="sc"><span class="scv">' +
+    esc(e.state === 'pre' ? '' : (t.score || '0')) + '</span></span>';
   // ESPN leaves isBatting set on the innings that happened to be last, so a
   // finished match kept a live green dot beside the side that lost.
   const batting = t.batting && e.state === 'in';
@@ -1224,8 +1276,8 @@ function tileSide(e, t) {
     '<span class="lt-n" data-abbr="' + esc(t.abbr || t.short || '') + '">' +
       esc(teamWord(t)) + '</span>' +
     (t.batting && e.state === 'in' ? '<span class="bat"></span>' : '') +
-    '<span class="sc lt-sc' + (cricket ? ' small' : '') + '">' +
-      esc(score || '\u2014') + '</span></div>';
+    '<span class="sc lt-sc' + (cricket ? ' small' : '') + '"><span class="scv">' +
+      esc(score || '\u2014') + '</span></span></div>';
 }
 
 function liveTile(e) {
@@ -1243,7 +1295,7 @@ function liveTile(e) {
     '<span class="lt-lg">' + esc(e.leagueLabel || e.league || '') + '</span>';
   body.onclick = () => {
     if (spoiled(e)) { revealed.add(String(e.id)); tile.classList.remove('spoiled'); return; }
-    openMatch(e);
+    openMatch(e, null, tile);
   };
 
   const what = (e.teams || []).map(t => t.abbr || t.name).join(' v ');
@@ -1439,6 +1491,17 @@ async function loadBoard(manual) {
       const wasLine = lastLine.get(e.id);
       if (wasLine !== undefined && wasLine !== e.line && e.state === 'in') e._changed = true;
       lastLine.set(e.id, e.line);
+      // What each side's cell was showing, so the one that moved can roll.
+      // Sides are matched by id: ESPN has been known to send them the other
+      // way round between polls, and rolling on that would be a lie.
+      const now = {};
+      (e.teams || []).forEach(t => { if (t.id) now[t.id] = scoreText(e, t); });
+      const before = lastScore.get(e.id);
+      if (before) {
+        const moved = Object.keys(now).filter(k => before[k] !== undefined && before[k] !== now[k]);
+        if (moved.length) e._roll = moved.reduce((o, k) => (o[k] = before[k], o), {});
+      }
+      lastScore.set(e.id, now);
       const key = pulseKey(e), wasKey = lastPulse.get(e.id);
       if (wasKey !== undefined && wasKey !== key && e.state === 'in') e._pulse = true;
       lastPulse.set(e.id, key);
@@ -1498,8 +1561,71 @@ function pulseText(e) {
   if (e.sport === 'cricket') return 'Wicket · <b>' + esc(e.line || e.name) + '</b>';
   return 'Goal · <b>' + esc(e.line || e.name) + '</b>';
 }
+const stillness = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const calmly = () => !!(stillness && stillness.matches);
+
+/**
+ * Roll one score cell from what it used to say to what it says now.
+ *
+ * The cell has already been redrawn with the new value by the time this runs,
+ * so the old one comes back as a ghost laid over it: the ghost rides up and
+ * out, the real value rises into its place, and the ghost is thrown away. If
+ * the phone asks for less motion it simply keeps the new value, which is
+ * already on screen -- there is nothing to undo.
+ */
+function rollScore(cell, was) {
+  if (!cell) return;
+  const now = cell.textContent;
+  if (was === undefined || was === now || calmly()) return;
+  const live = document.createElement('span');
+  live.className = 'roll-in';
+  live.textContent = now;
+  const ghost = document.createElement('span');
+  ghost.className = 'roll-out';
+  ghost.textContent = was;
+  // Hold the box at the wider of the two, or a two-digit score rolling in
+  // over a one-digit one makes the whole row jump sideways mid-animation.
+  cell.style.minWidth = Math.ceil(cell.getBoundingClientRect().width) + 'px';
+  cell.textContent = '';
+  cell.append(live, ghost);
+  const timing = { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' };
+  ghost.animate([{ transform: 'none', opacity: 1 },
+    { transform: 'translateY(-105%)', opacity: 0 }], timing);
+  const run = live.animate([{ transform: 'translateY(105%)', opacity: 0 },
+    { transform: 'none', opacity: 1 }], timing);
+  const done = () => { cell.textContent = now; cell.style.minWidth = ''; };
+  run.onfinish = done;
+  run.oncancel = done;
+}
+
+function rollChanged(e) {
+  const id = CSS.escape(String(e.id));
+  // Both places draw the sides in display order, not the order ESPN sent
+  // them, so the cells are found that way too -- otherwise a home side's
+  // goal rolls on the away side's number.
+  const shown = orderSides(e);
+  // The same match can be on screen twice: its row in the list, and its tile
+  // at the top while it is live. Both roll.
+  const faces = [
+    ['.mrow[data-id="' + id + '"]', '.side'],
+    ['.ltile[data-id="' + id + '"]', '.lt-s'],
+  ];
+  faces.forEach(([host, side]) => {
+    document.querySelectorAll(host).forEach(node => {
+      const cells = node.querySelectorAll(side);
+      shown.forEach((t, i) => {
+        const was = t && t.id !== undefined ? e._roll[t.id] : undefined;
+        if (was === undefined || !cells[i]) return;
+        rollScore(cells[i].querySelector('.scv'), was);
+      });
+    });
+  });
+  e._roll = null;
+}
+
 function flashChanged() {
   events.forEach(e => {
+    if (e._roll) rollChanged(e);
     if (e._changed) {
       // The row in the list and, while the match is on, its tile at the top.
       const id = CSS.escape(String(e.id));
@@ -1707,7 +1833,72 @@ function syncSheet(fresh) {
 
 // pre is a /sports/match payload the caller has already fetched, so a match
 // opened from a link does not pay for the same request twice.
-function openMatch(e, pre) {
+/**
+ * The row you tapped becomes the sheet.
+ *
+ * Measure the crests and the scores where they sit in the row, let the sheet
+ * draw its own at full size, then put each one back where it came from and
+ * let it travel. The parts of the sheet the row has no answer for -- the
+ * tabs, the body, the title bar -- come up underneath them.
+ *
+ * The sheet's own slide is turned off while this runs: a panel climbing the
+ * screen while crests fly across it is two animations arguing. Returns the
+ * second half, to be called once the sheet is drawn, so the measuring
+ * happens before anything has moved.
+ */
+function flipInto(from) {
+  const nothing = () => {};
+  if (!from || calmly()) return nothing;
+  const rect = n => n.getBoundingClientRect();
+  const crests = [...from.querySelectorAll('.logo, .logo-ph')].map(rect);
+  const cells = [...from.querySelectorAll('.sc')].map(rect);
+  if (!crests.length) return nothing;
+  const sheet = $('#sheet');
+  sheet.classList.add('snap');
+
+  return () => {
+    const timing = { duration: 420, easing: 'cubic-bezier(.32,.72,0,1)' };
+    const travel = (node, was, scale) => {
+      const now = rect(node);
+      if (!now.width || !was || !was.width) return;
+      const dx = (was.left + was.width / 2) - (now.left + now.width / 2);
+      const dy = (was.top + was.height / 2) - (now.top + now.height / 2);
+      node.animate([
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale(was, now) + ')' },
+        { transform: 'none' },
+      ], timing);
+    };
+
+    [...$('#sheetHero').querySelectorAll('.logo, .logo-ph')]
+      .forEach((n, i) => travel(n, crests[i], (was, now) => was.width / now.width));
+
+    // The row keeps the two scores apart and the sheet brings them together,
+    // so the pair comes from the point between them.
+    const v = $('#sheetHero').querySelector('.v');
+    if (v && cells.length) {
+      const mid = {
+        left: cells.reduce((a, r) => a + r.left + r.width / 2, 0) / cells.length,
+        top: cells.reduce((a, r) => a + r.top + r.height / 2, 0) / cells.length,
+        width: cells[0].width, height: cells[0].height,
+      };
+      travel(v, mid, (was, now) => (was.height && now.height ? was.height / now.height : 1));
+    }
+
+    // Everything the row had no counterpart for.
+    ['.sheet-h', '#sheetSeg', '#sheetBody'].forEach(sel => {
+      const n = $(sel);
+      if (n) n.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' });
+    });
+    $('#sheetHero').querySelectorAll('.centre').forEach(n =>
+      n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }));
+
+    requestAnimationFrame(() => sheet.classList.remove('snap'));
+  };
+}
+
+function openMatch(e, pre, from) {
+  const land = flipInto(from);
   openEvent = pre ? { ...e, ...pre.event } : e;
   openDetail = pre || null;
   sheetTab = tabsFor(openEvent)[0];
@@ -1715,6 +1906,7 @@ function openMatch(e, pre) {
   $('#sheetBody').innerHTML = pre ? '' : skel();
   showSheet(true);
   drawSheet(openEvent, openDetail);
+  land();
   if (!pre) loadDetail(e);
   armSheet();
 }
@@ -1733,10 +1925,17 @@ async function loadDetail(e) {
   }
 }
 
+let heroShown = '';
 function drawSheet(e, d) {
   const body = $('#sheetBody');
   const seg = $('#sheetSeg');
-  $('#sheetHero').innerHTML = heroHtml(e);
+  // Only redraw the hero when it would say something different. The match
+  // detail lands a few hundred milliseconds after the sheet opens and used
+  // to replace the hero wholesale, which threw away the crests halfway
+  // through their journey from the row -- and, every twenty seconds after
+  // that, blinked a live match's score for no reason.
+  const hero = heroHtml(e);
+  if (hero !== heroShown) { $('#sheetHero').innerHTML = hero; heroShown = hero; }
   syncBell(e);
 
   const tabs = tabsFor(e);
@@ -2724,6 +2923,31 @@ $$('.tabbar button').forEach(b => {
     setView(b.dataset.view);
   };
 });
+
+/* ----------------- the large title folds away on scroll ----------------- */
+/* Two thresholds, not one: a single one at 48 flickers the whole header open
+   and shut while the page settles, because folding the title changes the
+   scroll height and scrolls the page a little further. Shrink late, grow
+   back early, and the gap between them absorbs it. */
+(() => {
+  const hdr = $('.shell > header');
+  if (!hdr) return;
+  let shrunk = false, queued = false;
+  const settle = () => {
+    queued = false;
+    const y = window.scrollY;
+    const want = shrunk ? y > 28 : y > 60;
+    if (want === shrunk) return;
+    shrunk = want;
+    hdr.classList.toggle('shrunk', want);
+  };
+  window.addEventListener('scroll', () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(settle);
+  }, { passive: true });
+  settle();
+})();
 
 /* ----------------- pull to refresh, and swipe between sports ------------ */
 (function gestures() {

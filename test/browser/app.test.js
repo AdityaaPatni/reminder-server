@@ -325,17 +325,23 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.ok(box.widerThanCard <= 0, 'and does not bleed past the card edges');
 
     // And it travels with the page. A sticky one stayed pinned at the top of
-    // the screen, which is how it came to sit over "Hello Aditya".
+    // the screen, which is how it came to sit over "Hello Aditya". It now
+    // travels a little further than the page does, because the large title
+    // folds away on the same scroll and everything under it comes up with
+    // it -- so the test is that it moved at least as far, never that it
+    // stayed put.
     const moved = await page.evaluate(async () => {
       const top = () => document.querySelector('.away header').getBoundingClientRect().top;
       const was = top();
       window.scrollTo(0, 400);
-      await new Promise(r => setTimeout(r, 200));
+      await new Promise(r => setTimeout(r, 700));
       return { by: was - top(), scrolled: window.scrollY };
     });
     assert.ok(moved.scrolled > 20, 'the page had room to scroll, got ' + moved.scrolled);
-    assert.ok(Math.abs(moved.by - moved.scrolled) < 2,
+    assert.ok(moved.by >= moved.scrolled - 2,
       'the strip scrolled with the page, got ' + moved.by + ' for ' + moved.scrolled);
+    assert.ok(moved.by - moved.scrolled < 90,
+      'and only the folding title put it ahead, got ' + (moved.by - moved.scrolled));
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -720,6 +726,205 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('the row you tapped becomes the sheet', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.route('**/sports/match*', r => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ timeline: null }),
+    }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    const crest = '.mrow .logo, .mrow .logo-ph';
+    const was = await page.$eval(crest, n => {
+      const r = n.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
+    });
+
+    await page.evaluate(() => document.querySelector('.mrow').click());
+    const flight = await page.evaluate(() => {
+      const n = document.querySelector('#sheetHero .logo, #sheetHero .logo-ph');
+      const a = n.getAnimations()[0];
+      if (!a) return null;
+      const k = a.effect.getKeyframes();
+      return { from: k[0].transform, to: k[k.length - 1].transform };
+    });
+    assert.ok(flight, 'the crest in the sheet is travelling, not just appearing');
+    assert.equal(flight.to, 'none', 'and it lands on its own place in the hero');
+    const m = /translate\(\s*([-\d.]+)px,\s*([-\d.]+)px\s*\)\s*scale\(\s*([\d.]+)\s*\)/.exec(flight.from);
+    assert.ok(m, 'the first keyframe is a move, got ' + flight.from);
+
+    // Where it ends up -- measured once it has stopped, because while it is
+    // moving the rect is the transformed one and says nothing about where
+    // the sheet put it.
+    await page.waitForTimeout(700);
+    const rest = await page.$eval('#sheetHero .logo, #sheetHero .logo-ph', n => {
+      const r = n.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: Math.round(r.width),
+        anims: n.getAnimations().length };
+    });
+    assert.equal(rest.w, 42, 'full size when it gets there');
+    assert.equal(rest.anims, 0, 'with nothing still running');
+
+    // The keyframe is an offset from that resting place, so putting the two
+    // together says where the journey began: the crest in the row.
+    const began = { x: rest.x + Number(m[1]), y: rest.y + Number(m[2]), s: Number(m[3]) };
+    assert.ok(Math.abs(began.x - was.x) < 2 && Math.abs(began.y - was.y) < 2,
+      'it starts where the row had it, got ' + JSON.stringify(began) + ' for ' + JSON.stringify(was));
+    assert.ok(Math.abs(began.s - was.w / rest.w) < 0.02,
+      'at the size the row had it, got ' + began.s);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('less motion means the sheet simply opens', async () => {
+    const { ctx, page, errors } = await open({ reducedMotion: 'reduce' });
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.route('**/sports/match*', r => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ timeline: null }),
+    }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.evaluate(() => document.querySelector('.mrow').click());
+    const n = await page.$eval('#sheetHero .logo, #sheetHero .logo-ph', x => x.getAnimations().length);
+    assert.equal(n, 0, 'nothing flies across the screen');
+    assert.equal(await page.$eval('#sheet', x => x.classList.contains('snap')), false,
+      'and the sheet keeps its own slide');
+    await page.waitForSelector('#sheet.open');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a goal rolls the number instead of swapping it', async () => {
+    let goals = 0;
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': { subscribed: false, prefs: { leagues: ['soccer/eng.1'] } },
+      '/sports/my-board': () => {
+        const m = match({ id: '401', clock: "67'" });
+        m.teams[0].score = String(1 + goals);
+        m.line = 'ARS ' + (1 + goals) + '-0 CHE';
+        return { at: new Date().toISOString(), events: [m] };
+      },
+    });
+    try {
+      const { ctx, page, errors } = await open();
+      await seed(page, { leagues: ['soccer/eng.1'] }, null);
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      const cell = '.mrow .side .scv';
+      assert.equal(await page.$eval(cell, n => n.textContent), '1');
+
+      goals = 1;
+      await page.evaluate(() => loadBoard());
+      // Mid-roll: the new number is on its way in and the old one is a ghost
+      // laid over it on its way out.
+      await page.waitForFunction(s => {
+        const c = document.querySelector(s);
+        return c && c.children.length === 2;
+      }, cell, { timeout: 4000 });
+      const mid = await page.$eval(cell, n =>
+        [...n.children].map(c => c.className + '=' + c.textContent));
+      assert.deepEqual(mid, ['roll-in=2', 'roll-out=1']);
+
+      // And it tidies up after itself: no ghost left behind, and the width
+      // it pinned so the row would not jump is handed back.
+      await page.waitForTimeout(600);
+      const after = await page.$eval(cell, n =>
+        ({ text: n.textContent, kids: n.children.length, pinned: n.style.minWidth }));
+      assert.deepEqual(after, { text: '2', kids: 0, pinned: '' });
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
+  test('a phone asking for less motion gets the new score, not the roll', async () => {
+    let goals = 0;
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': { subscribed: false, prefs: { leagues: ['soccer/eng.1'] } },
+      '/sports/my-board': () => {
+        const m = match({ id: '401', clock: "67'" });
+        m.teams[0].score = String(1 + goals);
+        m.line = 'ARS ' + (1 + goals) + '-0 CHE';
+        return { at: new Date().toISOString(), events: [m] };
+      },
+    });
+    try {
+      const { ctx, page, errors } = await open({ reducedMotion: 'reduce' });
+      await seed(page, { leagues: ['soccer/eng.1'] }, null);
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      goals = 1;
+      await page.evaluate(() => loadBoard());
+      await page.waitForFunction(() =>
+        document.querySelector('.mrow .side .scv').textContent === '2',
+        null, { timeout: 4000 });
+      assert.equal(await page.$eval('.mrow .side .scv', n => n.children.length), 0,
+        'the number simply changed, with nothing animating');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
+  test('the large title folds away as you scroll, and the sport control stays', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1', 'cricket/8044'] }, null);
+    board = {
+      at: new Date().toISOString(),
+      events: [
+        match({ id: '401', clock: "67'" }), match({ id: '402', clock: "12'" }),
+        match({ id: '403', clock: "81'" }), cricketMatch({ id: '9001' }),
+      ],
+    };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    const look = () => page.evaluate(() => {
+      const seen = n => {
+        const el = document.querySelector(n);
+        const r = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return r.height > 1 && st.visibility !== 'hidden' && Number(st.opacity) > 0.05;
+      };
+      return {
+        h: Math.round(document.querySelector('.shell > header').getBoundingClientRect().height),
+        big: seen('h1'), hello: seen('.hello'), date: seen('.hsub'),
+        compact: seen('.hbar'), seg: seen('#sportSeg'),
+      };
+    });
+
+    const top = await look();
+    assert.ok(top.big && top.hello && top.date, 'at the top you get the whole title block');
+    assert.equal(top.compact, false, 'and no compact title');
+
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await page.waitForTimeout(700);
+    const down = await look();
+    assert.equal(down.big, false, 'scrolled, the large title is gone');
+    assert.equal(down.hello, false, 'and the greeting with it');
+    assert.equal(down.date, false, 'and the date');
+    assert.equal(down.compact, true, 'the compact title took their place');
+    assert.equal(down.seg, true, 'and the sport control stayed, because you tap it');
+    assert.ok(top.h - down.h > 40,
+      'the header gave back real room, got ' + (top.h - down.h) + 'px');
+
+    // Back up, and it comes back. The two thresholds are 28 and 60, so a
+    // scroll to 40 must not flip it either way.
+    await page.evaluate(() => window.scrollTo(0, 40));
+    await page.waitForTimeout(400);
+    assert.equal((await look()).compact, true, 'between the thresholds it holds its state');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(700);
+    const back = await look();
+    assert.equal(back.big, true, 'back at the top the title is back');
+    assert.equal(back.compact, false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('flicking along the live strip scrolls it, and does not change the sport', async () => {
     // Sideways on the board moves through the sport filter. The strip is a
     // rail you flick along, so the same gesture meant going to look at the
@@ -846,10 +1051,14 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.waitForSelector('.mrow');
     await page.click('.mrow');
     await page.waitForSelector('#sheet.open');
-    // The sheet slides in, and a crest measures nothing until it is laid out.
+    // The sheet slides in, a crest measures nothing until it is laid out, and
+    // the two of them are still travelling up from the row that was tapped --
+    // mid-flight they are drawn at the row's size, which is the whole point
+    // of the journey and not the thing this test is about.
     await page.waitForFunction(() => {
       const ns = document.querySelectorAll('.bigscore .logo, .bigscore .logo-ph');
-      return ns.length === 2 && [...ns].every(n => n.getBoundingClientRect().width > 0);
+      return ns.length === 2 && [...ns].every(n =>
+        n.getBoundingClientRect().width > 0 && n.getAnimations().length === 0);
     }, null, { timeout: 5000 });
     const marks = await page.$$eval('.bigscore .logo, .bigscore .logo-ph',
       ns => ns.map(n => Math.round(n.getBoundingClientRect().width)));
