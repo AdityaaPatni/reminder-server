@@ -311,6 +311,19 @@ function venueOf(comp) {
   return [ground, place.join(', ')].filter(Boolean).join(' · ');
 }
 
+/**
+ * Six hex digits, lower case, or ''.
+ *
+ * ESPN writes a colour as bare hex, sometimes with a hash, sometimes in
+ * capitals, sometimes as the empty string, and once in a while as something
+ * that is not a colour at all. Anything that is not six hex digits is
+ * dropped here rather than being sent to a phone to puzzle over.
+ */
+function hex6(v) {
+  const s = String(v == null ? '' : v).trim().replace(/^#/, '').toLowerCase();
+  return /^[0-9a-f]{6}$/.test(s) ? s : '';
+}
+
 function normalizeEvent(leagueId, ev) {
   const sport = sportOf(leagueId);
   const comp = (ev.competitions || [])[0] || {};
@@ -334,6 +347,12 @@ function normalizeEvent(leagueId, ev) {
       // through here, because a match that has left the board is rebuilt from
       // its summary.
       logo: t.logo || (((t.logos || [])[0] || {}).href) || '',
+      // The club's own colours, as six hex digits with no hash. Both, because
+      // neither is dependable on its own: Newcastle's primary is 000000 and
+      // Leeds' is ffffff, so whichever one the phone can actually see
+      // against the theme it is in gets used, and the app decides that.
+      colour: hex6(t.color),
+      colour2: hex6(t.alternateColor),
       home: c.homeAway === 'home',
       score: c.score === undefined || c.score === null ? '' : String(c.score).trim(),
       wickets: cur && cur.isBatting ? Number(cur.wickets || 0) : null,
@@ -727,6 +746,8 @@ async function leagueTeams(leagueId) {
         abbr: t.abbreviation || t.shortDisplayName || '',
         name: t.displayName || t.name,
         logo: t.logo || (((t.logos || [])[0] || {}).href) || '',
+        colour: hex6(t.color),
+        colour2: hex6(t.alternateColor),
       }));
   } catch { teams = []; }
 

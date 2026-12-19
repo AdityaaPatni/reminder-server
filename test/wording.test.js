@@ -381,3 +381,24 @@ test('a title shortens rather than letting iOS cut it', () => {
 test('an emoji is measured as the square it is', () => {
   assert.ok(width('🏏') > width('m'), 'wider than the widest letter');
 });
+
+test('a club\'s colours come through, and only when they are colours', () => {
+  const raw = {
+    id: '1', date: new Date().toISOString(), status: { type: { state: 'in' } },
+    competitions: [{
+      id: '1', competitors: [
+        { id: 'a', homeAway: 'home', score: '1',
+          team: { id: '1', displayName: 'Arsenal', abbreviation: 'ARS', color: 'EF0107', alternateColor: '#063672' } },
+        { id: 'b', homeAway: 'away', score: '0',
+          team: { id: '2', displayName: 'Chelsea', abbreviation: 'CHE', color: '', alternateColor: 'not a colour' } },
+      ],
+    }],
+  };
+  const ev = normalizeEvent('soccer/eng.1', raw);
+  // A hash and capitals are ESPN's business, not the phone's.
+  assert.equal(ev.teams[0].colour, 'ef0107');
+  assert.equal(ev.teams[0].colour2, '063672');
+  // Anything that is not six hex digits is dropped here rather than sent on.
+  assert.equal(ev.teams[1].colour, '');
+  assert.equal(ev.teams[1].colour2, '');
+});

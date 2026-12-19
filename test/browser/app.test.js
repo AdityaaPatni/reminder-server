@@ -726,6 +726,183 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('a warning with nothing to press about it gets one line, not a card', async () => {
+    // Headless Chromium reports notifications as denied, which is the very
+    // case this is about: permanent, advisory, and nothing to tap but the
+    // phone's own settings.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    assert.equal(await page.locator('.pushcard').count(), 0, 'no card for it any more');
+    const line = page.locator('.pushline');
+    assert.equal(await line.count(), 1);
+    const box = await line.evaluate(n => ({
+      h: n.getBoundingClientRect().height,
+      reach: parseFloat(getComputedStyle(n, '::after').height),
+      says: n.textContent.trim(),
+      told: n.getAttribute('aria-label'),
+    }));
+    assert.ok(box.h < 40, 'one line tall, got ' + box.h);
+    assert.ok(box.reach >= 44, 'and still 44pt to hit, got ' + box.reach);
+    assert.match(box.says, /blocked/);
+    // The short line is for the eye; the whole sentence is still said to a
+    // screen reader, and to anyone who follows it.
+    assert.match(box.told, /phone settings/);
+
+    await line.click();
+    await page.waitForFunction(() =>
+      document.querySelector('#title').textContent === 'Alerts', null, { timeout: 3000 });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the clock keeps time between polls, and only where it can', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1', 'cricket/8044'] }, null);
+    board = { at: new Date().toISOString(), events: [
+      match({ id: '401', clock: "67'" }),            // plain: counts on
+      match({ id: '402', clock: "90'+6'" }),          // stoppage: the referee's
+      match({ id: '403', clock: "44'" }),             // stops at half time
+      cricketMatch({ id: '9001' }),                   // no clock to keep
+    ] };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    // Ask the page what each clock would say after a given stretch, rather
+    // than sitting here for three minutes waiting for it.
+    const after = mins => page.evaluate(m => {
+      const at = Date.now() + m * 60000;
+      return events.map(e => ({ id: e.id, was: e.clock, now: tickedClock(e, at) }));
+    }, mins);
+
+    const one = await after(1);
+    assert.equal(one.find(x => x.id === '401').now, "68'", 'a minute on, a minute later');
+    assert.equal(one.find(x => x.id === '402').now, '', 'stoppage time is not arithmetic');
+    assert.equal(one.find(x => x.id === '9001').now, '', 'cricket has no clock to keep');
+
+    const two = await after(2);
+    assert.equal(two.find(x => x.id === '403').now, "45'",
+      'it stops at half time rather than announcing one');
+    assert.equal(two.find(x => x.id === '401').now, "69'");
+
+    // Past three minutes with no fresh board, the poll is failing or the
+    // phone is asleep, and a clock that runs while nothing is being checked
+    // is a lie rather than a flourish.
+    const late = await after(5);
+    assert.equal(late.find(x => x.id === '401').now, '',
+      'a stale board stops the clock instead of guessing');
+
+    // And it really does reach the screen.
+    await page.evaluate(() => { boardGot -= 61000; });
+    await page.waitForFunction(() =>
+      document.querySelector('.mrow[data-id="401"] .ck').textContent === "68'",
+      null, { timeout: 6000 });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('live, upcoming and finished are told apart without reading a word', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    const soon = match({ id: '402', clock: '' });
+    soon.state = 'pre';
+    soon.date = new Date(Date.now() + 4 * H).toISOString();
+    const over = match({ id: '403', clock: '' });
+    over.state = 'post';
+    over.date = new Date(Date.now() - 3 * H).toISOString();
+    board = { at: new Date().toISOString(),
+      events: [match({ id: '401', clock: "67'" }), soon, over] };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.card.c-post');
+
+    const skin = k => page.$eval('.card.c-' + k, n => {
+      const cs = getComputedStyle(n);
+      return { bg: cs.backgroundImage, colour: cs.backgroundColor, shadow: cs.boxShadow };
+    });
+    const [live, next, done] = await Promise.all([skin('in'), skin('pre'), skin('post')]);
+
+    // Live is the one that lifts off the page and carries a little of the
+    // live colour; it is the only card with a gradient in it.
+    assert.match(live.bg, /gradient/, 'the live card has its own material');
+    assert.equal(next.bg, 'none', 'an upcoming card is the plain one');
+    assert.ok(live.shadow.split('rgb').length > next.shadow.split('rgb').length,
+      'and sits higher off the page than the rest');
+
+    // Finished settles back: no shadow, and a surface nearer the background.
+    assert.equal(done.shadow, 'none', 'a finished card stops casting a shadow');
+    assert.notEqual(done.colour, next.colour, 'and recedes toward the page');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a club gets its colour, and one the theme cannot show gets fixed', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    const read = t => page.evaluate(x => teamTint(x), t);
+    const L = s => Number(/hsl\(\d+ \d+% (\d+)%\)/.exec(s)[1]);
+    const H = s => Number(/hsl\((\d+) /.exec(s)[1]);
+
+    // A club whose colour is already usable keeps it.
+    const arsenal = await read({ colour: 'ef0107', colour2: '063672' });
+    assert.ok(H(arsenal) < 6 || H(arsenal) > 354, 'Arsenal stay red, got ' + arsenal);
+
+    // On a black page, black is not a colour. Newcastle's primary is 000000
+    // and their second is a navy, so the navy is what gets shown -- lifted
+    // until it can be seen.
+    const newcastle = await read({ colour: '000000', colour2: '0b1b3d' });
+    assert.ok(L(newcastle) >= 48, 'lifted off the background, got ' + newcastle);
+    assert.ok(H(newcastle) > 200 && H(newcastle) < 240, 'and still navy, got ' + newcastle);
+
+    // Leeds are white and yellow; white is nothing here, so yellow it is.
+    const leeds = await read({ colour: 'ffffff', colour2: 'ffcd00' });
+    assert.ok(H(leeds) > 40 && H(leeds) < 56, 'Leeds come out yellow, got ' + leeds);
+
+    // A club with nothing on record gets nothing, rather than a made-up hue.
+    assert.equal(await read({ colour: '', colour2: '' }), '');
+
+    // In the light theme the band moves the other way: a pale club has to
+    // come down to be seen on white.
+    await page.evaluate(() => applyTheme('light'));
+    await page.waitForTimeout(100);
+    const city = await read({ colour: '99c5ea', colour2: '000000' });
+    assert.ok(L(city) <= 56, 'Man City darken enough to show on white, got ' + city);
+    assert.ok(H(city) > 190 && H(city) < 220, 'and stay sky blue, got ' + city);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('both clubs or neither get the stripe down the card', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    const plain = match({ id: '402', clock: "20'" });
+    plain.teams = plain.teams.map(t => ({ ...t, colour: '', colour2: '' }));
+    board = { at: new Date().toISOString(),
+      events: [match({ id: '401', clock: "67'" }), plain] };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+
+    const rows = await page.$$eval('.mrow', ns => ns.map(n => ({
+      id: n.dataset.id,
+      tinted: n.classList.contains('tinted'),
+      a: n.style.getPropertyValue('--ca'), b: n.style.getPropertyValue('--cb'),
+    })));
+    const got = rows.find(r => r.id === '401');
+    assert.equal(got.tinted, true, 'the match with colours on record gets them');
+    assert.ok(got.a && got.b && got.a !== got.b, 'one per club, got ' + got.a + ' / ' + got.b);
+    // One club's colour beside a grey half would say the other side is
+    // nobody, so a match missing either gets no stripe at all.
+    assert.equal(rows.find(r => r.id === '402').tinted, false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('the row you tapped becomes the sheet', async () => {
     const { ctx, page, errors } = await open();
     await seed(page, { leagues: ['soccer/eng.1'] }, null);
@@ -743,6 +920,10 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     });
 
     await page.evaluate(() => document.querySelector('.mrow').click());
+    await page.waitForFunction(() => {
+      const n = document.querySelector('#sheetHero .logo, #sheetHero .logo-ph');
+      return n && n.getAnimations().length > 0;
+    }, null, { timeout: 4000 }).catch(() => {});
     const flight = await page.evaluate(() => {
       const n = document.querySelector('#sheetHero .logo, #sheetHero .logo-ph');
       const a = n.getAnimations()[0];

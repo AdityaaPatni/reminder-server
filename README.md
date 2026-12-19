@@ -670,6 +670,83 @@ from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
+**The title folds away.** "Hello Aditya", the title and the date were pinned
+to the top for the whole session, holding a quarter of a 664pt screen even
+when you had scrolled to the bottom of the list. They now slide up and hand
+the line to a compact title, on the same row as the refresh button, which
+does not move. The sport control stays, because it is the one thing up there
+you tap. 175pt becomes 121.
+
+Two thresholds, 28 and 60, not one: folding the title makes the page shorter,
+which scrolls it a little further, which would unfold it again. The gap
+between the two absorbs that.
+
+**A goal rolls.** The number this app exists to tell you about was arriving as
+a silent character swap under a green flash. The old one rides up and out
+while the new one rises into its place, inside a box one line tall so neither
+is ever seen outside it, with the cell's width pinned for the duration so a
+second digit cannot shove the row sideways. Only the number: a cricket aside
+like `(20 ov)` changes every over and would strobe.
+
+**The row becomes the sheet.** The crests and the score travel from where you
+tapped them to where the sheet draws them, and the tabs, the body and the
+title bar come up underneath. The sheet's own slide is off while that runs —
+a panel climbing the screen under crests flying across it is two animations
+arguing — so the crests carry the motion instead.
+
+This found a bug worth more than the animation: `drawSheet` rewrote the hero
+on every call, so the match detail landing a few hundred milliseconds later
+threw the crests away mid-journey, and a live sheet blinked its score every
+twenty seconds for nothing. The hero is now redrawn only when it would say
+something different.
+
+**Club colour, made safe.** ESPN ships a colour per club and it cannot be used
+as sent: Newcastle come back as `000000`, Leeds and Fulham as `ffffff` —
+nothing at all on a black page and on a white one. So the hue is kept and the
+lightness is pulled into a band the current theme can show (48–76% on dark,
+28–56% on light), and where a club's primary will not survive that, its second
+colour is tried first. Newcastle get their navy, Leeds their yellow, Coventry
+their sky blue, and every one of them is visible in both themes.
+
+It shows in two places: the lettered stand-in worn by a side with no crest on
+record — most of domestic cricket — is drawn in the club's colour instead of
+being one more grey pill, and a three-pixel hairline of both clubs runs down
+the edge of the card. Both clubs or neither: one colour against a grey half
+says the other side is nobody. Rows sit flush inside a card, so the hairlines
+stack into one continuous edge down the whole competition, and the card clips
+its own corners, so the ends are rounded for free.
+
+The answer depends on the theme, so the rows are drawn again when the theme
+changes — including when "Automatic" changes its own mind at sunset with the
+app still open.
+
+**Live, upcoming and finished are different materials.** A match happening now
+and one that ended three hours ago were the same grey card with the same
+shadow, and a green dot was the whole difference. A live card now carries a
+trace of the live colour in its surface and a soft lift off the page; a
+finished card settles back toward the background and stops casting a shadow;
+upcoming is the ordinary card, which is what it is.
+
+**The clock keeps time.** Between one poll and the next the minute sat still,
+and a match stuck on 67' reads as a page that has stopped caring. It is
+carried forward on the phone now — but only where that cannot invent
+anything. A plain `67'` and nothing else: a clock already in stoppage time
+(`90'+6'`) is counted by a referee, not by arithmetic, and cricket has no
+clock at all. It stops dead at 45 and 90, because what comes next is half
+time or full time and neither is ours to announce. And it gives up entirely
+if the last board is more than three minutes old, which means the poll is
+failing or the phone is asleep — a clock that runs while nothing is being
+checked is a lie, not a flourish.
+
+**A warning with nothing to press gets one line.** "Notifications are
+blocked", "no notifications in this browser", "add to Home Screen first" —
+all three are permanent until you act somewhere else, and all three were a
+three-line card wedged between your live matches and your list, every single
+time the app opened. They are one tappable line now, which opens Alerts where
+the whole explanation already lives; the full sentence still goes to a screen
+reader. "Live updates are off" keeps its card, because that one has a button
+on it that does something.
+
 **What is on right now sits across the top.** Before anything else the first
 page draws, `drawLiveStrip()` puts a square tile on screen for every match in
 progress: the clock in green, the two sides with their scores, the
@@ -923,8 +1000,8 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 153 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 27 checks, also no network
+npm test        # the logic: 154 checks, no network, about a second
+npm run test:ui # the same app in a real browser, 37 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what

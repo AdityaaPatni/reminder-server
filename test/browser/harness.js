@@ -49,8 +49,8 @@ const match = (over = {}) => ({
   state: 'in', date: new Date().toISOString(), desc: '', detail: "67'", clock: "67'",
   period: 1, summary: '', line: 'ARS 1-0 CHE', fixture: 'Arsenal v Chelsea', name: 'Arsenal v Chelsea',
   teams: [
-    { id: '359', name: 'Arsenal', abbr: 'ARS', score: '1', wickets: null, home: true, logo: '' },
-    { id: '363', name: 'Chelsea', abbr: 'CHE', score: '0', wickets: null, home: false, logo: '' },
+    { id: '359', name: 'Arsenal', abbr: 'ARS', score: '1', wickets: null, home: true, logo: '', colour: 'ef0107', colour2: '063672' },
+    { id: '363', name: 'Chelsea', abbr: 'CHE', score: '0', wickets: null, home: false, logo: '', colour: '034694', colour2: 'ffffff' },
   ],
   ...over,
 });
@@ -63,8 +63,8 @@ const cricketMatch = (over = {}) => ({
   period: 2, summary: 'Thunder need 24 runs', line: 'Sydney Thunder 205/8',
   fixture: 'Sydney Thunder v Adelaide Strikers', name: 'Sydney Thunder v Adelaide Strikers',
   teams: [
-    { id: '1', name: 'Sydney Thunder', short: 'ST', abbr: 'ST', score: '205/8 (20 ov, target 224)', wickets: 8, batting: true, home: true, logo: '' },
-    { id: '2', name: 'Adelaide Strikers', short: 'AS', abbr: 'AS', score: '223/3', wickets: 3, batting: false, home: false, logo: '' },
+    { id: '1', name: 'Sydney Thunder', short: 'ST', abbr: 'ST', score: '205/8 (20 ov, target 224)', wickets: 8, batting: true, home: true, logo: '', colour: '92d300', colour2: '000000' },
+    { id: '2', name: 'Adelaide Strikers', short: 'AS', abbr: 'AS', score: '223/3', wickets: 3, batting: false, home: false, logo: '', colour: '0091d2', colour2: 'ffffff' },
   ],
   ...over,
 });
