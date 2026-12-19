@@ -258,8 +258,11 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       const first = asked;
 
       // A real finger: down near the top, dragged well past the trip point,
-      // in steps, then lifted.
-      await page.touchscreen.tap(200, 300);              // wakes the touch stack
+      // in steps, then lifted. The waking tap goes on the section heading,
+      // which is text: a live match is a card-sized button now, and tapping
+      // one of those opens the match, which is a sheet, which cancels a pull.
+      const heading = await page.locator('.sect-t').first().boundingBox();
+      await page.touchscreen.tap(Math.round(heading.x + 4), Math.round(heading.y + heading.height / 2));
       const cdp = await ctx.newCDPSession(page);
       const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {
         type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }],
@@ -575,6 +578,100 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       });
       assert.equal(clipped, false, 'the chosen title fits: ' + want);
     }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a live match gets a card of its own, not a row among twenty', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = {
+      events: [
+        match({ id: '401', clock: "67'", teams: [
+          { id: '359', name: 'Arsenal', short: 'Arsenal', abbr: 'ARS', score: '2', home: true, logo: '' },
+          { id: '363', name: 'Chelsea', short: 'Chelsea', abbr: 'CHE', score: '1', home: false, logo: '' }] }),
+        match({ id: '402', state: 'pre', clock: '', detail: 'Scheduled', summary: '',
+          date: new Date(Date.now() + 3 * 3600e3).toISOString() }),
+      ],
+      at: new Date().toISOString(),
+    };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.hero');
+
+    // The live one, and only the live one.
+    assert.equal(await page.locator('.hero').count(), 1);
+    assert.equal(await page.locator('.hero').getAttribute('data-id'), '401');
+    assert.equal(await page.locator('.hero .ht-sc').textContent(), '2\u20131');
+    // Its competition rides on the card, so "Live now" has no grouping header.
+    assert.equal((await page.locator('.hero .hero-lg').textContent()).trim(), 'Premier League');
+    assert.equal(await page.locator('#board > section').first().locator('.card-h').count(), 0);
+    // The score is display size, and much bigger than a row's.
+    const sizes = await page.evaluate(() => ({
+      hero: parseFloat(getComputedStyle(document.querySelector('.ht-sc')).fontSize),
+      row: parseFloat(getComputedStyle(document.querySelector('.mrow:not(.hero) .sc')).fontSize),
+    }));
+    assert.ok(sizes.hero > sizes.row * 1.5, `hero score ${sizes.hero} vs row ${sizes.row}`);
+    // The two sides get the same width, so the crests sit level.
+    const even = await page.evaluate(() => {
+      const [a, , b] = document.querySelector('.ht').children;
+      return Math.abs(a.getBoundingClientRect().width - b.getBoundingClientRect().width);
+    });
+    assert.ok(even <= 1, 'the head-to-head is symmetrical, off by ' + even);
+    // Sixty-seven minutes of ninety, as a bar.
+    const bar = await page.evaluate(() => {
+      const b = document.querySelector('.ht-bar'), i = b.querySelector('i');
+      return i.getBoundingClientRect().width / b.getBoundingClientRect().width;
+    });
+    assert.ok(Math.abs(bar - 67 / 90) < 0.02, 'the clock bar is ' + bar);
+    // And it still opens the match.
+    await page.click('.hero');
+    await page.waitForSelector('#sheet.open');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a live card keeps the clock out of the way of the names', async () => {
+    // "Arunachal Pradesh" beside "389/9 d (142.3 ov)" does not fit a phone.
+    // The overs are in the line above, so they are what goes.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    board = {
+      events: [cricketMatch({
+        teams: [
+          { id: 'a', name: 'Arunachal Pradesh', short: 'AP', abbr: 'AP', score: '389/9 d (142.3 ov)', wickets: 9, batting: false, home: true, logo: '' },
+          { id: 'b', name: 'Madhya Pradesh', short: 'MP', abbr: 'MP', score: '112/4 (41 ov, target 278)', wickets: 4, batting: true, home: false, logo: '' },
+        ],
+      })],
+      at: new Date().toISOString(),
+    };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.hero');
+
+    const rows = await page.$$eval('.hero-sides .side', ss => ss.map(s => ({
+      name: s.querySelector('.nm').textContent.trim(),
+      cut: s.querySelector('.nm').scrollHeight > s.querySelector('.nm').clientHeight + 1,
+      score: s.querySelector('.sc').textContent.replace(/\s+/g, ' ').trim(),
+      height: Math.round(s.getBoundingClientRect().height),
+    })));
+    assert.deepEqual(rows.map(r => r.name), ['Arunachal Pradesh', 'Madhya Pradesh']);
+    for (const r of rows) assert.equal(r.cut, false, `"${r.name}" is shown whole`);
+    assert.deepEqual(rows.map(r => r.score), ['389/9 d', '112/4'], 'the overs gave way');
+    assert.equal(rows[0].height, rows[1].height, 'the crests sit level');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a live card keeps the overs when there is room for them', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    board = { events: [cricketMatch()], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.hero');
+    const scores = await page.$$eval('.hero-sides .sc',
+      ss => ss.map(s => s.textContent.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(scores, ['205/8 (20 ov)', '223/3']);
+    // The chase is the match, not a footnote.
+    assert.equal((await page.locator('.hero-note').textContent()).trim(), 'Thunder need 24 runs');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

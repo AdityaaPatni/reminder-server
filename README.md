@@ -670,6 +670,34 @@ from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
+**A live match is a card, not a row.** It used to be one row among twenty,
+told apart only by a green chip, which is the wrong size for the thing the app
+is for. `heroCard()` gives each live match the whole width of a card: the
+clock and the competition across the top, the crests facing each other with
+the score at display size between them, and under that whatever the feed last
+said — `Thunder need 24 runs` is the match, not a footnote. The competition
+rides on the card, so the `Live now` section drops the per-competition
+grouping header the other sections have.
+
+Football gets the head-to-head and a hairline bar under it, the minute out of
+ninety, clamped — a full bar says "nearly over" perfectly well and an
+overflowing one says nothing. Cricket keeps two stacked rows, because
+`205/8 (20 ov)` is not a number you can put either side of a dash.
+
+Where a cricket name is being cut — `Arunachal Pradesh` beside
+`389/9 d (142.3 ov)` does not fit a phone — `trimHeroAside()` drops the overs
+and gives the name the room. The overs are in the line above either way, and
+the name is the half you cannot guess from the other one. Which names are
+being cut is asked of the browser once the card is on the page, for the same
+reason `setSheetTitle()` asks: it depends on the font, the text size the phone
+is set to, and how wide the phone is.
+
+A live card is still a `.mrow` with the match's id on it, so the flash on a
+score change, the spoiler blur and the tap that opens the match all work
+unchanged. It carries its own `flash` keyframes, though: the row's fade to
+`transparent` is right for a row inside a card and blinks a card out of the
+page.
+
 **A row keeps the team its name.** ESPN writes a cricket score as
 `205/8 (20 ov, target 224)` — three facts in one cell, 185px of a 361px row.
 That left 70px for the team, so `Sydney Thunder` wrapped onto two lines, the
@@ -851,7 +879,7 @@ opening from the Home Screen never flashes white.
 
 ```
 npm test        # the logic: 148 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 18 checks, also no network
+npm run test:ui # the same app in a real browser, 21 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what

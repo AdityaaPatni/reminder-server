@@ -180,6 +180,59 @@ main{padding-top:var(--gutter)}
 .sc i{font-style:normal;font-weight:500;color:var(--label-3)}
 
 /* ---------- forms, chips, lists ---------- */
+
+/* ------------------------------------------------------- a live match ---
+   Its own card, not a row. The clock and the competition across the top, the
+   crests facing each other with the score between them, and under that
+   whatever the feed last said. */
+.mrow.hero{padding:0;border-top:0;text-align:left;width:100%}
+.hero-t{display:flex;align-items:center;gap:8px;padding:12px var(--pad) 0;font-size:12px}
+.hero-t .state{font-size:calc(13px * var(--ts))}
+.hero-lg{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:11px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.04em}
+/* Head to head. The score is the middle column and takes only what it needs,
+   so the two sides share what is left evenly and their crests stay centred
+   under each other however long the names are. */
+.ht{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
+  padding:12px var(--pad) 16px}
+.ht-s{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.ht-s .logo,.ht-s .logo-ph{width:40px;height:40px;flex:0 0 40px}
+.ht-s .logo-ph{font-size:12px}
+.ht-n{font-size:calc(13px * var(--ts));font-weight:600;letter-spacing:-.01em;color:var(--label-2);
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* line-height 1 cut 3px of the font's own line box off the bottom of the
+   score. Nothing shows on a digit, but it would on the first phone set to a
+   larger text size. */
+.ht-sc{font-family:var(--font-d);font-size:calc(34px * var(--ts));font-weight:700;
+  letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.12;padding:0;margin:0;
+  display:flex;align-items:baseline;justify-content:center}
+.ht-d{color:var(--label-3);font-weight:500;padding:0 8px}
+/* Ninety minutes as a hairline. Late in a match looks like late in a match. */
+.ht-bar{height:2px;background:var(--fill-2);margin:0 var(--pad) 12px;border-radius:2px;overflow:hidden}
+.ht-bar i{display:block;height:100%;background:var(--live);border-radius:2px;
+  transition:width .6s cubic-bezier(.32,.72,0,1)}
+.hero-sides{padding:8px var(--pad) 12px}
+.hero-sides .logo,.hero-sides .logo-ph{width:32px;height:32px;flex:0 0 32px}
+.hero-sides .side{min-height:40px}
+/* One line, always. On the board a long name may take two; in a live card
+   that makes one row taller than the other and the crests stop lining up.
+   "Arunachal Pradesh" beside "389/9 d (142.3 ov)" is the case. */
+.hero-sides .nm{-webkit-line-clamp:1}
+/* The runs grow; the overs beside them do not. At one size the whole cell was
+   127px of a 326px row and "Sydney Thunder" wrapped under its own crest. */
+.hero-sides .sc.small{font-size:calc(17px * var(--ts));font-weight:700}
+.hero-sides .sc.small i{font-size:calc(13px * var(--ts))}
+.hero-note{padding:0 var(--pad) 12px;font-size:calc(13px * var(--ts));font-weight:600;
+  color:var(--live);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero .mvenue{padding:0 var(--pad) 12px}
+/* The row's flash fades to transparent, which is right for a row inside a
+   card and wrong for a card: it blinked the whole thing out. */
+@keyframes flash-hero{0%{background:color-mix(in srgb,var(--live) 18%,var(--surface))}
+  100%{background:var(--surface)}}
+.mrow.hero.flash{animation:flash-hero 1.3s ease-out}
+.mrow.hero.spoiled::after{bottom:8px}
+@media (prefers-reduced-motion:reduce){.ht-bar i{transition:none}}
+
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:var(--pad);margin-bottom:var(--gap)}
 .panel h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;margin-bottom:4px}
 .panel .sub{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.45;margin-bottom:var(--gap)}
@@ -438,7 +491,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .chase b{font-weight:700;font-variant-numeric:tabular-nums}
 
 /* ---------- spoiler-free, pull to refresh, followed matches ---------- */
-.mrow.spoiled .sc,.mrow.spoiled .mnote{filter:blur(7px);transition:filter .3s}
+.mrow.spoiled .sc,.mrow.spoiled .mnote,.mrow.spoiled .hero-note{filter:blur(7px);transition:filter .3s}
 .mrow.spoiled{position:relative}
 .mrow.spoiled::after{content:"Tap to reveal";position:absolute;right:var(--pad);bottom:12px;font-size:11px;font-weight:600;
   color:var(--label-3);letter-spacing:.01em;pointer-events:none}
@@ -960,6 +1013,102 @@ function logoOf(t) {
   return '<span class="logo-ph">' + esc(String(t.abbr || '?').slice(0, 3)) + '</span>';
 }
 
+/**
+ * Whether this match will reach you: a bell if it is followed on its own, a
+ * struck-through one if it is on the board but switched off.
+ */
+function bellMark(e) {
+  if (matchFollowed(e)) return '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>';
+  if (!willAlert(e)) return '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>';
+  return '';
+}
+
+/**
+ * How far through a football match the clock is, 0 to 1, or null.
+ *
+ * ESPN writes it as "67'" and stoppage as "90'+3'". Ninety minutes is the
+ * denominator even in extra time, which is why it is clamped: a bar that is
+ * full says "the end is near" perfectly well, and one that overflows says
+ * nothing at all.
+ */
+function clockFraction(e) {
+  if (e.sport !== 'football') return null;
+  const m = String(e.clock || '').match(/^(\d+)/);
+  if (!m) return null;
+  return Math.min(1, Math.max(0, Number(m[1]) / 90));
+}
+
+/**
+ * A live match, given the whole width of a card.
+ *
+ * On the board a live match used to be one row among twenty, told apart only
+ * by a green chip. It is the thing the app is for, so it gets its own card:
+ * the clock and the competition across the top, the crests facing each other
+ * with the score between them at display size, and underneath whatever the
+ * feed last said — "Thunder need 24 runs" is the match, not a footnote.
+ *
+ * Cricket keeps the two stacked rows it needs, because "205/8 (20 ov)" is not
+ * a number you can put either side of a dash. Football gets the head-to-head.
+ */
+function heroCard(e) {
+  // It is a card as much as a row: the board's own card styling comes with
+  // the class, and the hero rules below only change what is inside it.
+  const row = el('button', 'mrow hero card');
+  row.dataset.id = e.id;
+  row.setAttribute('aria-label', (e.line || e.name) + ', live, ' + (e.detail || ''));
+  if (spoiled(e)) row.classList.add('spoiled');
+
+  const clock = e.clock || e.detail || 'Live';
+  let inner = '<div class="hero-t">' +
+    '<span class="state live"><span class="pulse"></span>' + esc(clock) + '</span>' +
+    bellMark(e) +
+    '<span class="hero-lg">' + esc(e.leagueLabel || e.league || '') + '</span></div>';
+
+  if (e.sport === 'football') {
+    const [a, b] = orderSides(e);
+    const side = t => '<div class="ht-s">' + logoOf(t) +
+      '<span class="ht-n">' + esc(teamWord(t)) + '</span></div>';
+    inner += '<div class="ht">' + side(a) +
+      '<div class="sc ht-sc">' + esc(a.score || '0') +
+        '<span class="ht-d">\u2013</span>' + esc(b.score || '0') + '</div>' +
+      side(b) + '</div>';
+    const f = clockFraction(e);
+    if (f !== null) {
+      inner += '<div class="ht-bar"><i style="width:' + Math.round(f * 100) + '%"></i></div>';
+    }
+  } else {
+    const [a, b] = orderSides(e);
+    inner += '<div class="hero-sides">' + sideRow(e, a) + sideRow(e, b) + '</div>';
+  }
+
+  const note = e.summary || e.title || '';
+  if (note) inner += '<div class="hero-note">' + esc(note) + '</div>';
+  inner += venueLine(e);
+
+  row.innerHTML = inner;
+  row.onclick = () => {
+    if (spoiled(e)) { revealed.add(String(e.id)); row.classList.remove('spoiled'); return; }
+    openMatch(e);
+  };
+  return row;
+}
+
+/**
+ * Give a clipped team name the overs back.
+ *
+ * "Arunachal Pradesh" beside "389/9 d (142.3 ov)" does not fit a phone, and
+ * the name is the half you cannot guess from the other one. The overs are
+ * also in the line above, so where a name is being cut they go. Asked of the
+ * browser once the card is on the page, because whether it fits depends on
+ * the font, the text size the phone is set to, and how wide the phone is.
+ */
+function trimHeroAside(card) {
+  const clipped = () => [...card.querySelectorAll('.nm')]
+    .some(n => n.scrollHeight > n.clientHeight + 1);
+  if (!clipped()) return;
+  card.querySelectorAll('.sc i').forEach(i => i.remove());
+}
+
 function matchRow(e) {
   const row = el('button', 'mrow');
   row.dataset.id = e.id;
@@ -969,8 +1118,7 @@ function matchRow(e) {
   if (hid) row.classList.add('spoiled');
   const note = e.state === 'in' ? (e.summary || e.title || '') : (e.state === 'pre' ? (e.title || '') : (e.summary || e.title || ''));
   let inner = '<div class="mtop">' + stateChip(e) +
-    (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>'
-      : !willAlert(e) ? '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>' : '') +
+    bellMark(e) +
     (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
@@ -1154,7 +1302,12 @@ function drawBoard() {
   };
 
   const sections = [];
-  if (live.length) sections.push({ title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''), rows: live });
+  // Live matches are their own cards rather than rows grouped under a
+  // competition heading: each one names its competition in its own top line.
+  if (live.length) sections.push({
+    title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''),
+    rows: live, hero: true,
+  });
   groupByDay(soon).forEach(rows => sections.push({
     title: rows[0].date ? dayLabel(rows[0].date) : 'Scheduled',
     n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
@@ -1173,6 +1326,14 @@ function drawBoard() {
     sec.appendChild(el('div', 'sect-h',
       '<span class="sect-t">' + esc(s.title) + '</span>' + (s.n ? '<span class="sect-n">' + esc(s.n) + '</span>' : '')));
     const stack = el('div', 'stack');
+    if (s.hero) {
+      const cards = s.rows.map(e => { const c = heroCard(e); stack.appendChild(c); return c; });
+      sec.appendChild(stack);
+      host.appendChild(sec);
+      // On the page, so the browser can say what fits.
+      cards.forEach(trimHeroAside);
+      return;
+    }
     const byComp = new Map();
     s.rows.forEach(e => { const k = e.leagueLabel || e.league; if (!byComp.has(k)) byComp.set(k, []); byComp.get(k).push(e); });
     byComp.forEach((rows, label) => {
