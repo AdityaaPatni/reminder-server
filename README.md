@@ -408,6 +408,19 @@ remember what they had picked. And following nothing now says so on the Alerts t
 where every switch is beside the point until something is followed, instead of looking
 exactly like working.
 
+**Removing something makes it stay removed.** Two separate faults made a removal look
+like it had not happened. The cross on a followed tournament had a 44pt reach laid over
+the whole chip, and a pseudo-element is hit-tested as the thing it hangs off — so every
+tap reported the chip, and the cross silently opened the tournament's team picker
+instead of dropping it. Each half of that chip is now a real button with its own hit
+area. The other fault outlived the page: saving is held back 450ms so three taps are one
+request, and a home-screen app that is swiped away does not wait around, so the change
+never reached the server and the next open merged the server's older copy back over the
+phone's. The phone now keeps a flag saying it is carrying a change the server has not
+acknowledged; while that flag is set, boot does not take the server's word — it sends
+the phone's copy up instead — and going away flushes the pending save with a `keepalive`
+request. Both faults have a test that fails against the version before the fix.
+
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
 phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes

@@ -19,9 +19,22 @@ function serve(routes = {}) {
     const url = new URL(req.url, 'http://x');
     const hit = Object.keys(routes).find(p => url.pathname === p);
     if (hit) {
-      const body = typeof routes[hit] === 'function' ? routes[hit](url) : routes[hit];
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify(body));
+      // Read what the phone sent, so a route can answer differently for a
+      // GET and a POST and a test can assert on what was saved. A handler
+      // that only wants the URL carries on ignoring the rest.
+      const chunks = [];
+      req.on('data', c => chunks.push(c));
+      req.on('end', () => {
+        let sent = null;
+        if (chunks.length) {
+          try { sent = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (_) {}
+        }
+        const body = typeof routes[hit] === 'function'
+          ? routes[hit](url, sent, req) : routes[hit];
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(body));
+      });
+      return;
     }
     if (url.pathname.startsWith('/sports/') || url.pathname.startsWith('/news')) {
       res.writeHead(404, { 'Content-Type': 'application/json' });

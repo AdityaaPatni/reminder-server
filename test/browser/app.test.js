@@ -864,6 +864,134 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('the cross on a tournament removes it, and the rest of the chip opens it', async () => {
+    // A chip with two jobs used to be one button working out which half you
+    // meant from the event's target. Then the cross got a 44pt reach laid
+    // over the whole chip, and a pseudo-element is hit-tested as its own
+    // element: every tap came back as the chip, so the cross stopped
+    // removing anything and silently opened the team picker instead.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.click('.tabbar button[data-view="follow"]');
+    await page.waitForSelector('#myComps .chip');
+
+    // The cross is what a finger on the cross actually reaches.
+    const lands = await page.evaluate(() => {
+      const x = document.querySelector('#myComps .chip-x').getBoundingClientRect();
+      const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+      return hit.className;
+    });
+    assert.match(lands, /chip-x/, 'the cross is what gets tapped, got ' + lands);
+
+    // The other half opens the picker and leaves the list alone.
+    await page.click('#myComps .chip-b');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('.cfilter').count(), 1, 'the label half opens the picker');
+    assert.deepEqual(await page.evaluate(() => prefs.leagues), ['soccer/eng.1']);
+
+    // The cross removes it, picker and all.
+    await page.click('#myComps .chip-x');
+    await page.waitForTimeout(200);
+    assert.deepEqual(await page.evaluate(() => prefs.leagues), [], 'the cross removes it');
+    assert.equal(await page.locator('.cfilter').count(), 0, 'and takes the picker with it');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('dropping a team or a tournament reaches the server and stays dropped', async () => {
+    // The page is not the record. A removal that only updates the phone
+    // comes back the next time the app is opened.
+    let held = { leagues: ['soccer/eng.1'], follow: { football: ['359'], cricket: [] } };
+    let posted = 0;
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': (url, sent) => {
+        if (sent && sent.prefs) { posted += 1; held = sent.prefs; return { ok: true }; }
+        return { subscribed: true, prefs: held };
+      },
+      '/sports/my-board': () => ({ at: new Date().toISOString(), events: [match()] }),
+    });
+    try {
+      const { ctx, page, errors } = await open();
+      await seed(page, held, null);
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.click('.tabbar button[data-view="follow"]');
+      await page.waitForSelector('#myTeams .chip');
+
+      await page.click('#myTeams .chip');
+      await page.click('#myComps .chip-x');
+      await page.waitForFunction(() => false, null, { timeout: 1400 }).catch(() => {});
+      assert.ok(posted > 0, 'the phone told the server');
+      assert.deepEqual(held.follow.football, [], 'the team is gone from the record');
+      assert.deepEqual(held.leagues, [], 'and so is the tournament');
+
+      await page.reload({ waitUntil: 'load' });
+      await page.click('.tabbar button[data-view="follow"]');
+      await page.waitForTimeout(600);
+      const back = await page.evaluate(() =>
+        ({ teams: prefs.follow.football, leagues: prefs.leagues }));
+      assert.deepEqual(back, { teams: [], leagues: [] }, 'and neither comes back');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
+  test('a removal the server never hears about is not undone at the next open', async () => {
+    // The phone is right and the server is behind. The save is held back a
+    // moment so three taps are one request, and a home-screen app that is
+    // swiped away does not wait around -- so the removal can miss the server
+    // entirely. If the next open merged the server's copy back over the
+    // phone's, the team would reappear, which is what "I cannot remove a
+    // team" looks like from the outside.
+    let held = { leagues: ['soccer/eng.1'], follow: { football: ['359'], cricket: [] } };
+    let reachable = false;
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': (url, sent) => {
+        if (sent && sent.prefs) { held = sent.prefs; return { ok: true }; }
+        return { subscribed: true, prefs: held };
+      },
+      '/sports/my-board': () => ({ at: new Date().toISOString(), events: [match()] }),
+    });
+    try {
+      const { ctx, page, errors } = await open();
+      // Every attempt to tell the server fails, the way it does when the
+      // phone is offline or the server is still waking up.
+      await ctx.route('**/sports/prefs', r =>
+        r.request().method() === 'POST' && !reachable ? r.abort() : r.continue());
+      // Nothing seeded into localStorage here: the harness re-seeds it on
+      // every navigation, which would hide the very thing being tested. The
+      // phone starts empty and takes its follows from the server, as a new
+      // install does.
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.click('.tabbar button[data-view="follow"]');
+      await page.waitForSelector('#myTeams .chip');
+
+      await page.click('#myTeams .chip');
+      await page.waitForFunction(() => false, null, { timeout: 1200 }).catch(() => {});
+      assert.deepEqual(held.follow.football, ['359'], 'the server never heard');
+      assert.equal(await page.evaluate(() => unsent.get()), true,
+        'and the phone knows it is carrying the change');
+
+      // Open it again. The server still holds the old answer.
+      await page.reload({ waitUntil: 'load' });
+      await page.click('.tabbar button[data-view="follow"]');
+      await page.waitForTimeout(700);
+      assert.deepEqual(await page.evaluate(() => prefs.follow.football), [],
+        'the team stays gone');
+
+      // Once the server can be reached, the phone catches it up by itself.
+      reachable = true;
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => false, null, { timeout: 1500 }).catch(() => {});
+      assert.deepEqual(held.follow.football, [], 'the record is put right');
+      assert.equal(await page.evaluate(() => unsent.get()), false, 'and the phone lets go');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
   test('the page stops explaining itself once you have used it', async () => {
     const { ctx, page, errors } = await open();
     await seed(page, {}, null);           // following nothing at all

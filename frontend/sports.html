@@ -321,6 +321,23 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .chip{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;font-size:calc(14px * var(--ts));font-weight:500;border-radius:999px;background:var(--fill);color:var(--label);transition:background .15s}
 .chip{position:relative}
 .chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+/* A chip with two jobs is a container, not a button: the reach above is what
+   swallowed the cross, because a pseudo-element is hit-tested as its own
+   element and every tap came back as the chip. Each half owns its reach. */
+.chip.two{padding:0;gap:0}
+.chip.two::after{display:none}
+.chip.two > button{position:relative;display:inline-flex;align-items:center;gap:8px;
+  color:inherit;font:inherit;font-weight:500}
+.chip.two > button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+.chip.two > button:active{opacity:.55}
+.chip-b{padding:8px 4px 8px 12px;border-radius:999px 0 0 999px}
+.chip-x{padding:8px 12px 8px 6px;border-radius:0 999px 999px 0;opacity:.75;
+  font-size:calc(14px * var(--ts));line-height:1}
+/* The cross is 30 wide drawn, and 44 is what a thumb needs. The seven
+   pixels it borrows on the right sit in the gap between chips, so it never
+   reaches the next one; the seven on the left come off the label's own
+   reach, where a tap that close to the cross meant the cross anyway. */
+.chip.two > .chip-x::after{left:-7px;right:-7px}
 .chip:active{background:var(--fill-2)}
 .chip.on{background:var(--accent);color:#fff}
 .chip img{width:17px;height:17px;object-fit:contain;border-radius:3px}
@@ -852,7 +869,7 @@ const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Typ
 
 const UID_KEY = 'sportsUserId', PREFS_KEY = 'sportsPrefs', NAMES_KEY = 'sportsTeamNames',
       BOARD_KEY = 'sportsBoardCache', THEME_KEY = 'sportsTheme', LABEL_KEY = 'sportsCompLabels',
-      HIDDEN_KEY = 'sportsHiddenLive';
+      HIDDEN_KEY = 'sportsHiddenLive', DIRTY_KEY = 'sportsPrefsUnsent';
 
 /* Live matches you have crossed off the strip at the top. Only the strip
    reads this: the match keeps its place in the list underneath, because
@@ -950,6 +967,22 @@ const onlyOurSports = obj =>
   Object.fromEntries(Object.entries(obj || {}).filter(([league]) => ourSport(league)));
 
 function cachePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) {} }
+
+/*
+ * Whether this phone has a change the server has not acknowledged.
+ *
+ * It has to outlive the page. Saving to the server is held back a moment so
+ * that three taps are one request, and on iOS a home-screen app that is
+ * swiped away is gone instantly -- so a team you removed and then closed the
+ * app on never reached the server. Next time it opened, the server's copy
+ * was merged over the phone's and the team was back, which is exactly what
+ * "I cannot remove a team" looks like from the outside. The flag says: the
+ * phone is right and the server is behind, do not take the server's word.
+ */
+const unsent = {
+  get() { try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (_) { return false; } },
+  set(on) { try { on ? localStorage.setItem(DIRTY_KEY, '1') : localStorage.removeItem(DIRTY_KEY); } catch (_) {} },
+};
 // The server decides quiet hours, so it has to know what time it is here.
 function syncTz() {
   const off = new Date().getTimezoneOffset();
@@ -969,19 +1002,47 @@ let saveTimer = null;
  */
 function savePrefs() {
   cachePrefs();
+  unsent.set(true);
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      if (subscribed) { await post('/sports/prefs', { userId: uid, prefs }); return; }
-      await registerPush();
-    } catch (_) {
-      // A record the server has forgotten answers 404 here. The subscription
-      // lives on the phone, so handing it over again both restores the record
-      // and carries the picks with it.
-      try { await registerPush(); } catch (_) { /* offline: the cache holds it */ }
-    }
-  }, 450);
+  saveTimer = setTimeout(flushPrefs, 450);
 }
+
+async function flushPrefs() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    if (subscribed) { await post('/sports/prefs', { userId: uid, prefs }); unsent.set(false); return; }
+    // registerPush carries the picks with it, but answers false and sends
+    // nothing when notifications are blocked. Only a true means the server
+    // has them.
+    if (await registerPush()) unsent.set(false);
+  } catch (_) {
+    // A record the server has forgotten answers 404 here. The subscription
+    // lives on the phone, so handing it over again both restores the record
+    // and carries the picks with it.
+    try { if (await registerPush()) unsent.set(false); }
+    catch (_) { /* offline, or notifications are blocked: the flag holds it */ }
+  }
+}
+
+/* Going away is the last chance to tell the server. keepalive lets the
+   request outlive the page, which a swiped-away home-screen app does not
+   wait around for. If it still does not land, the flag above is what saves
+   the change. */
+function flushPrefsNow() {
+  if (!saveTimer && !unsent.get()) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (!subscribed) return;
+  try {
+    fetch('/sports/prefs', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: uid, prefs }), keepalive: true,
+    }).then(r => { if (r && r.ok) unsent.set(false); }).catch(() => {});
+  } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPrefsNow(); });
+window.addEventListener('pagehide', flushPrefsNow);
 const followedTeams = () => [...(prefs.follow.cricket || []), ...(prefs.follow.football || [])];
 const followsNothing = () => !prefs.leagues.length && !followedTeams().length;
 const followedSports = () => {
@@ -2550,21 +2611,27 @@ function renderFollow() {
     prefs.leagues.forEach(id => {
       const label = compLabel(id);
       const picked = (prefs.teams[id] || []).length;
-      const c = el('button', 'chip on' + (compOpen === id ? ' open' : ''),
-        esc(label) + (picked ? '<span class="n">' + picked + '</span>' : '') +
-        '<span class="x" data-x="1">✕</span>');
-      c.setAttribute('aria-label', label + ', choose which matches alert you');
-      c.onclick = ev => {
-        if (ev.target.dataset.x) {
-          prefs.leagues = prefs.leagues.filter(x => x !== id);
-          delete prefs.teams[id]; delete prefs.teamMode[id];
-          if (compOpen === id) compOpen = null;
-          savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
-          return;
-        }
-        compOpen = compOpen === id ? null : id;
-        renderFollow();
+      // Two jobs, so two buttons. It used to be one button that worked out
+      // which half you meant from the event's target -- and a button cannot
+      // hold another button, so the cross was a span. Then the cross got a
+      // 44pt reach laid over the whole chip, every tap reported the chip
+      // itself, and removing a tournament silently opened its team picker
+      // instead. Each half is now a real button with a real hit area.
+      const c = el('div', 'chip two on' + (compOpen === id ? ' open' : ''));
+      const open = el('button', 'chip-b',
+        esc(label) + (picked ? '<span class="n">' + picked + '</span>' : ''));
+      open.setAttribute('aria-label', label + ', choose which matches alert you');
+      open.setAttribute('aria-expanded', String(compOpen === id));
+      open.onclick = () => { compOpen = compOpen === id ? null : id; renderFollow(); };
+      const drop = el('button', 'chip-x', '✕');
+      drop.setAttribute('aria-label', 'Stop following ' + label);
+      drop.onclick = () => {
+        prefs.leagues = prefs.leagues.filter(x => x !== id);
+        delete prefs.teams[id]; delete prefs.teamMode[id];
+        if (compOpen === id) compOpen = null;
+        savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
       };
+      c.append(open, drop);
       chips.appendChild(c);
     });
     comps.appendChild(chips);
@@ -3445,7 +3512,11 @@ if (window.matchMedia) {
     catalog = (await api('/sports/leagues')).leagues;
     const got = await api('/sports/prefs?userId=' + encodeURIComponent(uid));
     subscribed = got.subscribed;
-    if (subscribed) { prefs = mergePrefs(prefs, got.prefs); cachePrefs(); }
+    // The server's copy is the record -- unless this phone is carrying a
+    // change the server never acknowledged, in which case the phone is the
+    // record and the server is the one that needs telling.
+    if (subscribed && !unsent.get()) { prefs = mergePrefs(prefs, got.prefs); cachePrefs(); }
+    else if (subscribed) flushPrefs();
     prefs.leagues.filter(id => !catalog.some(l => l.id === id))
       .forEach(id => catalog.push({ id, group: 'Series', label: compLabels[id] || id }));
   } catch (_) {}
