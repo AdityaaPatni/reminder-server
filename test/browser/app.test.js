@@ -461,13 +461,39 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
-  test('a card says where the match is being played', async () => {
+  test('a row says the town, the sheet says the ground', async () => {
+    // "Emirates Stadium, London, England" under every one of twenty matches
+    // is nineteen lines of England. The row gives you where in the world
+    // this is; the whole address is one tap away and still complete.
     const { ctx, page, errors } = await open();
     await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.route('**/sports/match*', r => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ timeline: null }),
+    }));
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForSelector('.mrow');
-    const line = await page.textContent('.mrow .mvenue');
-    assert.equal(line.trim(), 'Emirates Stadium \u00b7 London, England');
+    assert.equal((await page.textContent('.mrow .mvenue')).trim(), 'London');
+
+    await page.click('.mrow');
+    await page.waitForSelector('#sheet.open');
+    assert.match(await page.textContent('#sheetHero'), /Emirates Stadium · London, England/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a board cached before the city existed still says where', async () => {
+    // The phone keeps the last board it saw, and one saved by an older
+    // version of the app has a venue and no city on it. Falling back to the
+    // full venue beats showing nothing until the next refresh lands.
+    const { ctx, page, errors } = await open();
+    const stale = match({ id: '401', clock: "67'" });
+    delete stale.city;
+    board = { at: new Date().toISOString(), events: [stale] };
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    assert.equal((await page.textContent('.mrow .mvenue')).trim(),
+      'Emirates Stadium \u00b7 London, England');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -834,6 +860,75 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     // Finished settles back: no shadow, and a surface nearer the background.
     assert.equal(done.shadow, 'none', 'a finished card stops casting a shadow');
     assert.notEqual(done.colour, next.colour, 'and recedes toward the page');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the page stops explaining itself once you have used it', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {}, null);           // following nothing at all
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.click('.tabbar button[data-view="follow"]');
+    await page.waitForSelector('#teamsWhy');
+    // A fresh install comes with a competition or two already followed, and
+    // this test is about the empty state, so empty it.
+    await page.evaluate(() => {
+      prefs.leagues = [];
+      prefs.follow = { football: [], cricket: [] };
+      savePrefs(); renderFollow();
+    });
+
+    const shown = () => page.evaluate(() =>
+      ({ teams: !document.querySelector('#teamsWhy').hidden,
+         comps: !document.querySelector('#compsWhy').hidden }));
+    assert.deepEqual(await shown(), { teams: true, comps: true },
+      'an empty section says what it is for');
+
+    // Follow one competition. Its sentence has done its work; the other
+    // section is still empty and keeps its own.
+    await page.evaluate(() => {
+      prefs.leagues = ['soccer/eng.1'];
+      savePrefs(); renderFollow();
+    });
+    assert.deepEqual(await shown(), { teams: true, comps: false },
+      'the one you have used stops explaining; the one you have not keeps on');
+
+    // And it comes back if you empty the section again -- it is a state of
+    // the section, not a thing that is used up.
+    await page.evaluate(() => { prefs.leagues = []; savePrefs(); renderFollow(); });
+    assert.deepEqual(await shown(), { teams: true, comps: true });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the strip stops drawing its controls as buttons', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.ltile');
+
+    // Two grey discs per tile made a four-tile strip sixteen things to look
+    // at. They keep their place, their size and their reach; they just stop
+    // being drawn until there is a reason to notice them.
+    const quiet = await page.$$eval('.lt-x, .lt-bell', ns => ns.map(n => {
+      const cs = getComputedStyle(n);
+      const a = getComputedStyle(n, '::after');
+      return { fill: cs.backgroundColor, reach: parseFloat(a.height),
+        w: Math.round(n.getBoundingClientRect().width) };
+    }));
+    assert.equal(quiet.length, 2);
+    quiet.forEach(c => {
+      assert.match(c.fill, /rgba\(0, 0, 0, 0\)|transparent/, 'no disc behind it');
+      assert.ok(c.reach >= 44, 'still 44pt to hit, got ' + c.reach);
+      assert.equal(c.w, 24, 'and the same size as before');
+    });
+
+    // The lit one is the exception: a bell that is on is saying something.
+    await page.click('.lt-bell');
+    await page.waitForTimeout(150);
+    const on = await page.$eval('.lt-bell', n => getComputedStyle(n).backgroundColor);
+    assert.doesNotMatch(on, /rgba\(0, 0, 0, 0\)/, 'an alerting bell is filled, got ' + on);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

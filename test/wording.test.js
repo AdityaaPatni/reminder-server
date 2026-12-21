@@ -402,3 +402,29 @@ test('a club\'s colours come through, and only when they are colours', () => {
   assert.equal(ev.teams[1].colour, '');
   assert.equal(ev.teams[1].colour2, '');
 });
+
+test('a row gets the town while the sheet keeps the whole address', () => {
+  const raw = {
+    id: '1', date: new Date().toISOString(), status: { type: { state: 'in' } },
+    competitions: [{
+      id: '1',
+      venue: { fullName: 'Emirates Stadium', address: { city: 'London', country: 'England' } },
+      competitors: [
+        { id: 'a', homeAway: 'home', score: '1', team: { id: '1', displayName: 'Arsenal', abbreviation: 'ARS' } },
+        { id: 'b', homeAway: 'away', score: '0', team: { id: '2', displayName: 'Chelsea', abbreviation: 'CHE' } },
+      ],
+    }],
+  };
+  const ev = normalizeEvent('soccer/eng.1', raw);
+  assert.equal(ev.venue, 'Emirates Stadium · London, England');
+  assert.equal(ev.city, 'London');
+
+  // Some grounds have no city on record. "Somewhere in Australia" beats a
+  // blank line, so the state and then the country stand in for it.
+  raw.competitions[0].venue = { fullName: 'Manuka Oval', address: { state: 'ACT', country: 'Australia' } };
+  assert.equal(normalizeEvent('cricket/8044', raw).city, 'ACT');
+  raw.competitions[0].venue = { fullName: 'Manuka Oval', address: { country: 'Australia' } };
+  assert.equal(normalizeEvent('cricket/8044', raw).city, 'Australia');
+  raw.competitions[0].venue = { fullName: 'Somewhere' };
+  assert.equal(normalizeEvent('cricket/8044', raw).city, '');
+});

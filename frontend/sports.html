@@ -166,7 +166,6 @@ main{padding-top:var(--gutter)}
 .sect:first-child{margin-top:0}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 0 8px}
 .sect-t{font-family:var(--font-d);font-size:calc(20px * var(--ts));font-weight:700;letter-spacing:-.018em}
-.sect-n{font-size:calc(13px * var(--ts));color:var(--label-3);font-variant-numeric:tabular-nums}
 .stack{display:flex;flex-direction:column;gap:var(--gap)}
 
 .card{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;position:relative}
@@ -183,7 +182,6 @@ main{padding-top:var(--gutter)}
 .card.c-post .card-h{color:var(--label-3)}
 .card-h{display:flex;align-items:center;gap:8px;padding:12px var(--pad) 8px;font-size:12px;color:var(--label-2);font-weight:500}
 .card-h .lg{font-weight:600;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card-h .sp{margin-left:auto;font-size:11px;color:var(--label-3);text-transform:uppercase;letter-spacing:.04em;flex:0 0 auto}
 
 .mrow{position:relative;display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);transition:background .15s}
 /* The two clubs, three pixels wide, at the edge of the card. The rows in a
@@ -279,14 +277,18 @@ main{padding-top:var(--gutter)}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:32px}
 /* Both controls are small marks with a 44pt reach, the same bargain the
    header's icon buttons strike. */
+/* Two grey discs on every tile made a four-tile strip sixteen things to
+   look at. The controls stay exactly where they were and do exactly what
+   they did; they just stop being drawn as buttons until you have cause to
+   notice them. The one that is lit is the one that is saying something. */
 .lt-x,.lt-bell{position:absolute;width:24px;height:24px;border-radius:50%;
-  display:grid;place-items:center;background:var(--fill);color:var(--label-2)}
+  display:grid;place-items:center;background:transparent;color:var(--label-3)}
 .lt-x::after,.lt-bell::after{content:"";position:absolute;left:50%;top:50%;
   width:44px;height:44px;transform:translate(-50%,-50%)}
 .lt-x{top:8px;right:8px}
 .lt-bell{bottom:8px;right:8px}
 .lt-bell.on{background:var(--accent);color:#fff}
-.lt-bell.off{color:var(--label-3)}
+.lt-bell.off{color:var(--label-3);opacity:.75}
 .lt-x:active,.lt-bell:active{transform:scale(.9)}
 .ltile.spoiled .lt-sc{filter:blur(7px)}
 @keyframes flash-tile{0%{background:color-mix(in srgb,var(--live) 20%,var(--surface))}
@@ -296,7 +298,12 @@ main{padding-top:var(--gutter)}
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:var(--pad);margin-bottom:var(--gap)}
 .panel h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;margin-bottom:4px}
 .panel .sub{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.45;margin-bottom:var(--gap)}
-h3{font-size:11px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px}
+/* One heading style, and it does not shout. 11px capitals with letter
+   spacing was three different kinds of SHOUTING on one page -- "ON NOW",
+   "CRICKET", "OTHER ESPN COMPETITION" -- next to competition names set in
+   title case. The match sheet already had this version of the rule; now
+   everything does. */
+h3{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-2);letter-spacing:-.005em;margin:16px 0 8px}
 h3:first-child{margin-top:0}
 .note{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.5}
 .note.bad{color:var(--crit)}
@@ -493,7 +500,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .sheet-h .bell+.close{margin-left:0}
 .sheet-hero{padding:0 var(--gutter);flex:0 0 auto}
 .sheet-seg{margin:0 var(--gutter) var(--gap);flex:0 0 auto}
-.sheet-b h3{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-2);letter-spacing:-.005em;margin-bottom:8px}
+.sheet-b h3{margin-bottom:8px}
 
 /* form */
 .frow{display:flex;align-items:center;gap:8px;padding:8px 0}
@@ -655,7 +662,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
 
       <div class="panel">
         <h2>Teams</h2>
-        <p class="sub">A team brings its matches wherever they are: a tour, a World Cup, a domestic league. You do not need to know the competition.</p>
+        <p class="sub" id="teamsWhy">A team brings its matches wherever they are: a tour, a World Cup, a domestic league. You do not need to know the competition.</p>
         <div id="myTeams"></div>
         <div class="seg" id="searchSeg" role="tablist" aria-label="Search sport" style="margin:12px 0 10px"><span class="thumb" id="searchThumb"></span></div>
         <input type="search" id="teamSearch" placeholder="India, Arsenal, Mumbai Indians…" autocomplete="off" autocapitalize="words" enterkeyhint="search">
@@ -664,7 +671,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
 
       <div class="panel">
         <h2>Tournaments</h2>
-        <p class="sub">Every match in a competition.</p>
+        <p class="sub" id="compsWhy">Every match in a competition.</p>
         <div id="myComps"></div>
         <h3>On now</h3>
         <div id="seriesNow"><p class="note">Loading…</p></div>
@@ -1231,8 +1238,13 @@ const PIN = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"
 
 /** The ground, its city and its country, under the two sides. */
 function venueLine(e) {
-  if (!e.venue) return '';
-  return '<div class="mvenue">' + PIN + '<span>' + esc(e.venue) + '</span></div>';
+  // The town, not the whole address. "Emirates Stadium, London, England"
+  // under every one of twenty matches is nineteen lines of England; the
+  // match sheet still says all of it. Older boards cached on the phone have
+  // no city on them, so the full venue is what they fall back to.
+  const where = e.city || e.venue;
+  if (!where) return '';
+  return '<div class="mvenue">' + PIN + '<span>' + esc(where) + '</span></div>';
 }
 
 function orderSides(e) {
@@ -1562,16 +1574,18 @@ function drawBoard() {
   if (pc) host.appendChild(pc);
   sections.forEach(s => {
     const sec = el('section', 'sect');
-    sec.appendChild(el('div', 'sect-h',
-      '<span class="sect-t">' + esc(s.title) + '</span>' + (s.n ? '<span class="sect-n">' + esc(s.n) + '</span>' : '')));
+    // No count beside the heading either: the matches are right there to be
+    // counted, and the line above the list already says how many are live.
+    sec.appendChild(el('div', 'sect-h', '<span class="sect-t">' + esc(s.title) + '</span>'));
     const stack = el('div', 'stack');
     const byComp = new Map();
     s.rows.forEach(e => { const k = e.leagueLabel || e.league; if (!byComp.has(k)) byComp.set(k, []); byComp.get(k).push(e); });
     byComp.forEach((rows, label) => {
       // Every row in a section shares its state, so the card can wear it.
       const card = el('div', 'card c-' + (rows[0].state || 'pre'));
-      card.appendChild(el('div', 'card-h',
-        '<span class="lg">' + esc(label) + '</span><span class="sp">' + esc(SPORT_LABEL[rows[0].sport] || '') + '</span>'));
+      // No sport tag. "PREMIER LEAGUE ... FOOTBALL" told you nothing the
+      // competition's own name had not, in capitals, on every card.
+      card.appendChild(el('div', 'card-h', '<span class="lg">' + esc(label) + '</span>'));
       rows.forEach(e => card.appendChild(matchRow(e)));
       stack.appendChild(card);
     });
@@ -2503,6 +2517,11 @@ function renderFollow() {
   // teams
   const host = $('#myTeams');
   const all = [...(prefs.follow.cricket || []).map(id => ['cricket', id]), ...(prefs.follow.football || []).map(id => ['football', id])];
+  // The sentence explaining what a section is for is worth reading once, on
+  // the day you first open the app, and is furniture every day after that.
+  // It stays while the section is empty and goes when it is not.
+  $('#teamsWhy').hidden = all.length > 0;
+  $('#compsWhy').hidden = prefs.leagues.length > 0;
   host.innerHTML = '';
   if (!all.length) host.appendChild(el('p', 'note', 'No teams yet. Search below.'));
   else {

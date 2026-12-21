@@ -670,6 +670,38 @@ from sports no longer covered, are migrated away automatically.
 
 ### Look and feel
 
+**Less on the page, nothing fewer to do.** Six things were taking room and
+giving nothing back.
+
+The venue was the biggest. "Emirates Stadium · London, England" under every
+one of twenty matches is nineteen lines of England — a row says the town now
+and the match sheet still says the whole address. The city comes from ESPN's
+own address field rather than being cut out of the venue string on the phone,
+because some grounds carry the town in their name and some do not; it falls
+back to the state and then the country, since "somewhere in Australia" beats
+a blank line. A board cached by an older version of the app has a venue and
+no city, so that still shows the long form until the next refresh.
+
+Then: the sport tag on every card header, which told you in capitals what
+`Premier League` had already said; the match count beside every section
+heading, when the matches are right there to be counted and the line under
+the title already says how many are live; and the two grey discs on every
+live tile, which made a four-tile strip sixteen things to look at — the cross
+and the bell keep their place, their size and their 44pt reach, and simply
+stop being drawn as buttons until there is a reason to notice them. A bell
+that is actually alerting stays filled, because that one is saying something.
+
+The sentence under **Teams** and **Tournaments** explaining what each is for
+is worth reading on the day you install the app and is furniture every day
+after. It now stays while the section is empty and goes when it is not — and
+comes back if you empty the section again, because it is a state of the
+section rather than something used up.
+
+And there is one heading style instead of three. `ON NOW`, `CRICKET`,
+`OTHER ESPN COMPETITION` were 11px capitals with letter spacing, sitting
+beside competition names set in title case. The match sheet already had the
+quiet version of that rule; now the whole app does.
+
 **The title folds away.** "Hello Aditya", the title and the date were pinned
 to the top for the whole session, holding a quarter of a 664pt screen even
 when you had scrolled to the bottom of the list. They now slide up and hand
@@ -1000,8 +1032,8 @@ opening from the Home Screen never flashes white.
 ## Tests
 
 ```
-npm test        # the logic: 154 checks, no network, about a second
-npm run test:ui # the same app in a real browser, 37 checks, also no network
+npm test        # the logic: 155 checks, no network, about a second
+npm run test:ui # the same app in a real browser, 40 checks, also no network
 ```
 
 Node's own runner, so there is no framework and no config. `test/README.md` says what

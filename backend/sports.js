@@ -296,6 +296,20 @@ function fixtureOf(teams) {
  * world this is, and a ground called after its country still reads correctly
  * with it.
  */
+/**
+ * Just the town, for the list.
+ *
+ * The full venue is three facts -- "Emirates Stadium, London, England" -- and
+ * on a list of twenty matches that is twenty lines of mostly England. The
+ * match sheet still says all of it; a row says where in the world this is
+ * and no more. Falls back to the state and then the country, because some
+ * grounds have no city on record and "somewhere in Australia" beats nothing.
+ */
+function cityOf(comp) {
+  const a = (comp.venue || {}).address || {};
+  return String(a.city || a.state || a.country || '').trim();
+}
+
 function venueOf(comp) {
   const v = comp.venue || {};
   const ground = String(v.fullName || v.shortName || '').trim();
@@ -382,6 +396,7 @@ function normalizeEvent(leagueId, ev) {
     period: Number(st.period || 0),
     summary: st.summary || '',
     venue: venueOf(comp),
+    city: cityOf(comp),
     teams,
   };
 }

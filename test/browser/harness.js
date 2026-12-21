@@ -46,6 +46,7 @@ function serve(routes = {}) {
 const match = (over = {}) => ({
   id: '401', league: 'soccer/eng.1', leagueLabel: 'Premier League', sport: 'football',
   venue: 'Emirates Stadium · London, England',
+  city: 'London',
   state: 'in', date: new Date().toISOString(), desc: '', detail: "67'", clock: "67'",
   period: 1, summary: '', line: 'ARS 1-0 CHE', fixture: 'Arsenal v Chelsea', name: 'Arsenal v Chelsea',
   teams: [
@@ -59,6 +60,7 @@ const match = (over = {}) => ({
 const cricketMatch = (over = {}) => ({
   id: '9001', league: 'cricket/8044', leagueLabel: 'Big Bash League', sport: 'cricket',
   venue: 'Manuka Oval, Canberra \u00b7 Australia',
+  city: 'Canberra',
   state: 'in', date: new Date().toISOString(), desc: '', detail: 'Live', clock: '',
   period: 2, summary: 'Thunder need 24 runs', line: 'Sydney Thunder 205/8',
   fixture: 'Sydney Thunder v Adelaide Strikers', name: 'Sydney Thunder v Adelaide Strikers',
