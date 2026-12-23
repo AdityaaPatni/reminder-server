@@ -161,6 +161,68 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('a sheet left open on a live match takes the score off a stream', async () => {
+    // A timer of the sheet's own cannot know when the server last asked ESPN
+    // anything, so two unaligned cadences stack up and a goal sits unseen on a
+    // screen somebody is looking at. The sheet holds a stream instead.
+    let held = null;                       // the open response, so the test can push
+    // The server's own idea of the match. A real one answers /sports/match out
+    // of the same cache the stream is fed from, so the two agree; a stub that
+    // kept answering with the old score would undo the push a moment later and
+    // prove nothing.
+    let now = match();
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': { subscribed: false, prefs: { leagues: ['soccer/eng.1'] } },
+      '/sports/my-board': () => ({ at: new Date().toISOString(), events: [now] }),
+      '/sports/match': () => ({ event: now, timeline: [], lineups: null, stats: null }),
+      '/sports/stream': {
+        raw: (res, url) => {
+          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+          res.write(': open\n\n');
+          held = { res, league: url.searchParams.get('league'), id: url.searchParams.get('id') };
+        },
+      },
+    });
+    try {
+      const { ctx, page, errors } = await open();
+      await seed(page, { leagues: ['soccer/eng.1'] });
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      await page.click('.mrow');
+      await page.waitForSelector('#sheet.open');
+      // The sheet asks for its own match, and only once.
+      await page.waitForFunction(() => false, null, { timeout: 1500 }).catch(() => {});
+      assert.ok(held, 'the sheet opened a stream');
+      assert.equal(held.league, 'soccer/eng.1');
+      assert.equal(held.id, '401');
+
+      // A goal, pushed down the stream rather than waited for.
+      const scored = match({ line: 'ARS 2-0 CHE', clock: "71'", detail: "71'" });
+      scored.teams[0].score = '2';
+      now = scored;
+      held.res.write('data: ' + JSON.stringify(scored) + '\n\n');
+      await page.waitForFunction(() => openEvent && openEvent.line === 'ARS 2-0 CHE',
+        null, { timeout: 4000 });
+      const hero = (await page.locator('#sheetHero').innerText()).replace(/\s+/g, ' ');
+      assert.match(hero, /2\s*[\u2013-]\s*0/, 'the sheet shows the new score: ' + hero);
+      // And it got there without the sheet's own refresh having come round:
+      // that runs every 20 seconds and this took less than four.
+      assert.match(hero, /71/, 'the clock moved with it: ' + hero);
+
+      // Closing the sheet lets go of it.
+      await page.click('#sheetClose');
+      await page.waitForFunction(() => !document.querySelector('#sheet').classList.contains('open'));
+      await page.waitForFunction(() => false, null, { timeout: 800 }).catch(() => {});
+      assert.equal(await page.evaluate(() => wireFor), '', 'and the stream is let go');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally {
+      if (held) { try { held.res.end(); } catch (_) {} }
+      await local.stop();
+    }
+  });
+
   test('an alert says how far behind play it was', async () => {
     // "It felt slow" cannot be argued with; "18s behind" can. The server says
     // how wide the window it spotted the moment in was, the worker adds the

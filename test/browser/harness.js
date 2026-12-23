@@ -18,6 +18,13 @@ function serve(routes = {}) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const hit = Object.keys(routes).find(p => url.pathname === p);
+    // A route can take the response itself, for anything that is not one JSON
+    // answer and done with: a stream the page holds open, say. It is handed the
+    // response and the URL and owns both from then on.
+    if (hit && routes[hit] && routes[hit].raw) {
+      routes[hit].raw(res, url, req);
+      return;
+    }
     if (hit) {
       // Read what the phone sent, so a route can answer differently for a
       // GET and a POST and a test can assert on what was saved. A handler

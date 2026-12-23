@@ -2019,7 +2019,11 @@ function showSheet(on) {
   $('#sheet').setAttribute('aria-hidden', String(!on));
   document.body.style.overflow = on ? 'hidden' : '';
   if (on) $('#sheetClose').focus();
-  else { openEvent = null; openDetail = null; clearInterval(sheetTimer); sheetTimer = null; }
+  else {
+    openEvent = null; openDetail = null;
+    clearInterval(sheetTimer); sheetTimer = null;
+    dropWire();
+  }
 }
 // A sheet polls only while its match is live. That has to be re-decided every
 // time the match changes, not once when the sheet opens: a match you open ten
@@ -2033,7 +2037,56 @@ function armSheet() {
     clearInterval(sheetTimer);
     sheetTimer = null;
   }
+  wireSheet();
 }
+
+/* ------------------------------------------------ the open match, live ----
+
+   A timer of its own is the wrong instrument for a sheet: it cannot know when
+   the server last asked ESPN anything, so two unaligned cadences stack up and
+   a goal can sit on the server for most of a minute before the screen in front
+   of you hears about it. While a sheet is open on a live match it holds a
+   stream instead, and every change the server sees arrives as it is seen.
+
+   Everything below it stays exactly as it was. The 20s refresh above, and the
+   board handing its own fresh scores down, both still run: a stream is the
+   fast path, never the only one, because EventSource may be missing, the
+   instance may be waking up, and a phone on a train drops connections for a
+   living. */
+let wire = null, wireFor = '';
+function wireSheet() {
+  const want = openEvent && openEvent.state === 'in' && openEvent.league && openEvent.id
+    && !document.hidden && typeof EventSource === 'function';
+  const key = want ? openEvent.league + '|' + openEvent.id : '';
+  if (key === wireFor) return;                  // already on this match
+  dropWire();
+  if (!want) return;
+  wireFor = key;
+  try {
+    wire = new EventSource('/sports/stream?league=' + encodeURIComponent(openEvent.league) +
+      '&id=' + encodeURIComponent(openEvent.id));
+  } catch (_) { wireFor = ''; return; }
+  wire.onmessage = ev => {
+    let fresh = null;
+    try { fresh = JSON.parse(ev.data); } catch (_) { return; }
+    // The same shape the board sends, so the sheet has nothing new to learn --
+    // and the score rolls exactly as it does when the board brings it.
+    if (fresh && fresh.id) syncSheet([fresh]);
+  };
+  // EventSource reconnects by itself, and on a free instance the first
+  // attempt can land while it is still waking. Nothing to do but let it.
+  wire.onerror = () => {};
+}
+function dropWire() {
+  if (wire) { try { wire.close(); } catch (_) {} }
+  wire = null;
+  wireFor = '';
+}
+// A stream held open by a sheet nobody is looking at is a connection and a
+// radio for nothing.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) dropWire(); else wireSheet();
+});
 
 // The board refreshes every 30 seconds whether or not a sheet is open, and it
 // already knows the new score. Handing it to the open sheet means the score

@@ -421,13 +421,24 @@ acknowledged; while that flag is set, boot does not take the server's word — i
 the phone's copy up instead — and going away flushes the pending save with a `keepalive`
 request. Both faults have a test that fails against the version before the fix.
 
-**The emoji is not said twice.** A goal alert used to read "⚽ Arsenal 2–1 Chelsea /
-Goal · Bukayo Saka (Arsenal) 67′", and the word *Goal* under an ⚽ cost the row the
-assist needed. The lead line now drops a label its emoji already carries — only the
-plain name of a moment, so *Penalty* and *Own goal*, which say something extra about how
-the goal came, stay — and the room buys "assist D Rice". Lines under the lead keep their
-labels, because nothing above them says what they are, and every cricket label stays:
-🏏 is a wicket, a boundary and a hundred at once, so it names none of them.
+**No emoji, anywhere.** A column of them down the lock screen is the look of an app
+shouting, and the crest beside the alert already says which sport and which club — a
+picture of the thing itself rather than a cartoon of the category. The title is now the
+scoreline and nothing else, which hands the emoji's width back to the names that were
+being abbreviated.
+
+**The minute leads the line.** "67′ Saka, assist D Rice" is how a person says it and how
+a scoreboard writes it: when, then what. The feed appends the minute to the player
+instead, which reads like a footnote and buries the one number that says how much of the
+match is left. The move happens after the wording has been chosen, so it cannot change
+what fits.
+
+**A goal is the one moment that needs no naming.** The line above it is the score and the
+score has just moved: a player named with a minute under a scoreline that reads 2–1
+scored the goal, and saying *Goal* as well cost the row the assist needed. Nothing else
+is safe to leave unsaid — a booking, a substitution, a wicket and an innings break all
+look alike from a scoreline — and *Penalty* and *Own goal* say something extra about how
+the goal came, so they stay too.
 
 **A chase says what it needs.** 150/4 is a rout or a thriller depending on the target,
 and no score can tell you which. ESPN files the sentence that can on the match status —
@@ -448,6 +459,19 @@ party that can measure it — the worker, at the moment the push lands. Each row
 Alerts tab carries the total where it is worth saying (under five seconds is as live as
 polling gets), and once there are a few, the panel says what is typical. "It felt slow"
 cannot be argued with; "usually about 12s behind play" can.
+
+**A sheet left open takes the score off a stream.** A timer of the sheet's own cannot
+know when the server last asked ESPN anything, so two unaligned cadences stack up and a
+goal can sit unseen on a screen somebody is looking at. While a sheet is open on a live
+match the phone holds a `text/event-stream` instead, and every change the poller sees
+goes down it as it is found — in the same shape the board sends, so the page has nothing
+new to learn and the score rolls exactly as it does when the board brings it. A match
+somebody is watching is also a match somebody cares about, so holding the stream open
+pulls it into the fastest polling tier for as long as the sheet is up; `/health` reports
+`streams`, which is therefore also the answer to "why is it asking every eight seconds".
+The stream is the fast path and never the only one: the sheet's own refresh and the
+board's hand-down both still run, because EventSource may be missing, the instance may be
+waking, and a phone on a train drops connections for a living. A hidden tab lets go of it.
 
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping

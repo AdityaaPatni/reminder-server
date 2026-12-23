@@ -469,15 +469,14 @@ const joinDot = (...parts) => parts.filter(Boolean).join(DOT);
 const nameAndTeam = (player, team) =>
   player ? (team ? `${player} (${team})` : player) : (team || '');
 
-// One emoji, at the head of the title, and nowhere else. It is what the eye
-// lands on first; the lines underneath are read, not scanned.
-const KIND_EMOJI = {
-  goal: '⚽', red: '🟥', yellow: '🟨', sub: '🔄',
-  start: '🔴', soon: '⏰', break: '⏸', final: '🏁', other: '⚠️',
-  lead: '📈', wicket: '🏏', innings: '🏏',
-  boundary: '🏏', teamMilestone: '🏏',
-  batterMilestone: '💯', bowlerMilestone: '🎯',
-};
+/* No emoji, anywhere.
+ *
+ * A row of them down the lock screen is the look of an app shouting, and the
+ * crest beside the alert already says which sport and which club -- it is a
+ * picture of the thing itself rather than a cartoon of the category. Dropping
+ * the emoji also hands its width back to the title, which is where the names
+ * were being abbreviated. What is left is a scoreline and a sentence.
+ */
 
 /* ----------------------------------------------- one line, not two ----
 
@@ -534,17 +533,33 @@ function fit(text) {
  * names nobody.
  */
 /**
- * Moments whose emoji says the whole thing, and the word that it says.
+ * The one moment that needs no naming, and the word it does not need.
  *
- * The emoji sits in the title, right above the first line of the body, so
- * "\u26BD Arsenal 2\u20131 Chelsea / Goal \u00b7 Bukayo Saka 67\u2032" says goal twice --
- * and the row it costs is the row the assist needed. Only the plain name of a
- * moment gives way: "Penalty" and "Own goal" qualify what happened rather than
- * repeat it, so they stay. \u{1F3CF} is the whole of cricket here -- a wicket, a
- * boundary, an innings -- so it names nothing on its own and every cricket
- * label stays.
+ * The line above it is the score, and the score has just moved: a player named
+ * with a minute under a scoreline that reads 2-1 scored the goal, and saying
+ * "Goal" as well costs the row the assist needed. Nothing else is safe to
+ * leave unsaid -- a booking, a substitution, a wicket and an innings break all
+ * look alike from a scoreline -- and "Penalty" and "Own goal" say something
+ * extra about how the goal came, so they stay too.
  */
-const SELF_EVIDENT = { goal: 'Goal', red: 'Red card', yellow: 'Yellow card' };
+const SELF_EVIDENT = { goal: 'Goal' };
+
+/**
+ * The minute, in front.
+ *
+ * "67\u2032 Saka, assist D Rice" is how a person says it and how a scoreboard
+ * writes it: when, then what. The feed appends the minute to the player
+ * instead, which reads like a footnote and buries the one number that says
+ * how much of the match is left. Moving it is the last thing done to a line,
+ * after the wording has been chosen, so it cannot change what fits.
+ */
+const MINUTE_LAST = /^(.*?)[\s,]+(\d{1,3}(?:\+\d{1,2})?\u2032)(.*)$/;
+function minuteFirst(line) {
+  const at = MINUTE_LAST.exec(String(line || ''));
+  if (!at) return line;
+  const rest = (at[1] + at[3]).replace(/\s+([,.])/g, '$1').trim();
+  return rest ? at[2] + ' ' + rest : at[2];
+}
 
 function alertLine(a, lead = false) {
   // Dropping the label leaves nothing at all when the moment had no wording of
@@ -613,11 +628,12 @@ function competition(ev) {
 /**
  * Turn the moments of one poll cycle into one notification.
  *
- * The title carries the emoji and the score, so a single glance says which
+ * The title is the scoreline and nothing else, so a single glance says which
  * match and where it stands. The body says what happened, one moment to a
- * line, and ends with the competition. Every fact appears exactly once: the
- * teams are named in the title, so nothing underneath repeats them. Every
- * line is kept to one row — an alert is read at arm's length, in a second.
+ * line, each opening with the minute, and ends with the competition. Every
+ * fact appears exactly once: the teams are named in the title, so nothing
+ * underneath repeats them. Every line is kept to one row — an alert is read
+ * at arm's length, in a second.
  */
 // A cricket score arrives as "205/8 (20 ov, target 224)". The overs and the
 // target are the first thing a title can do without.
@@ -632,12 +648,12 @@ const noAside = s => String(s || '').replace(/\s*\([^)]*\)/g, '').trim();
  * went. Drop the asides first, then fall back to the short names teams are
  * known by, and only then to abbreviations.
  */
-function titleLine(ev, emoji, given) {
+function titleLine(ev, given) {
   const tries = given
     ? [given, noAside(given)]
     : [fullLine(ev), noAside(fullLine(ev)),
        noAside(scoreline(ev, { short: true })), noAside(scoreline(ev))];
-  for (const t of tries) if (width(`${emoji} ${t}`) <= TITLE) return t;
+  for (const t of tries) if (width(t) <= TITLE) return t;
   return fit(tries[tries.length - 1]);
 }
 
@@ -659,9 +675,10 @@ function requirement(ev) {
 
 function compose(ev, ranked) {
   const top = ranked[0] || {};
-  const emoji = top.emoji || KIND_EMOJI[top.kind] || '•';
-  const title = `${emoji} ${titleLine(ev, emoji, top.line)}`;
-  const lines = ranked.slice(0, 3).map((a, i) => alertLine(a, i === 0)).filter(Boolean);
+  const title = titleLine(ev, top.line);
+  const lines = ranked.slice(0, 3)
+    .map((a, i) => minuteFirst(alertLine(a, i === 0)))
+    .filter(Boolean);
   // What the chase needs, in the feed's own words -- "Strikers require 9 runs".
   // It is the one sentence that says where a limited-overs match stands, and
   // no score can say it: 150/4 is a rout or a thriller depending on the target.
@@ -1034,7 +1051,40 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     const byTeam = ((prefs.follow || {})[ev.sport] || []).map(String);
     return byTeam.length > 0 && (ev.teams || []).some(t => byTeam.includes(String(t.id)));
   }
-  const anyoneIsKeen = ev => activeSubs().some(([, prefs]) => keenlyFollowed(prefs, ev));
+  /* ------------------------------------------- watching one match ----
+   *
+   * A sheet left open on a live match used to run a timer of its own, every
+   * twenty seconds, unaware of when the server last asked ESPN anything. The
+   * two cadences did not line up, so a goal could sit on the server for most
+   * of a minute before the screen in front of you knew. A phone with a sheet
+   * open now holds a stream instead, and every change the poller sees goes
+   * down it as it is found.
+   *
+   * A match somebody is watching is also a match somebody cares about, so it
+   * joins the fastest polling tier for as long as the sheet is open.
+   */
+  const watchers = new Map();                  // "league|id" -> Set of responses
+  const streamed = new Map();                  // the same key -> what was last sent
+  const STREAM_MAX = 24;                       // one person, a handful of tabs
+  const watchKey = (league, id) => String(league) + '|' + String(id);
+  let streaming = 0;
+
+  function streamOut(ev) {
+    const key = watchKey(ev.league, ev.id);
+    const set = watchers.get(key);
+    if (!set || !set.size) return;
+    const payload = { ...ev, line: scoreline(ev) };
+    // Only what the sheet reads, so a field ESPN reshuffles cannot pass for a
+    // change and make the screen redraw itself for nothing.
+    const stamp = JSON.stringify([payload.line, ev.state, ev.clock, ev.detail, ev.summary]);
+    if (streamed.get(key) === stamp) return;
+    streamed.set(key, stamp);
+    const frame = 'data: ' + JSON.stringify(payload) + '\n\n';
+    for (const res of set) { try { res.write(frame); } catch (_) { /* it is going */ } }
+  }
+
+  const anyoneIsKeen = ev => watchers.has(watchKey(ev.league, ev.id))
+    || activeSubs().some(([, prefs]) => keenlyFollowed(prefs, ev));
 
   /** Does this subscriber want this particular alert? */
   function wants(prefs, ev, alert) {
@@ -1130,7 +1180,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const byLeague = {};
       for (const leagueId of leagues) {
         try {
-          const events = await fetchLeague(leagueId);
+          // Through the same door every route uses, so a test can put known
+          // matches behind the poller too. A maximum age of zero is what the
+          // poller has always done -- never read a cached answer, always ask --
+          // and the answer still goes into the cache for everything else.
+          const events = await eventsIn(leagueId, 0);
           liveCache.set(leagueId, { at: Date.now(), events });
           byLeague[leagueId] = events;
           fetched += 1;
@@ -1154,6 +1208,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
        */
       const behind = lastSaw && health.lastPollOkAt
         ? Math.round((health.lastPollOkAt - lastSaw) / 1000) : 0;
+
+      // Anything a sheet is open on, to that sheet, before anything else is
+      // worked out: a score on the screen in front of someone is the one thing
+      // worth being first.
+      for (const events of Object.values(byLeague)) for (const ev of events) streamOut(ev);
 
       // Which live matches does anybody actually follow?
       const liveFollowed = [];
@@ -1242,7 +1301,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (mine.length > 6) {
           await send(userId, {
             kind: 'sports',
-            title: `\u{1F4CB} ${mine.length - 6} more matches`,
+            title: `${mine.length - 6} more matches`,
             body: mine.slice(6).map(({ ev, alerts }) =>
               fit(joinDot(scoreline(ev), alerts[alerts.length - 1].what))).join('\n'),
             tag: 'sports:overflow',
@@ -1259,7 +1318,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             const one = live.length === 1 ? live[0] : null;
             const ok = await send(userId, {
               kind: 'sports',
-              title: one ? `\u{1F4CB} ${fullLine(one)}` : `\u{1F4CB} ${live.length} matches live`,
+              title: one ? fullLine(one) : `${live.length} matches live`,
               body: one
                 ? fit(joinDot(one.detail, competition(one)))
                 : live.slice(0, 5).map(ev => fit(joinDot(scoreline(ev), minute(ev.clock)))).join('\n'),
@@ -1339,6 +1398,67 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   /* ---------------------------------------------------------- routes */
 
   function register(app) {
+    /**
+     * The match in front of you, as it changes.
+     *
+     * One open sheet, one connection, and every change the poller sees goes
+     * down it the moment it is seen -- so the screen is as current as the
+     * server is, instead of a timer's worth behind it. The events are the
+     * same shape the board sends, so the page has nothing new to learn.
+     *
+     * If this fails, or the browser has no EventSource, nothing breaks: the
+     * sheet's own refresh is still there underneath, just slower.
+     */
+    app.get('/sports/stream', (req, res) => {
+      const league = String(req.query.league || '');
+      const id = String(req.query.id || '');
+      if (!league || !id) return res.status(400).json({ error: 'missing league or id' });
+      if (streaming >= STREAM_MAX) return res.status(503).json({ error: 'too many streams' });
+
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        // no-transform matters as much as no-cache: a proxy that gzips this
+        // buffers it, and a buffered stream is a stream that never arrives.
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      // Retry slowly. A reconnect storm is how a free instance is spent, and
+      // the sheet's own refresh covers the gap anyway.
+      res.write('retry: 10000\n\n');
+
+      const key = watchKey(league, id);
+      if (!watchers.has(key)) watchers.set(key, new Set());
+      watchers.get(key).add(res);
+      streaming += 1;
+
+      // Whatever is already known, at once -- a sheet opened mid-over should
+      // not wait for the next poll to agree with the board behind it.
+      const cached = liveCache.get(league);
+      const known = cached && (cached.events || []).find(e => String(e.id) === id);
+      if (known) {
+        streamed.delete(key);
+        streamOut(known);
+      }
+
+      // Something has to cross the wire now and then or the connection is
+      // collected as dead, by iOS as much as by anything in between.
+      const beat = setInterval(() => { try { res.write(': beat\n\n'); } catch (_) {} }, 25000);
+      if (beat.unref) beat.unref();
+
+      const done = () => {
+        clearInterval(beat);
+        const set = watchers.get(key);
+        if (set) {
+          set.delete(res);
+          if (!set.size) { watchers.delete(key); streamed.delete(key); }
+        }
+        streaming = Math.max(0, streaming - 1);
+      };
+      req.on('close', done);
+      req.on('error', done);
+    });
+
     app.get('/sports/leagues', (_req, res) => res.json({
       leagues: LEAGUES,
       kinds: { football: FOOTBALL_KINDS, cricket: CRICKET_KINDS },
@@ -1466,7 +1586,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       if (!userId || !store.sportsSubs[userId]) return res.status(404).json({ error: 'not subscribed' });
       const ok = await send(userId, {
         kind: 'sports',
-        title: '✅ Notifications are on',
+        title: 'Notifications are on',
         body: 'Goals, wickets and cards, app closed.\nTap one to open that match.',
         ts: Date.now(),
         tag: 'sports:test',
@@ -1874,6 +1994,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       followsLeagues: health.followsLeagues,
       followsTeams: health.followsTeams,
       discoveryError: health.discoveryError,
+      // Sheets held open on a live match. Each one pulls its match into the
+      // fastest polling tier, so this is also why a cadence is what it is.
+      streams: streaming,
     }),
     __health: health,
     __onBoard: onBoard, __notifies: notifies, __wants: wants,
@@ -1894,5 +2017,5 @@ module.exports = {
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
-  width, oneLine, fit, alertLine, competition, titleLine, plain, requirement,
+  width, oneLine, fit, alertLine, competition, titleLine, plain, requirement, minuteFirst,
 };
