@@ -161,6 +161,65 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('the timeline is the whole match, with the moments still standing out', async () => {
+    // Goals and cards alone are a summary of a match; the commentary is an
+    // account of one. They are the same feed at two grains, so they are one
+    // list -- the ordinary minutes quieter, the moments keeping their weight.
+    const key = [
+      { id: 'g', kind: 'goal', typeText: 'Goal', text: 'Goal!', clock: "9'",
+        teamId: '359', players: ['Alysson'] },
+    ];
+    const commentary = [
+      { clock: "11'", text: 'Corner, Chelsea. Conceded by Gabriel.', kind: null, teamName: 'Chelsea', players: [] },
+      { clock: "9'", text: 'Goal! Arsenal 1, Chelsea 0. Alysson header.', kind: 'goal', teamName: 'Arsenal', players: ['Alysson'] },
+      { clock: "4'", text: 'Foul by Moisés Caicedo (Chelsea).', kind: null, teamName: 'Chelsea', players: [] },
+    ];
+    let payload = { event: match(), timeline: key, commentary, lineups: null, stats: null };
+    const local = await serve({
+      '/sports/leagues': LEAGUES,
+      '/sports/prefs': { subscribed: false, prefs: { leagues: ['soccer/eng.1'] } },
+      '/sports/my-board': () => ({ at: new Date().toISOString(), events: [match()] }),
+      '/sports/match': () => payload,
+      '/sports/stream': { raw: res => {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+        res.write(': open\n\n');
+      } },
+    });
+    try {
+      const { ctx, page, errors } = await open();
+      await seed(page, { leagues: ['soccer/eng.1'] });
+      await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      await page.click('.mrow');
+      await page.waitForSelector('.tlr');
+
+      assert.equal(await page.locator('.tlr').count(), 3, 'every line of the match');
+      assert.equal(await page.locator('.tlr.said').count(), 2, 'two of them ordinary');
+      const rows = await page.$$eval('.tlr', rs =>
+        rs.map(r => ({ quiet: r.classList.contains('said'), text: r.innerText.replace(/\s+/g, ' ') })));
+      assert.ok(!rows[1].quiet, 'the goal is not one of the quiet ones: ' + rows[1].text);
+      assert.match(rows[1].text, /Alysson/);
+      assert.match(rows[0].text, /Corner/);
+
+      // The quiet ones are set smaller, which is the whole point of the pair
+      // of them being in one list.
+      const sizes = await page.$$eval('.tlr', rs =>
+        rs.map(r => parseFloat(getComputedStyle(r.querySelector('.tlt')).fontSize)));
+      assert.ok(sizes[0] < sizes[1], `ordinary ${sizes[0]}px should be smaller than a goal's ${sizes[1]}px`);
+
+      // A competition whose feed carries no commentary still shows its goals.
+      payload = { event: match(), timeline: key, commentary: null, lineups: null, stats: null };
+      await page.click('#sheetClose');
+      await page.waitForFunction(() => !document.querySelector('#sheet').classList.contains('open'));
+      await page.click('.mrow');
+      await page.waitForSelector('.tlr');
+      await page.waitForFunction(() => document.querySelectorAll('.tlr').length === 1, null, { timeout: 4000 });
+      assert.equal(await page.locator('.tlr.said').count(), 0, 'and nothing quiet to show');
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    } finally { await local.stop(); }
+  });
+
   test('a sheet left open on a live match takes the score off a stream', async () => {
     // A timer of the sheet's own cannot know when the server last asked ESPN
     // anything, so two unaligned cadences stack up and a goal sits unseen on a

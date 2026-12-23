@@ -473,6 +473,20 @@ The stream is the fast path and never the only one: the sheet's own refresh and 
 board's hand-down both still run, because EventSource may be missing, the instance may be
 waking, and a phone on a train drops connections for a living. A hidden tab lets go of it.
 
+**The timeline is the whole match, not its highlights.** Cricket has had
+ball-by-ball since the start; football had a list of goals and cards, which is a summary
+of a match rather than an account of one. The same ESPN response carries the whole
+commentary — about a hundred and forty lines for a league game, fouls and corners and
+all — and each line names its own kind, so the two are shown as one list instead of two:
+the ordinary minutes set quieter, the goals and cards keeping their icon, their crest and
+their weight inside the run of play. A competition whose feed carries no commentary still
+shows its key events exactly as before, and the sheet says a different thing for "not
+carried here" than for "nothing has happened yet".
+
+**What the feed does not have, the app does not invent.** There is no expected-goals
+figure and no win probability in ESPN's free football feed, so there is no xG panel and
+no win-probability curve. Neither is worth faking from shot counts.
+
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
 phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes

@@ -495,6 +495,12 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tlr .crest{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
 .tlr:last-child{border-bottom:0}
 .tlm{font-size:12px;color:var(--label-3);font-variant-numeric:tabular-nums;font-weight:600;padding-top:2px}
+/* An ordinary minute of football -- a corner, a foul, a shot over the bar --
+   in the same feed as the goals, set quieter so the goals still carry. */
+.tlr.said{padding:8px 0;font-size:calc(12.5px * var(--ts));color:var(--label-2)}
+.tlr.said .tlt{font-weight:400;line-height:1.35}
+.tlr.said .tlm{font-size:11px}
+.tlr.said .tli{opacity:.3}
 .tli{display:grid;place-items:center;padding-top:2px}
 .tlt b{font-weight:600}
 .tlt small{display:block;color:var(--label-2);font-size:12.5px;margin-top:2px;line-height:1.4}
@@ -958,6 +964,9 @@ const ICON = {
   sub: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5 4 9h3v10h2V9h3L8 5Zm8 14 4-4h-3V5h-2v10h-3l4 4Z"/></svg>',
   whistle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 6h9a1 1 0 0 1 0 2h-9a6 6 0 1 1-6 6 1 1 0 1 1 2 0 4 4 0 1 0 4-4Z"/></svg>',
   wicket: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h2v12H7zm4 0h2v12h-2zm4 0h2v12h-2zM5 17h14v2H5z"/></svg>',
+  // An ordinary minute of commentary. It holds the column the goals' icons
+  // sit in, so a hundred lines of football still read as one list.
+  dot: '<span style="display:block;width:4px;height:4px;border-radius:50%;background:currentColor"></span>',
 };
 
 /* =============================== prefs i/o =============================== */
@@ -2292,23 +2301,65 @@ function tabPreview(e, d) {
 }
 
 /* --------------------------------------------------------- timeline ---- */
+/* One feed, not two lists.
+   A timeline of goals and cards is a summary of a match; the commentary is an
+   account of one. They are the same feed at two grains, so they are shown as
+   one: every line the match produced, with the moments that matter keeping
+   their icon, their crest and their weight inside it. A match whose commentary
+   the feed does not carry still shows its key events, exactly as before. */
 function tabTimeline(e, d) {
   if (!d) return skel();
-  if (!d.timeline || !d.timeline.length) {
-    return note(d.timeline === null ? 'No timeline for this match yet.' : 'Nothing has happened yet.');
+  const key = d.timeline || [];
+  const said = d.commentary || [];
+  if (!key.length && !said.length) {
+    return note(d.timeline === null && d.commentary === null
+      ? 'No timeline for this match yet.' : 'Nothing has happened yet.');
   }
   const crests = {};
-  (e.teams || []).forEach(t => { if (t.id) crests[String(t.id)] = t.logo || ''; });
-  return '<div class="panel"><div class="tl">' + d.timeline.map(k => {
-    const icon = ICON[k.kind] || (k.kind === 'final' || k.kind === 'break' || k.kind === 'start' ? ICON.whistle : ICON.sub);
+  const byName = {};
+  (e.teams || []).forEach(t => {
+    if (t.id) crests[String(t.id)] = t.logo || '';
+    if (t.name) byName[t.name.toLowerCase()] = t.logo || '';
+  });
+  const iconFor = kind => ICON[kind]
+    || (kind === 'final' || kind === 'break' || kind === 'start' ? ICON.whistle : ICON.sub);
+
+  const bigRow = k => {
     const who = (k.players || []).join(', ');
     const main = who || k.typeText;
     const sub = who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
     return '<div class="tlr"><span class="tlm">' + esc(k.clock || '') + '</span>' +
-      '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' + icon + '</span>' +
+      '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' +
+      iconFor(k.kind) + '</span>' +
       '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
       (crests[String(k.teamId)] ? crestImg(crests[String(k.teamId)], 'crest') : '<span></span>') + '</div>';
-  }).join('') + '</div></div>';
+  };
+
+  // Without commentary, the tab is what it has always been.
+  if (!said.length) return '<div class="panel"><div class="tl">' + key.map(bigRow).join('') + '</div></div>';
+
+  // With it, the commentary is the spine: it is complete and in order, and it
+  // names each line's kind, so a goal inside it is drawn as a goal. The key
+  // events are only consulted for the crest and the players, which the
+  // commentary gives by name rather than by id.
+  const named = {};
+  key.forEach(k => { if (k.clock) named[k.clock + '|' + (k.kind || '')] = k; });
+  const rows = said.map(c => {
+    const match = named[(c.clock || '') + '|' + (c.kind || '')];
+    if (c.kind && match) return bigRow({ ...match, clock: c.clock });
+    if (c.kind) {
+      return bigRow({
+        kind: c.kind, clock: c.clock, typeText: c.text,
+        players: c.players, teamId: '',
+      });
+    }
+    const crest = byName[(c.teamName || '').toLowerCase()];
+    return '<div class="tlr said"><span class="tlm">' + esc(c.clock || '') + '</span>' +
+      '<span class="tli">' + ICON.dot + '</span>' +
+      '<span class="tlt">' + esc(c.text) + '</span>' +
+      (crest ? crestImg(crest, 'crest') : '<span></span>') + '</div>';
+  });
+  return '<div class="panel"><div class="tl">' + rows.join('') + '</div></div>';
 }
 
 /* ---------------------------------------------------------- line-ups --- */

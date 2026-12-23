@@ -142,6 +142,46 @@ async function footballKeyEvents(leagueId, eventId) {
 
 // Split out so an open match sheet, which wants the timeline *and* the lineups
 // and the stats, pays for one /summary rather than two.
+/**
+ * Everything that was said about a football match, not only the highlights.
+ *
+ * Cricket has had ball-by-ball since the start; football had a timeline of
+ * goals and cards, which is a summary of a match rather than an account of
+ * one. The same feed carries the whole commentary -- a hundred and forty lines
+ * for a league game, fouls and corners and all -- and each line names its own
+ * kind, so the moments that matter can still stand out inside it instead of
+ * living in a list of their own.
+ *
+ * Returns null when the feed has no commentary at all, which is different from
+ * a match where nothing has been said yet: the first is "not available here",
+ * the second is "not yet".
+ */
+function footballCommentary(json) {
+  const said = (json || {}).commentary;
+  if (!Array.isArray(said)) return null;
+  const out = said.map(c => {
+    const play = c.play || {};
+    const typeText = ((play.type || {}).text || '').trim();
+    return {
+      seq: Number(c.sequence || 0),
+      clock: (((c.time || {}).displayValue) || ((play.clock || {}).displayValue) || '').trim(),
+      text: String(c.text || '').replace(/\s+/g, ' ').trim(),
+      typeText,
+      // The same classifier the alerts use, so a goal is a goal on both.
+      kind: typeText ? classifyFootball(typeText) : null,
+      // Commentary names the side but not its id, so the crest is found by
+      // name. A line about nobody in particular names nobody.
+      teamName: ((play.team || {}).displayName || '').trim(),
+      players: (play.participants || [])
+        .map(x => ((x.athlete || {}).displayName || '').trim()).filter(Boolean),
+    };
+  }).filter(x => x.text);
+  // Newest first, the way the match is read while it is being played. ESPN's
+  // own order is oldest first and its sequence numbers are the tiebreak.
+  out.sort((a, b) => b.seq - a.seq);
+  return out;
+}
+
 function keyEventsFrom(json) {
   return ((json || {}).keyEvents || []).map(k => ({
     id: String(k.id),
@@ -954,7 +994,7 @@ function crestByName(ev, name) {
 }
 
 module.exports = {
-  footballKeyEvents, keyEventsFrom, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
+  footballKeyEvents, keyEventsFrom, footballCommentary, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
   matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
   oversToDecimal, cricketAllBalls, cardFromBalls,

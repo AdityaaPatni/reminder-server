@@ -1911,6 +1911,21 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
               .filter(k => k.kind)
               .reverse();
           } catch { out.timeline = null; }
+          // The whole account of the match, not only its highlights. Cricket
+          // has had ball-by-ball from the start; this is football's.
+          try {
+            const said = detail.footballCommentary(summary);
+            // A long match is a hundred and forty lines, and the ones worth
+            // scrolling to are at the top. Enough to read, not enough to make
+            // the sheet's first paint wait for it.
+            out.commentary = said ? said.slice(0, 90).map(c => ({
+              clock: c.clock,
+              text: plain(c.text),
+              kind: c.kind,
+              teamName: c.teamName,
+              players: c.players,
+            })) : null;
+          } catch { out.commentary = null; }
         }
 
         // One full read of the ball feed serves both the scorecard and the
