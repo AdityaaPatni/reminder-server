@@ -13,12 +13,23 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
   let site, browser;
   // Set by a test that needs a board of its own; cleared after each.
   let board = null;
-  afterEach(() => { board = null; });
+  // The two newsrooms. A picture is never a real URL here: the point of these
+  // is the page the stories are laid out on, not whether a photograph loads,
+  // and a request that leaves the machine makes a test that fails on a train.
+  let sportFeed = { at: new Date().toISOString(), leagues: [], stories: [] };
+  let cityFeed = { day: '2026-12-23', pretty: 'Wednesday, 23 December 2026', pages: [] };
+  afterEach(() => {
+    board = null;
+    sportFeed = { at: new Date().toISOString(), leagues: [], stories: [] };
+    cityFeed = { day: '2026-12-23', pretty: 'Wednesday, 23 December 2026', pages: [] };
+  });
 
   before(async () => {
     site = await serve({
       '/sports/leagues': LEAGUES,
       '/sports/prefs': { subscribed: false, prefs: {} },
+      '/sports/news': () => sportFeed,
+      '/news-api/edition': () => cityFeed,
       '/sports/my-board': () => board || { events: [match()], at: new Date().toISOString() },
     });
     browser = await pw.chromium.launch();
@@ -1683,6 +1694,164 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     });
     assert.equal(fit.lone, true, 'the lone card is marked as such');
     assert.ok(fit.share > 0.8, 'and takes the room it was left, got ' + fit.share.toFixed(2));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+  /* ------------------------------- the news ----------------------------
+     Two tabs of stories. A page of stories is not a board of matches, and
+     these check the things that would make it read like one: that it opens
+     at the publisher rather than pretending the article is ours, that a
+     headline nobody can see a picture for still gets its row, and that
+     switching the section switches the page under it. */
+
+  const STORY = (n, over = {}) => ({
+    id: 's' + n, headline: 'Headline ' + n, deck: 'What happened, ' + n,
+    at: Date.now() - n * 60000, image: '', link: 'https://example.com/' + n,
+    video: false, leagueLabel: 'Premier League', ...over,
+  });
+
+  const toSport = async page => {
+    await page.click('.tabbar button[data-view="sport"]');
+    await page.waitForSelector('#v-sport:not([hidden])');
+  };
+  const toNews = async page => {
+    await page.click('.tabbar button[data-view="news"]');
+    await page.waitForSelector('#v-news:not([hidden])');
+  };
+
+  test('the sport tab lists what has been written about what you follow', async () => {
+    const { ctx, page, errors } = await open();
+    sportFeed = { at: new Date().toISOString(), leagues: ['soccer/eng.1'],
+      stories: [STORY(1), STORY(2), STORY(3, { video: true })] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toSport(page);
+    await page.waitForSelector('.art');
+    const heads = await page.locator('.art h3, .lede h3').allTextContents();
+    assert.deepEqual(heads, ['Headline 1', 'Headline 2', 'Headline 3']);
+    // A clip and a read are different things to tap.
+    assert.equal(await page.locator('.byl .vid').count(), 1, 'only the clip says Video');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a story opens at the publisher, in a new tab, and never inside the app', async () => {
+    const { ctx, page, errors } = await open();
+    sportFeed = { at: new Date().toISOString(), leagues: ['soccer/eng.1'],
+      stories: [STORY(1, { link: 'https://www.espn.com/soccer/story/42' })] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toSport(page);
+    await page.waitForSelector('.art');
+    const opened = await page.evaluate(() => new Promise(done => {
+      const real = window.open;
+      window.open = (url, target, feat) => { window.open = real; done({ url, target, feat }); };
+      document.querySelector('.art').click();
+    }));
+    assert.equal(opened.url, 'https://www.espn.com/soccer/story/42');
+    assert.equal(opened.target, '_blank');
+    assert.ok(String(opened.feat).includes('noopener'),
+      'the publisher gets no handle on the app that linked to it');
+    // The app stays where it was: no sheet, still on the sport tab.
+    assert.equal(await page.locator('#sheet.open').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('with no picture to lead on, every story is a row', async () => {
+    const { ctx, page, errors } = await open();
+    sportFeed = { at: new Date().toISOString(), leagues: ['soccer/eng.1'],
+      stories: [STORY(1), STORY(2)] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toSport(page);
+    await page.waitForSelector('.art');
+    assert.equal(await page.locator('.lede').count(), 0,
+      'no lede without a photograph, or it is a huge headline over nothing');
+    assert.equal(await page.locator('.art').count(), 2);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('following no competition says so instead of showing an empty page', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: [], follow: { football: [], cricket: [] } });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toSport(page);
+    await page.waitForSelector('#v-sport .newsnote');
+    const said = await page.textContent('#v-sport .newsnote');
+    assert.match(said, /follow a competition/i);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the news tab carries the city edition, and the sections switch it', async () => {
+    const { ctx, page, errors } = await open();
+    cityFeed = {
+      day: '2026-12-23', pretty: 'Wednesday, 23 December 2026',
+      pages: [
+        { slug: 'front', title: 'Front Page', kicker: 'Indore Daily', count: 2, items: [
+          { id: 'f1', title: 'The front page lead', publisher: 'Free Press Journal',
+            at: Date.now() - 7200000, image: '', link: 'https://fpj.in/1', brief: 'A brief' },
+          { id: 'f2', title: 'Second on the front', publisher: 'Bhaskar',
+            at: Date.now() - 9000000, image: '', link: 'https://bhaskar.in/2' },
+        ] },
+        { slug: 'business', title: 'Business', kicker: 'Money & Markets', count: 1, items: [
+          { id: 'b1', title: 'The rupee did something', publisher: 'Bhaskar',
+            at: Date.now() - 3600000, image: '', link: 'https://bhaskar.in/3' },
+        ] },
+        // A section with nothing filed is not offered as a chip to tap.
+        { slug: 'world', title: 'World', kicker: 'International', count: 0, items: [] },
+      ],
+    };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toNews(page);
+    await page.waitForSelector('#newsRail button');
+    assert.deepEqual(await page.locator('#newsRail button').allTextContents(),
+      ['Front Page', 'Business'], 'an empty section is not a chip');
+    assert.deepEqual(await page.locator('#newsBody .art h3, #newsBody .lede h3').allTextContents(),
+      ['The front page lead', 'Second on the front']);
+
+    await page.click('#newsRail button:nth-child(2)');
+    await page.waitForFunction(() =>
+      document.querySelector('#newsBody h3').textContent.includes('rupee'));
+    assert.deepEqual(await page.locator('#newsBody .art h3, #newsBody .lede h3').allTextContents(),
+      ['The rupee did something']);
+    assert.equal(await page.locator('#newsRail button[aria-selected="true"]').textContent(),
+      'Business', 'and the chip shows which section you are on');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('each story says who wrote it, because someone else did', async () => {
+    const { ctx, page, errors } = await open();
+    cityFeed = { day: '2026-12-23', pretty: 'x', pages: [
+      { slug: 'front', title: 'Front Page', count: 1, items: [
+        { id: 'f1', title: 'Somebody else reported this', publisher: 'Free Press Journal',
+          at: Date.now() - 3600000, image: '', link: 'https://fpj.in/1' }] }] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toNews(page);
+    await page.waitForSelector('#newsBody .byl');
+    const byline = await page.textContent('#newsBody .byl');
+    assert.match(byline, /Free Press Journal/);
+    assert.match(byline, /1 h ago/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a news page does not claim live updates are off', async () => {
+    const { ctx, page, errors } = await open();
+    sportFeed = { at: new Date().toISOString(), leagues: ['soccer/eng.1'], stories: [STORY(1)] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toSport(page);
+    await page.waitForSelector('.art');
+    const sub = await page.textContent('#hsub');
+    assert.ok(!/live updates/i.test(sub),
+      'push belongs on the alerts page, not over a page of stories; got ' + JSON.stringify(sub));
+    assert.match(sub, /ESPN/);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

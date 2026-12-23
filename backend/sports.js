@@ -415,6 +415,94 @@ async function fetchLeague(leagueId) {
 
 const liveCache = new Map();
 
+/* ------------------------------------------------- what is being said ----
+ *
+ * ESPN publishes a newsroom feed per competition alongside the scoreboard:
+ * six stories for the Premier League on a quiet Wednesday, fifty for cricket,
+ * each with a headline, a standfirst, a picture and a link back. It is the
+ * same door the scores come through, so it costs no new key and no new
+ * dependency.
+ *
+ * Stories move in hours, not seconds, so they are cached far longer than a
+ * score: a phone opening the tab four times in ten minutes should cost ESPN
+ * one request, not four.
+ */
+const newsCache = new Map();
+const NEWS_MAX_AGE_MS = 10 * 60 * 1000;
+
+const NEWS_IMAGE_MIN = 300;      // a thumbnail smaller than this is an icon
+
+// The still that comes with a video clip is served from a host that answers
+// 403 to anything but ESPN's own player. Measured 23 Dec 2026: every URL on
+// this host refused, every a.espncdn.com/photo/ URL served. Sending one is
+// sending a hole, so they are dropped here rather than failing on the phone.
+const NEWS_IMAGE_BLOCKED = /espnmedia-cdn\.akamaized\.net/i;
+
+// Photographs filed under /photo/ have been there every time they were asked
+// for. ESPNcricinfo's thumbnails have not: of eight sampled on 23 Dec 2026,
+// six were 404. A story is better with no picture than with a grey hole, and
+// the phone cannot know which it is until it has already spent the request,
+// so the ones that cannot be trusted are checked here, once per cache fill.
+const NEWS_IMAGE_TRUSTED = /^https:\/\/a\.espncdn\.com\/photo\//i;
+
+async function pictureIsThere(url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 2500);
+  try {
+    const res = await fetch(url, { method: 'HEAD', signal: ctl.signal });
+    return res.ok && String(res.headers.get('content-type') || '').startsWith('image/');
+  } catch {
+    return false;
+  } finally { clearTimeout(timer); }
+}
+
+/** Blanks the pictures that are not actually there. All at once: serially
+ *  this would be half a minute. */
+async function dropDeadPictures(items) {
+  const doubtful = items.filter(x => x.image && !NEWS_IMAGE_TRUSTED.test(x.image));
+  if (!doubtful.length) return items;
+  const alive = await Promise.all(doubtful.map(x => pictureIsThere(x.image)));
+  doubtful.forEach((x, i) => { if (!alive[i]) x.image = ''; });
+  return items;
+}
+
+// Cricket's newsroom is global, not per competition, and only this id serves
+// it. Measured on 23 Dec 2026: cricket/8044 answered with 50 stories and
+// cricket/1101 with none, for the same day.
+const CRICKET_NEWSROOM = 'cricket/8044';
+
+async function leagueNews(leagueId) {
+  const hit = newsCache.get(leagueId);
+  if (hit && Date.now() - hit.at < NEWS_MAX_AGE_MS) return hit.items;
+  const json = await getJson(`${ESPN}/${leagueId}/news`);
+  const items = ((json || {}).articles || []).map(a => {
+    const link = (((a.links || {}).web || {}).href || '').split('?')[0];
+    // The widest picture ESPN offers that is actually a picture. Its first
+    // image is sometimes a 16px badge, which is worse than none at all.
+    const pic = (a.images || [])
+      .filter(i => i && i.url && Number(i.width || 0) >= NEWS_IMAGE_MIN
+        && !NEWS_IMAGE_BLOCKED.test(i.url))
+      .sort((x, y) => Number(y.width || 0) - Number(x.width || 0))[0];
+    return {
+      id: String(a.id || link || a.headline || ''),
+      headline: plain(a.headline),
+      // The standfirst repeats the headline on a video clip, where it is the
+      // caption rather than a summary of anything.
+      deck: plain(a.description) === plain(a.headline) ? '' : plain(a.description),
+      at: Date.parse(a.published || a.lastModified || '') || 0,
+      image: pic ? pic.url : '',
+      link,
+      // A clip is not a read, and saying so is the difference between a tap
+      // that opens what you expected and one that does not.
+      video: a.type === 'Media',
+      league: leagueId,
+    };
+  }).filter(x => x.headline && x.link);
+  await dropDeadPictures(items);
+  newsCache.set(leagueId, { at: Date.now(), items });
+  return items;
+}
+
 async function leagueEvents(leagueId, maxAgeMs = 20000) {
   const hit = liveCache.get(leagueId);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.events;
@@ -1457,6 +1545,68 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       };
       req.on('close', done);
       req.on('error', done);
+    });
+
+    /**
+     * What is being written about the competitions you follow.
+     *
+     * The phone says which leagues it wants, because it always knows its own
+     * follows and the server's copy may be a redeploy behind. A record on the
+     * server is used when the phone offers nothing. Teams are deliberately not
+     * resolved to leagues here: a newsroom feed is per competition, and the
+     * competitions are what the phone has.
+     */
+    app.get('/sports/news', async (req, res) => {
+      const asked = String(req.query.leagues || '').split(',')
+        .map(x => x.trim()).filter(x => /^(soccer|cricket)\//.test(x));
+      const rec = store.sportsSubs[String(req.query.userId || '')];
+      const stored = rec ? (migratePrefs(rec.prefs || {}).leagues || []) : [];
+      // Six competitions is already thirty-odd stories; past that it is one
+      // slow request on a free instance for things nobody scrolls to.
+      const leagues = [...new Set(asked.length ? asked : stored)].slice(0, 6);
+      if (!leagues.length) return res.json({ at: new Date().toISOString(), stories: [], leagues: [] });
+
+      // Football is filed per competition and the labels are true: a Premier
+      // League story is a Premier League story. Cricket is not. Every cricket
+      // id answers with the same global newsroom, or with nothing at all —
+      // 8044 carries all fifty stories, 1101 carries none — so following the
+      // Big Bash and the Ashes must not mean asking twice for one feed and
+      // then captioning India v Sri Lanka "Big Bash League".
+      const wanted = [];
+      let cricketDone = false;
+      for (const id of leagues) {
+        if (id.startsWith('cricket/')) {
+          if (cricketDone) continue;
+          cricketDone = true;
+          wanted.push({ id: CRICKET_NEWSROOM, label: 'Cricket' });
+        } else {
+          wanted.push({ id, label: labelFor(id) });
+        }
+      }
+
+      const got = await Promise.all(wanted.map(w =>
+        leagueNews(w.id).then(items => items.map(x => ({ ...x, leagueLabel: w.label })))
+          .catch(e => {
+            console.error('[sports] news failed', w.id, e.message);
+            return [];
+          })));
+
+      // The same story is filed under every competition it touches, so a
+      // transfer shows up three times when three of them are followed.
+      const seen = new Set();
+      const stories = [];
+      for (const item of got.flat()) {
+        const key = item.link || item.id;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        stories.push(item);
+      }
+      stories.sort((a, b) => b.at - a.at);
+      res.json({
+        at: new Date().toISOString(),
+        leagues,
+        stories: stories.slice(0, 40),
+      });
     });
 
     app.get('/sports/leagues', (_req, res) => res.json({
