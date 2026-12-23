@@ -421,6 +421,34 @@ acknowledged; while that flag is set, boot does not take the server's word — i
 the phone's copy up instead — and going away flushes the pending save with a `keepalive`
 request. Both faults have a test that fails against the version before the fix.
 
+**The emoji is not said twice.** A goal alert used to read "⚽ Arsenal 2–1 Chelsea /
+Goal · Bukayo Saka (Arsenal) 67′", and the word *Goal* under an ⚽ cost the row the
+assist needed. The lead line now drops a label its emoji already carries — only the
+plain name of a moment, so *Penalty* and *Own goal*, which say something extra about how
+the goal came, stay — and the room buys "assist D Rice". Lines under the lead keep their
+labels, because nothing above them says what they are, and every cricket label stays:
+🏏 is a wicket, a boundary and a hundred at once, so it names none of them.
+
+**A chase says what it needs.** 150/4 is a rout or a thriller depending on the target,
+and no score can tell you which. ESPN files the sentence that can on the match status —
+"Strikers require 9 runs" — and a cricket alert now carries it, in place of the
+competition's row rather than in addition to it: the name of the tournament is the last
+thing anyone reads, and a lock screen shows a row or two before it has to be opened.
+
+**The feed writes HTML; the phone shows words.** ESPN serves its prose escaped —
+"Mizoram won by an inns &amp;amp; 29 runs" — and both the app and a notification render
+text, not markup, so the escape was what the reader actually saw. Feed prose is now
+decoded where it enters the event.
+
+**An alert says how far behind play it was.** Nothing here watches a match: it asks ESPN,
+compares the answer with the last one, and anything that changed happened at some point
+in between. So the gap since the previous answer is the honest worst case for how stale a
+moment is when it is noticed, and the push service's own leg is added on top by the only
+party that can measure it — the worker, at the moment the push lands. Each row on the
+Alerts tab carries the total where it is worth saying (under five seconds is as live as
+polling gets), and once there are a few, the panel says what is typical. "It felt slow"
+cannot be argued with; "usually about 12s behind play" can.
+
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
 phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes

@@ -390,11 +390,11 @@ function normalizeEvent(leagueId, ev) {
     fixture: fixtureOf(teams),
     date: ev.date || comp.date || null,
     state: type.state || 'pre',
-    desc: type.description || '',
-    detail: type.shortDetail || type.detail || type.description || '',
+    desc: plain(type.description),
+    detail: plain(type.shortDetail || type.detail || type.description),
     clock: st.displayClock && st.displayClock !== "0'" ? st.displayClock : '',
     period: Number(st.period || 0),
-    summary: st.summary || '',
+    summary: plain(st.summary),
     venue: venueOf(comp),
     city: cityOf(comp),
     teams,
@@ -533,7 +533,26 @@ function fit(text) {
  * an ellipsis does — "P Rathnayake 8 (7)" names a batter, "Pavan Rathnay…"
  * names nobody.
  */
-function alertLine(a) {
+/**
+ * Moments whose emoji says the whole thing, and the word that it says.
+ *
+ * The emoji sits in the title, right above the first line of the body, so
+ * "\u26BD Arsenal 2\u20131 Chelsea / Goal \u00b7 Bukayo Saka 67\u2032" says goal twice --
+ * and the row it costs is the row the assist needed. Only the plain name of a
+ * moment gives way: "Penalty" and "Own goal" qualify what happened rather than
+ * repeat it, so they stay. \u{1F3CF} is the whole of cricket here -- a wicket, a
+ * boundary, an innings -- so it names nothing on its own and every cricket
+ * label stays.
+ */
+const SELF_EVIDENT = { goal: 'Goal', red: 'Red card', yellow: 'Yellow card' };
+
+function alertLine(a, lead = false) {
+  // Dropping the label leaves nothing at all when the moment had no wording of
+  // its own ("Full time"), so it only goes where something is left to read.
+  if (lead && a && a.who && SELF_EVIDENT[a.kind] === a.what) {
+    const said = [a.who, ...(a.whoAlts || [])].filter(Boolean).find(oneLine);
+    if (said) return said;
+  }
   const tries = [a.who, ...(a.whoAlts || [])].filter(Boolean);
   // The label can give way too, but only after the wording has: "Wicket" is
   // the point of a wicket alert, and the name is what makes it worth reading.
@@ -547,6 +566,25 @@ function alertLine(a) {
   }
   return fit(joinDot(labels[labels.length - 1], tries[tries.length - 1]));
 }
+
+/**
+ * Feed prose, as prose.
+ *
+ * ESPN serves its text HTML-escaped -- "Mizoram won by an inns &amp;amp; 29
+ * runs" -- and both the app and a notification render text, not markup, so
+ * the escape shows up as itself. The news side has always undone this; the
+ * scores side used to carry it straight through to the screen.
+ */
+const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+const plain = s => String(s == null ? '' : s)
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&([a-z]+|#39);/gi, (whole, name) => {
+    const hit = ENTITY[String(name).toLowerCase()];
+    return hit === undefined ? whole : hit;
+  })
+  .replace(/\s+/g, ' ')
+  .trim();
 
 const words = s => String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
 // A season tells you nothing during a live match, and it is what pushes the
@@ -603,17 +641,42 @@ function titleLine(ev, emoji, given) {
   return fit(tries[tries.length - 1]);
 }
 
+/**
+ * The sentence a chase is judged by, if the feed has offered one.
+ *
+ * ESPN files it on the match status: "Strikers require 9 runs", "India need 24
+ * runs from 18 balls". It is only true while the match is being played, and
+ * only worth a row when it is about what is still needed -- the same field
+ * carries "Starts at 11:00 local time" before the toss and the margin
+ * afterwards, and both of those are said better elsewhere.
+ */
+const NEEDS = /\b(requires?|needs?)\b/i;
+function requirement(ev) {
+  if (!ev || ev.state !== 'in' || ev.sport !== 'cricket') return '';
+  const said = plain(ev.summary);
+  return NEEDS.test(said) ? fit(said) : '';
+}
+
 function compose(ev, ranked) {
   const top = ranked[0] || {};
   const emoji = top.emoji || KIND_EMOJI[top.kind] || '•';
   const title = `${emoji} ${titleLine(ev, emoji, top.line)}`;
-  const lines = ranked.slice(0, 3).map(alertLine).filter(Boolean);
+  const lines = ranked.slice(0, 3).map((a, i) => alertLine(a, i === 0)).filter(Boolean);
+  // What the chase needs, in the feed's own words -- "Strikers require 9 runs".
+  // It is the one sentence that says where a limited-overs match stands, and
+  // no score can say it: 150/4 is a rout or a thriller depending on the target.
+  const asked = requirement(ev);
+  const chase = asked && !lines.some(l => l.includes(asked));
+  if (chase) lines.push(asked);
   // A cricket title shows the side that is batting, so the fixture still has
   // to be said. A football title already names both sides.
   const where = top.line && top.kind !== 'soon' && ev.sport === 'cricket'
     ? joinDot(named(ev), competition(ev))
     : competition(ev);
-  if (where) lines.push(fit(where));
+  // The competition is the last thing anyone reads and the first thing to go:
+  // a lock screen shows a line or two before it has to be opened, and what the
+  // chase needs belongs in those, not the name of the tournament.
+  if (where && !chase) lines.push(fit(where));
   return { title, body: lines.join('\n') };
 }
 
@@ -1078,7 +1141,19 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       }
       // One league out of six failing is ESPN being ESPN; none of them
       // answering is the server having lost its feed.
+      const lastSaw = health.lastPollOkAt;
       if (fetched) { health.lastPollOkAt = Date.now(); if (fetched === leagues.length) health.lastPollError = null; }
+      /* How far behind play an alert from this cycle can be.
+       *
+       * Nothing here watches a match: it asks ESPN, compares the answer with
+       * the last one, and anything that changed happened at some point in
+       * between. So the gap since the previous answer is the honest worst case
+       * for how stale a moment is by the time it is noticed -- the phone adds
+       * only the push service's own leg on top. Reporting it turns "it felt
+       * slow" into a number, and a number can be argued with.
+       */
+      const behind = lastSaw && health.lastPollOkAt
+        ? Math.round((health.lastPollOkAt - lastSaw) / 1000) : 0;
 
       // Which live matches does anybody actually follow?
       const liveFollowed = [];
@@ -1157,6 +1232,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             // the app icon: it is a 24px monochrome stamp, not a picture.
             icon: top.crest || undefined,
             ts: now,
+            // Seconds between the answer that did not have this and the one
+            // that did. The phone turns it into how far behind play it was.
+            saw: behind || undefined,
             live: liveNow,
             quiet: LOWKEY.has(top.kind),
           }, { ...deliveryFor(top.kind), topic: topicFor(ev) });
@@ -1816,5 +1894,5 @@ module.exports = {
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
-  width, oneLine, fit, alertLine, competition, titleLine,
+  width, oneLine, fit, alertLine, competition, titleLine, plain, requirement,
 };

@@ -708,6 +708,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
           <h2>Recent alerts</h2>
           <button class="lnk" id="clearLog">Clear</button>
         </div>
+        <p class="note" id="logLag" hidden></p>
         <div id="alertLog"></div>
       </div>
 
@@ -1869,11 +1870,30 @@ function ago(ts) {
   return shortDay(Number(ts)) + ' · ' + timeOf(Number(ts));
 }
 
+/* How far behind play an alert was, as the phone can know it: the window the
+   server spotted the moment in, plus the push service's own leg. Shown as a
+   worst case, because that is the only honest reading -- nothing watches a
+   match, it asks and compares, and the moment happened somewhere in between.
+   Under five seconds there is nothing to say: that is as live as polling gets. */
+const behindText = a => {
+  const late = Number(a && a.late);
+  return Number.isFinite(late) && late >= 5 ? late + 's behind' : '';
+};
+const typicalLag = list => {
+  const had = list.map(a => Number(a && a.late)).filter(n => Number.isFinite(n) && n >= 0);
+  if (had.length < 3) return '';          // too few to call it typical
+  const mid = had.sort((x, y) => x - y)[Math.floor(had.length / 2)];
+  return 'Usually about ' + mid + 's behind play.';
+};
+
 async function renderAlertLog() {
   const panel = $('#logPanel'), host = $('#alertLog');
   const list = await readAlertLog();
   panel.hidden = !list.length;
   if (!list.length) { host.innerHTML = ''; return; }
+  const lag = typicalLag(list);
+  $('#logLag').textContent = lag;
+  $('#logLag').hidden = !lag;
   host.className = 'alog';
   host.innerHTML = list.map((a, i) =>
     '<button class="aitem" data-i="' + i + '">' +
@@ -1881,7 +1901,7 @@ async function renderAlertLog() {
       '<span class="at">' +
         '<span class="ah">' + esc(a.title || '') + '</span>' +
         (a.body ? '<span class="ab">' + esc(a.body) + '</span>' : '') +
-        '<span class="aw">' + esc(ago(a.at)) + '</span>' +
+        '<span class="aw">' + esc([ago(a.at), behindText(a)].filter(Boolean).join(' \u00b7 ')) + '</span>' +
       '</span>' +
     '</button>').join('');
   // A crest ESPN has since moved would otherwise leave a broken-image glyph.
@@ -1902,6 +1922,7 @@ function clearAlertLog() {
   const w = navigator.serviceWorker && navigator.serviceWorker.controller;
   try { if (w) w.postMessage({ type: 'clearLog' }); } catch (_) {}
   $('#logPanel').hidden = true;
+  $('#logLag').hidden = true;
   $('#alertLog').innerHTML = '';
 }
 

@@ -206,10 +206,18 @@ self.addEventListener('push', event => {
     // Written down first, and on its own: whether the banner can be drawn is a
     // separate question from whether this happened, and a browser that refuses
     // the banner is exactly when having the record matters.
+    /* How far behind play this was, written down while both halves are
+       known. The server says how wide the window it spotted the moment in
+       was; this is the only place that knows when the push actually
+       landed, and by the time the app is opened Date.now() is useless. The
+       two added together is the worst case, and the worst case is the only
+       honest one: nothing here watches a match, it asks and compares. */
+    const leg = Math.max(0, Math.round((Date.now() - options.timestamp) / 1000));
     await recordAlert({
       at: options.timestamp, title, body: options.body,
       icon: d.icon || '', id: d.id || null, league: d.league || null,
       tab: d.tab || null, kind: d.kind || 'generic',
+      late: Math.max(0, Number(d.saw) || 0) + leg,
     });
     try {
       await self.registration.showNotification(title, options);

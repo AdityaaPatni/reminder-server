@@ -10,7 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   scoreline, diffEvent, normalizeEvent, compose, minute, width, oneLine, alertLine, competition,
-  titleLine, startsSoon, snapshotOf,
+  titleLine, startsSoon, snapshotOf, plain,
 } = require('../backend/sports.js');
 const detail = require('../backend/sportsDetail.js');
 const { football, cricket, snapOf } = require('./helpers.js');
@@ -76,7 +76,8 @@ test('the title carries the emoji and the score, the body the news', () => {
   const ev = football();
   const { title, lines } = note(ev, diffEvent(snapOf(ev, { scores: ['0', '0'] }), ev, false));
   assert.equal(title, '⚽ Arsenal 1–0 Chelsea');
-  assert.equal(lines[0], 'Goal · Arsenal 27′');
+  // The emoji above it already says goal, so the line does not.
+  assert.equal(lines[0], 'Arsenal 27′');
   assert.equal(lines[lines.length - 1], 'Premier League');
 });
 
@@ -92,7 +93,9 @@ test('no line under the title repeats the teams or the score', () => {
     assert.ok(!/\d–\d/.test(line), `the score is in the title, not in "${line}"`);
   }
   // The side a player plays for is said once, in brackets after their name.
-  assert.equal(lines[0], 'Goal · Bukayo Saka (Arsenal) 67′');
+  // The lead line drops the word the emoji carries; the lines under it keep
+  // theirs, because nothing up there says what they are.
+  assert.equal(lines[0], 'Bukayo Saka (Arsenal) 67′');
   assert.equal(lines[1], 'Booked · Moisés Caicedo (Chelsea) 69′');
 });
 
@@ -104,7 +107,8 @@ test('the loudest moment of a cycle leads, the rest follow in order', () => {
   ];
   const { title, lines } = note(ev, fromFeed(ev, feed));
   assert.equal(title, '🟥 Arsenal 2–1 Chelsea');   // the red card, not the sub
-  assert.equal(lines[0], 'Red card · Gabriel (Arsenal) 62′');
+  assert.equal(lines[0], 'Gabriel (Arsenal) 62′');   // 🟥 says "red card"
+
   // The side drops out of the sub line: it is the one line long enough to
   // wrap, and the two names are already in the title's scoreline.
   assert.equal(lines[1], 'Substitution · Havertz on for Jesus 60′');
@@ -127,9 +131,85 @@ test('a goal names the scorer, their side and who set it up', () => {
   })];
   const { lines } = note(ev, fromFeed(ev, feed));
   // Both facts survive, the names give way: the full wording is 24.7 ems and
-  // a row holds 19, so the scorer goes to initials and the assist to a
-  // surname rather than either of them being cut off mid-word.
-  assert.equal(lines[0], 'Goal · B Saka (Arsenal) 67′, assist Rice');
+  // a row holds 19, so the scorer goes to initials rather than either of them
+  // being cut off mid-word. The word "Goal" not being said twice is what buys
+  // the assist its own name back.
+  assert.equal(lines[0], 'B Saka (Arsenal) 67′, assist D Rice');
+});
+
+test('a qualified moment keeps its word, a plain one gives it to the emoji', () => {
+  // "Goal" is what \u26BD means, so it goes. "Penalty" and "Own goal" are not what
+  // \u26BD means -- they say something extra about how the goal came -- so they stay
+  // even on the lead line.
+  const scorer = { kind: 'goal', who: 'Saka 67\u2032' };
+  assert.equal(alertLine({ ...scorer, what: 'Goal' }, true), 'Saka 67\u2032');
+  assert.equal(alertLine({ ...scorer, what: 'Penalty' }, true), 'Penalty \u00b7 Saka 67\u2032');
+  assert.equal(alertLine({ ...scorer, what: 'Own goal' }, true), 'Own goal \u00b7 Saka 67\u2032');
+  // Only the lead line has an emoji over it.
+  assert.equal(alertLine({ ...scorer, what: 'Goal' }), 'Goal \u00b7 Saka 67\u2032');
+  // \u{1F3CF} is every cricket moment at once -- a wicket, a boundary, a hundred --
+  // so it names none of them and every cricket label stays put.
+  assert.equal(alertLine({ kind: 'wicket', what: 'Wicket', who: 'Head 42 (31)' }, true),
+    'Wicket \u00b7 Head 42 (31)');
+  // And a moment with no wording of its own would be left blank.
+  assert.equal(alertLine({ kind: 'goal', what: 'Goal' }, true), 'Goal');
+});
+
+test('a chase says what it needs, in the feed\'s own words', () => {
+  // 150/4 is a rout or a thriller depending on the target, and no score can
+  // tell you which. ESPN files the sentence that can on the match status.
+  const ev = cricket();
+  ev.state = 'in';
+  ev.summary = 'Strikers require 9 runs';
+  const { lines } = note(ev, [{ kind: 'wicket', what: 'Wicket', who: 'Head 42 (31) b Starc' }]);
+  assert.ok(lines.includes('Strikers require 9 runs'), lines.join(' / '));
+  // It takes the competition's row: the name of the tournament is the last
+  // thing anyone reads, and a lock screen shows a row or two before it has to
+  // be opened.
+  assert.ok(!lines.some(l => /series|trophy|league/i.test(l)), lines.join(' / '));
+
+  // The same field carries other things at other times, and neither of them
+  // is about what is still needed.
+  ev.summary = 'Starts at 11:00 local time';
+  assert.ok(!note(ev, [{ kind: 'start', what: 'Under way' }]).lines
+    .some(l => /11:00/.test(l)));
+  ev.state = 'post';
+  ev.summary = 'Strikers won by 3 wickets';
+  assert.ok(!note(ev, [{ kind: 'final', what: 'Result' }]).lines
+    .some(l => /won by/.test(l)));
+  // Football has no chase, and its status line is a repeat of the clock.
+  const f = football();
+  f.state = 'in';
+  f.summary = 'Arsenal need a goal';
+  assert.ok(!note(f, [{ kind: 'goal', what: 'Goal', who: 'Saka 67\u2032' }]).lines
+    .some(l => /need a goal/.test(l)));
+});
+
+test('the feed writes HTML, the phone shows words', () => {
+  // ESPN serves its prose escaped. Both the app and a notification render
+  // text, so an undecoded escape is what the reader actually sees.
+  assert.equal(plain('Mizoram won by an inns &amp; 29 runs'),
+    'Mizoram won by an inns & 29 runs');
+  assert.equal(plain('K&#246;ln drew 1&#8211;1'), 'K\u00f6ln drew 1\u20131');
+  assert.equal(plain('5 &lt; 6 &gt; 4'), '5 < 6 > 4');
+  assert.equal(plain('O&apos;Brien &quot;the wall&quot;'), 'O\'Brien "the wall"');
+  // Something that only looks like an entity is left exactly as it came.
+  assert.equal(plain('Fish &chips; later'), 'Fish &chips; later');
+  assert.equal(plain('Tom & Jerry'), 'Tom & Jerry');
+  assert.equal(plain(null), '');
+  // And it reaches the event, not just the helper.
+  const ev = normalizeEvent('cricket/8050', {
+    id: '1', date: '2026-12-23T00:00:00Z',
+    competitions: [{
+      status: { type: { state: 'post', detail: 'Final' },
+                summary: 'Mizoram won by an inns &amp; 29 runs' },
+      competitors: [
+        { id: 'a', homeAway: 'home', team: { id: 'a', displayName: 'Mizoram', abbreviation: 'MIZ' } },
+        { id: 'b', homeAway: 'away', team: { id: 'b', displayName: 'Andhra', abbreviation: 'AP' } },
+      ],
+    }],
+  });
+  assert.equal(ev.summary, 'Mizoram won by an inns & 29 runs');
 });
 
 test('a penalty and an own goal say so instead of just "goal"', () => {

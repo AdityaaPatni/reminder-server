@@ -161,6 +161,53 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('an alert says how far behind play it was', async () => {
+    // "It felt slow" cannot be argued with; "18s behind" can. The server says
+    // how wide the window it spotted the moment in was, the worker adds the
+    // push service's own leg, and the pair is the honest worst case.
+    const { ctx, page, errors } = await open({ permissions: ['notifications'] });
+    await seed(page);
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 25000 });
+    const cdp = await ctx.newCDPSession(page);
+    const regs = [];
+    cdp.on('ServiceWorker.workerRegistrationUpdated', e => regs.push(...(e.registrations || [])));
+    await cdp.send('ServiceWorker.enable');
+    await page.waitForTimeout(600);
+    const reg = regs.find(r => r.scopeURL.startsWith(site.base) && !r.isDeleted);
+    assert.ok(reg, 'the worker is registered');
+    const push = d => cdp.send('ServiceWorker.deliverPushMessage',
+      { origin: site.base, registrationId: reg.registrationId, data: JSON.stringify(d) });
+
+    // Spotted in a 15s window, and the push took 4 more seconds to arrive.
+    await push({ title: '\u26BD Arsenal 1-0 Chelsea', body: 'Saka 27\u2032', id: '401',
+                 league: 'soccer/eng.1', saw: 15, ts: Date.now() - 4000 });
+    await page.waitForTimeout(600);
+    // As live as polling gets: nothing to say, and saying "1s behind" on every
+    // row would be noise.
+    await push({ title: '\u26BD Arsenal 2-0 Chelsea', body: 'Saka 31\u2032', id: '401',
+                 league: 'soccer/eng.1', saw: 1, ts: Date.now() });
+    await page.waitForTimeout(900);
+
+    const logged = await page.evaluate(async () => {
+      const r = await (await caches.open('sports-cfg')).match('/__alerts');
+      return (r ? JSON.parse(await r.text()) : []).map(a => a.late);
+    });
+    assert.equal(logged.length, 2);
+    assert.ok(logged[1] >= 19 && logged[1] <= 21, 'the window plus the leg, got ' + logged[1]);
+    assert.ok(logged[0] <= 2, 'and a prompt one is prompt, got ' + logged[0]);
+
+    await page.click('.tabbar button[data-view="alerts"]');
+    await page.waitForSelector('#alertLog .aitem');
+    const when = await page.$$eval('#alertLog .aw', ws => ws.map(w => w.textContent.trim()));
+    assert.ok(/behind/.test(when[1]), 'the late one says so: ' + when[1]);
+    assert.ok(!/behind/.test(when[0]), 'the prompt one says nothing: ' + when[0]);
+    // Two alerts is not enough to call anything typical.
+    assert.equal(await page.locator('#logLag').isVisible(), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   /* The stylesheet can hold none but scale values and the page can still look
      crooked, because what you see is where boxes land, not what the rules say.
      This measures the rendered page: a heading six pixels in from the cards
