@@ -487,6 +487,15 @@ carried here" than for "nothing has happened yet".
 figure and no win probability in ESPN's free football feed, so there is no xG panel and
 no win-probability curve. Neither is worth faking from shot counts.
 
+**The off-box store is proven before it is switched on.** Setting
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` is the whole of the
+configuration, and until someone sets them there is nothing to run the code against —
+which means the first real test of it would be production, on the day a subscriber list
+is riding on it. `test/upstash.test.js` answers in Upstash's REST shape from a local
+server instead: a phone saved before a deploy is read back after one, the scratchpad is
+not sent, an unchanged store costs no write, and a store that cannot be reached is
+reported rather than being recorded as saved. Nothing in it reaches the network.
+
 **Delivery is prioritised, not just sent.** Goals, wickets, red cards, kick-offs, lead
 changes and results go out with RFC 8030 `Urgency: high`, which is what gets a sleeping
 phone woken promptly; everything else is `normal`. Each carries a TTL — fifteen minutes
