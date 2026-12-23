@@ -1280,27 +1280,63 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
-  test('both clubs or neither get the stripe down the card', async () => {
+  test("a club's colour is worn by its crest, not by the edge of the card", async () => {
     const { ctx, page, errors } = await open();
     await seed(page, { leagues: ['soccer/eng.1'] }, null);
     const plain = match({ id: '402', clock: "20'" });
-    plain.teams = plain.teams.map(t => ({ ...t, colour: '', colour2: '' }));
-    board = { at: new Date().toISOString(),
-      events: [match({ id: '401', clock: "67'" }), plain] };
+    plain.teams = plain.teams.map(t => ({ ...t, colour: '', colour2: '', logo: '' }));
+    const coloured = match({ id: '401', clock: "67'" });
+    coloured.teams = coloured.teams.map(t => ({ ...t, logo: '' }));
+    board = { at: new Date().toISOString(), events: [coloured, plain] };
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForSelector('.mrow');
 
-    const rows = await page.$$eval('.mrow', ns => ns.map(n => ({
-      id: n.dataset.id,
-      tinted: n.classList.contains('tinted'),
-      a: n.style.getPropertyValue('--ca'), b: n.style.getPropertyValue('--cb'),
-    })));
-    const got = rows.find(r => r.id === '401');
-    assert.equal(got.tinted, true, 'the match with colours on record gets them');
-    assert.ok(got.a && got.b && got.a !== got.b, 'one per club, got ' + got.a + ' / ' + got.b);
-    // One club's colour beside a grey half would say the other side is
-    // nobody, so a match missing either gets no stripe at all.
-    assert.equal(rows.find(r => r.id === '402').tinted, false);
+    // A coloured bar down the left edge of a card is the single most
+    // recognisable signature of a page nobody designed, and three pixels
+    // split between two clubs was never legible as either of them. It is
+    // gone, and it is not to come back by another name: nothing on a row
+    // may paint only its left edge.
+    const edges = await page.$$eval('.mrow', ns => ns.map(n => {
+      const b = getComputedStyle(n, '::before');
+      return { w: b.width, content: b.content,
+        left: getComputedStyle(n).borderLeftWidth };
+    }));
+    for (const e of edges) {
+      assert.ok(e.content === 'none' || e.w === '0px' || e.w === 'auto',
+        'no painted strip down the edge, got width ' + e.w);
+      assert.equal(e.left, '0px', 'and no coloured left border either');
+    }
+
+    // The colour has not been thrown away: where there is no crest, the
+    // stand-in wears it, which is where a club's colour means something.
+    const dressed = await page.$$eval('.mrow .logo-ph', ns =>
+      ns.map(n => n.getAttribute('style') || ''));
+    assert.ok(dressed.some(st => /background/.test(st)),
+      'a crest stand-in still wears its club colour');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the score is heavier than the name beside it', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] }, null);
+    board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow .sc');
+    // On a scoreboard the number is what the page is for. If it is set at
+    // the same weight and size as the club name, the eye has to read the
+    // row to find it instead of landing on it.
+    const got = await page.evaluate(() => {
+      const row = document.querySelector('.mrow');
+      const n = getComputedStyle(row.querySelector('.nm'));
+      const s = getComputedStyle(row.querySelector('.sc'));
+      return { nw: Number(n.fontWeight), sw: Number(s.fontWeight),
+        nsz: parseFloat(n.fontSize), ssz: parseFloat(s.fontSize),
+        tab: s.fontVariantNumeric };
+    });
+    assert.ok(got.sw >= got.nw + 150, 'the score carries real weight, got ' + got.sw + ' v ' + got.nw);
+    assert.ok(got.ssz >= got.nsz + 4, 'and real size, got ' + got.ssz + ' v ' + got.nsz);
+    assert.match(got.tab, /tabular-nums/, 'figures line up down the card');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -1316,6 +1352,14 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.waitForSelector('.mrow');
 
     const crest = '.mrow .logo, .mrow .logo-ph';
+    // A crest is an <img> until its src fails, and then it is replaced by a
+    // stand-in. Measured in between, it is 0x0 and the whole flight is
+    // compared against a point that was never on the screen. Wait for it to
+    // have a size before reading one.
+    await page.waitForFunction(sel => {
+      const n = document.querySelector(sel);
+      return n && n.getBoundingClientRect().width > 0;
+    }, crest, { timeout: 4000 });
     const was = await page.$eval(crest, n => {
       const r = n.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };

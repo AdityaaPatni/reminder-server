@@ -162,10 +162,16 @@ header.shrunk .hbar{opacity:1;visibility:visible}
 
 /* ---------- sections and cards ---------- */
 main{padding-top:var(--gutter)}
-.sect{margin-top:24px}
+/* A section heading says which state the matches under it are in -- live,
+   tomorrow, a result. It is a signpost, not a headline: at 20px bold it was
+   the second-loudest thing on the page after the title, competing with it a
+   thumb apart and pushing the matches down. The ladder reads title, then
+   state, then competition, then the match itself, which is what anyone
+   opened the app to see. */
+.sect{margin-top:20px}
 .sect:first-child{margin-top:0}
 .sect-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 0 8px}
-.sect-t{font-family:var(--font-d);font-size:calc(20px * var(--ts));font-weight:700;letter-spacing:-.018em}
+.sect-t{font-size:calc(15px * var(--ts));font-weight:600;letter-spacing:-.006em;color:var(--label-2)}
 .stack{display:flex;flex-direction:column;gap:var(--gap)}
 
 .card{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;position:relative}
@@ -180,23 +186,28 @@ main{padding-top:var(--gutter)}
 }
 .card.c-post{background:color-mix(in srgb,var(--surface) 62%,var(--bg));box-shadow:none}
 .card.c-post .card-h{color:var(--label-3)}
-.card-h{display:flex;align-items:center;gap:8px;padding:12px var(--pad) 8px;font-size:12px;color:var(--label-2);font-weight:500}
+.card-h{display:flex;align-items:center;gap:8px;padding:12px var(--pad) 6px;font-size:calc(13px * var(--ts));color:var(--label-2);font-weight:600;letter-spacing:-.006em}
 .card-h .lg{font-weight:600;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .mrow{position:relative;display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);transition:background .15s}
-/* The two clubs, three pixels wide, at the edge of the card. The rows in a
-   card sit flush, so these stack into one continuous edge down the whole
-   competition. The card clips its own corners, so the ends are rounded for
-   free. */
-.mrow.tinted::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
-  background:linear-gradient(var(--ca) 0 calc(50% - 1px),transparent calc(50% - 1px) calc(50% + 1px),var(--cb) calc(50% + 1px) 100%)}
+/* A thin coloured bar down the left edge of a card used to live here. It was
+   removed on purpose. Two clubs' colours in three pixels is not legible as
+   either club -- the crest beside the name already says whose match it is --
+   and a card with a tinted left border is one of the most recognisable
+   signatures of a page nobody designed. The hierarchy is carried by the
+   score's weight instead, which is what a reader is actually looking for. */
 .mrow:first-of-type{border-top:0}
 .steps{margin:0 0 12px;padding-left:20px;color:var(--label-2);font-size:calc(14px * var(--ts));line-height:1.5}
 .steps li{margin-bottom:4px}
 .steps b{color:var(--label);font-weight:600}
-/* Where it is being played. Quiet, one line, cut off rather than wrapped: it
-   is the last thing you read on a card, not the first. */
-.mvenue{display:flex;align-items:center;gap:6px;padding-top:8px;font-size:calc(12px * var(--ts));
+/* Everything the status line has to say after the clock: what is happening,
+   then where. It takes the room that is left and gives it up first, so a long
+   note never pushes the chevron off the row. */
+.msay{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}
+.msay .mnote{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Where it is being played. Quiet, cut off rather than wrapped: it is the
+   last thing you read on a row, not the first. */
+.mvenue{display:inline-flex;align-items:center;gap:4px;
   color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mvenue svg{flex:0 0 auto;opacity:.75}
 .mvenue span{overflow:hidden;text-overflow:ellipsis}
@@ -215,14 +226,23 @@ main{padding-top:var(--gutter)}
 .mnote{color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .chev{margin-left:auto;color:var(--label-3);flex:0 0 auto}
 
-.side{display:flex;align-items:center;gap:12px;padding:4px 0;min-height:36px}
+.side{display:flex;align-items:center;gap:12px;padding:2px 0;min-height:32px}
 .side.dim .nm,.side.dim .sc{color:var(--label-2);font-weight:500}
 .logo{width:28px;height:28px;flex:0 0 28px;object-fit:contain}
 .logo-ph{width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--label-2)}
-.nm{font-size:calc(16px * var(--ts));font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;
+.nm{font-size:calc(16px * var(--ts));font-weight:550;letter-spacing:-.012em;min-width:0;overflow:hidden;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .bat{width:7px;height:7px;border-radius:50%;background:var(--live);flex:0 0 auto}
-.sc{margin-left:auto;font-family:var(--font-d);font-size:calc(19px * var(--ts));font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;flex:0 0 auto;padding-left:12px}
+/* The score. On a scoreboard the number is the point of the page, and it
+   should not be the same weight as the word next to it. SF Pro is a variable
+   font: asked for a narrower width it stays heavy without growing wide, so a
+   cricket total of three digits and a wicket still fits beside a long club
+   name. Tabular figures so a 1 and a 7 occupy the same column and the scores
+   down a card line up. Browsers without the width axis simply get the weight,
+   which is the half that matters. */
+.sc{margin-left:auto;font-family:var(--font-d);font-size:calc(22px * var(--ts));font-weight:800;
+  font-stretch:88%;font-variant-numeric:tabular-nums;letter-spacing:-.03em;
+  flex:0 0 auto;padding-left:12px;line-height:1.25}
 .sc.small{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:0}
 /* A goal is the one thing this app exists to tell you, and it was arriving as
    a silent character swap. The old number leaves upwards and the new one
@@ -679,7 +699,7 @@ footer{text-align:center;color:var(--label-3);font-size:12px;line-height:1.6;pad
 footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:600}
 
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}}
-@media (max-width:380px){h1{font-size:calc(28px * var(--ts))}.nm{font-size:calc(15px * var(--ts))}.sc{font-size:calc(17px * var(--ts))}}
+@media (max-width:380px){h1{font-size:calc(28px * var(--ts))}.nm{font-size:calc(15px * var(--ts))}.sc{font-size:calc(20px * var(--ts))}}
 </style>
 </head>
 <body>
@@ -1530,21 +1550,15 @@ function matchRow(e) {
   let inner = '<div class="mtop">' + stateChip(e) +
     (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>'
       : !willAlert(e) ? '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>' : '') +
-    (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
+    '<span class="msay">' +
+      (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
+      venueLine(e) +
+    '</span>' +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
   const [a, b] = orderSides(e);
-  inner += sideRow(e, a) + sideRow(e, b) + venueLine(e);
+  inner += sideRow(e, a) + sideRow(e, b);
   row.innerHTML = inner;
-  // A hairline of both clubs down the edge of the card, so a row is
-  // recognisable before you have read a word of it. Both or neither: one
-  // club's colour against a grey half says the other side is nobody.
-  const ta = teamTint(a), tb = teamTint(b);
-  if (ta && tb) {
-    row.classList.add('tinted');
-    row.style.setProperty('--ca', ta);
-    row.style.setProperty('--cb', tb);
-  }
   row.onclick = () => {
     // One tap lifts the blur, the next opens the match.
     if (spoiled(e)) { revealed.add(String(e.id)); row.classList.remove('spoiled'); return; }
@@ -1561,9 +1575,15 @@ function venueLine(e) {
   // under every one of twenty matches is nineteen lines of England; the
   // match sheet still says all of it. Older boards cached on the phone have
   // no city on them, so the full venue is what they fall back to.
+  //
+  // It used to have a line of its own. That line cost 25px on every match on
+  // the board -- a whole further match per screen -- to say one word. It now
+  // rides on the status line, after whatever that line has to say, and is
+  // the first thing truncated when the row runs out of room, because the
+  // clock and the state matter more than the city.
   const where = e.city || e.venue;
   if (!where) return '';
-  return '<div class="mvenue">' + PIN + '<span>' + esc(where) + '</span></div>';
+  return '<span class="mvenue">' + PIN + '<span>' + esc(where) + '</span></span>';
 }
 
 function orderSides(e) {
@@ -1877,6 +1897,13 @@ function drawBoard() {
   };
 
   const sections = [];
+  // The live matches are listed here in full even though the strip above
+  // already shows them. That was tried the other way and it is wrong: the
+  // tile is a glance -- score, clock, who -- while the row is the record,
+  // with both crests, the competition and the ground, and it is the row that
+  // opens the match. Hiding the row left a live match reachable only through
+  // a tile the width of a thumb. The strip is a summary of the board, not a
+  // replacement for part of it.
   if (live.length) sections.push({ title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''), rows: live });
   groupByDay(soon).forEach(rows => sections.push({
     title: rows[0].date ? dayLabel(rows[0].date) : 'Scheduled',
