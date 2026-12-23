@@ -1485,21 +1485,34 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const upcoming = [];
 
       const cricketTeams = (prefs.follow || {}).cricket || [];
-      if (cricketTeams.length) {
-        try {
-          let learned = false;
-          for (const comp of await discovery.competitions('cricket')) learned = rememberLabel(comp.id, comp.label) || learned;
-          if (learned) persist();
-          (await discovery.leaguesForTeams('cricket', cricketTeams)).forEach(l => ids.add(l));
-        } catch { /* skip */ }
-      }
       const footballTeams = (prefs.follow || {}).football || [];
-      if (footballTeams.length) {
-        try {
-          const slugs = LEAGUES.filter(l => l.group === 'Football').map(l => l.id);
-          (await discovery.scanLeagues(slugs, footballTeams)).forEach(l => ids.add(l));
-        } catch { /* skip */ }
-      }
+
+      /* Cricket and football ask different feeds different questions and used
+         to ask them one after the other, so a phone following both waited for
+         the sum of the two. Nothing in either depends on the other, so they are
+         asked together and the answers folded in afterwards, in the same order
+         as before: the set they go into is unordered, but the board is sorted
+         off it and a stable order is one less thing to explain. */
+      const [cricketLeagues, footballLeagues] = await Promise.all([
+        (async () => {
+          if (!cricketTeams.length) return [];
+          try {
+            let learned = false;
+            for (const comp of await discovery.competitions('cricket')) learned = rememberLabel(comp.id, comp.label) || learned;
+            if (learned) persist();
+            return await discovery.leaguesForTeams('cricket', cricketTeams);
+          } catch { return []; /* skip */ }
+        })(),
+        (async () => {
+          if (!footballTeams.length) return [];
+          try {
+            const slugs = LEAGUES.filter(l => l.group === 'Football').map(l => l.id);
+            return await discovery.scanLeagues(slugs, footballTeams);
+          } catch { return []; /* skip */ }
+        })(),
+      ]);
+      cricketLeagues.forEach(l => ids.add(l));
+      footballLeagues.forEach(l => ids.add(l));
       // Only cricket's names were ever learned from discovery, so a football
       // competition outside the catalogue had nothing to be called but its id.
       if ([...ids].some(id => id.startsWith('soccer/') && !LEAGUE_BY_ID.has(id))) {
@@ -1510,16 +1523,18 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         } catch { /* the id will have to do */ }
       }
 
-      // Fixtures further out than today's scoreboards reach.
-      for (const [sport, espnSport, teams] of [['cricket', 'cricket', cricketTeams], ['football', 'soccer', footballTeams]]) {
-        if (!teams.length) continue;
-        try {
-          const want = new Set(teams.map(String));
-          for (const fx of await discovery.fixtures(espnSport)) {
-            if (fx.teams.some(t => want.has(t.id))) upcoming.push(fx);
-          }
-        } catch { /* skip */ }
-      }
+      // Fixtures further out than today's scoreboards reach. Both sports at
+      // once, for the same reason as above; by now each sport's fortnight is
+      // usually already in discovery's cache, so this is mostly free.
+      const fixtureSets = await Promise.all(
+        [['cricket', cricketTeams], ['soccer', footballTeams]].map(async ([espnSport, teams]) => {
+          if (!teams.length) return [];
+          try {
+            const want = new Set(teams.map(String));
+            return (await discovery.fixtures(espnSport)).filter(fx => fx.teams.some(t => want.has(t.id)));
+          } catch { return []; /* skip */ }
+        }));
+      fixtureSets.forEach(set => upcoming.push(...set));
 
       const out = [];
       await Promise.all([...ids].slice(0, 20).map(async id => {

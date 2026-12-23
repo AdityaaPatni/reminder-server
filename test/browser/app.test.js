@@ -45,8 +45,15 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 25000 });
 
-    const shelf = await page.evaluate(async () =>
-      (await (await caches.open('sports-shell-v1')).keys()).map(r => new URL(r.url).pathname).sort());
+    // The shell cache is found by name rather than named outright: the worker
+    // versions it, and bumping that version is how a new shell gets precached,
+    // so a test that hardcodes the version fails on exactly the change it is
+    // meant to be watching.
+    const shelf = await page.evaluate(async () => {
+      const name = (await caches.keys()).find(n => n.startsWith('sports-shell-'));
+      if (!name) return null;
+      return (await (await caches.open(name)).keys()).map(r => new URL(r.url).pathname).sort();
+    });
     assert.deepEqual(shelf, ['/scores-180.png', '/scores-192.png', '/sports-manifest.json', '/sports.html']);
 
     await ctx.setOffline(true);

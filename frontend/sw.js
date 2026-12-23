@@ -2,12 +2,17 @@
    and keeps a copy of the shell so the app opens with no signal. It also holds two
    scratch values: who this install is, and how many alerts are unread.
 
-   The shell is served network-first, so an online phone always gets the live page and
-   never a stale one; the cache is only ever reached for when the network is not. */
+   The shell is served from the cache first and refreshed behind the back of the
+   open page. Network-first cost every single open a wait on the network before
+   anything was drawn -- and this app is hosted on a tier that sleeps, so that
+   wait was routinely the whole four-second deadline followed by the cached copy
+   that was there all along. Cache-first draws the app at once, every time, and
+   the page fetches its own scores over the network a moment later, so nothing
+   about the shell being one open behind is visible in the scores. */
 
 const ICON = '/scores-192.png';
 const CFG = 'sports-cfg';
-const SHELL = 'sports-shell-v1';
+const SHELL = 'sports-shell-v2';
 const UID_URL = '/__uid';
 const BADGE_URL = '/__badge';
 const LOG_URL = '/__alerts';
@@ -64,22 +69,44 @@ async function fromNetwork(request, ms) {
   }
 }
 
-async function shellFirst(request) {
+/** Fetch and file away, for the open after this one. Never throws. */
+async function refresh(request, ms) {
   try {
-    const res = await fromNetwork(request, 4000);
+    const res = await fromNetwork(request, ms);
     if (res && res.ok) {
-      const copy = res.clone();
-      caches.open(SHELL).then(c => c.put(request, copy)).catch(() => {});
+      const c = await caches.open(SHELL);
+      await c.put(request, res.clone());
     }
     return res;
-  } catch (_) {
+  } catch (_) { return null; }
+}
+
+/**
+ * The shell, drawn from the cache the instant there is one.
+ *
+ * The refresh is handed to waitUntil rather than awaited, so the page is already
+ * painting while the new copy comes down; iOS would otherwise be free to kill
+ * the worker the moment it had answered, leaving the cache to go stale for good.
+ *
+ * With nothing cached -- the very first open, or a fresh install -- the network
+ * is the only answer there is, so it gets a deadline long enough for a sleeping
+ * free-tier instance to wake up rather than the short one that only makes sense
+ * when there is something to fall back to.
+ */
+function shellFirst(event, request) {
+  return (async () => {
     const hit = await caches.match(request, { ignoreSearch: true });
-    if (hit) return hit;
+    if (hit) {
+      event.waitUntil(refresh(request, 15000));
+      return hit;
+    }
+    const res = await refresh(request, 60000);
+    if (res) return res;
     // A deep link opened cold with no signal still lands on the app.
     const page = await caches.match('/sports.html');
     if (page && request.mode === 'navigate') return page;
     throw new Error('offline and not cached');
-  }
+  })();
 }
 
 self.addEventListener('fetch', event => {
@@ -89,7 +116,7 @@ self.addEventListener('fetch', event => {
   try { url = new URL(request.url); } catch (_) { return; }
   if (url.origin !== self.location.origin) return;
   if (isApi(url) || url.pathname === '/sw.js') return;
-  if (request.mode === 'navigate' || isShell(url)) event.respondWith(shellFirst(request));
+  if (request.mode === 'navigate' || isShell(url)) event.respondWith(shellFirst(event, request));
 });
 
 /* ------------------------------------------------------------ scratch ---- */

@@ -37,6 +37,27 @@ async function getJson(url, timeoutMs = 12000) {
 const yyyymmdd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
 
 /**
+ * Run `jobs` a few at a time and return their results in the order given.
+ *
+ * The fortnight below used to be fetched one day after another: fourteen round
+ * trips in series, each with a twelve-second ceiling, on the path of a request
+ * a phone was waiting on. Firing all fourteen at once at one public feed is the
+ * other extreme and invites being throttled, so they go a handful at a time.
+ * Order is preserved because the merge below reads them in order, and a feed
+ * that answers for two days running should not produce a different board
+ * depending on which answer happened to arrive first.
+ */
+async function inBatches(jobs, width) {
+  const out = new Array(jobs.length);
+  for (let i = 0; i < jobs.length; i += width) {
+    const slice = jobs.slice(i, i + width);
+    const done = await Promise.all(slice.map(j => j()));
+    done.forEach((v, k) => { out[i + k] = v; });
+  }
+  return out;
+}
+
+/**
  * The id the scoreboard API will actually answer to.
  *
  * The header numbers football's competitions ("3951") while the scoreboard
@@ -116,18 +137,23 @@ function createDiscovery({ store, persist, ttlMinutes = 15 }) {
     }
   }
 
-  /** Every competition with matches in the next couple of weeks. */
-  async function competitions(sport, maxAgeMs = ttlMinutes * 60 * 1000) {
-    const hit = cache.get(sport);
-    if (hit && Date.now() - hit.at < maxAgeMs) return hit.competitions;
+  /* A sweep already running, by sport. Two board requests arriving together —
+     the app's own poll and the Home Screen widget's, say — would otherwise each
+     start their own fortnight of fetches, and both would wait the full time for
+     the same answer. The second one joins the first instead. */
+  const inFlight = new Map();
 
+  async function sweep(sport) {
     const merged = new Map();
     const now = new Date();
-    for (const offset of DAY_OFFSETS) {
+    const answers = await inBatches(DAY_OFFSETS.map(offset => async () => {
       const d = new Date(now.getTime() + offset * 86400000);
       const url = `${HEADER}?sport=${sport}${offset ? '&dates=' + yyyymmdd(d) : ''}`;
-      let json;
-      try { json = await getJson(url); } catch (e) { continue; }
+      try { return await getJson(url); } catch (e) { return null; }
+    }), 5);
+
+    for (const json of answers) {
+      if (!json) continue;
       for (const comp of parseHeader(json, sport)) {
         const existing = merged.get(comp.id);
         if (!existing) { merged.set(comp.id, comp); continue; }
@@ -143,6 +169,21 @@ function createDiscovery({ store, persist, ttlMinutes = 15 }) {
       persist();
     }
     return competitionsList;
+  }
+
+  /** Every competition with matches in the next couple of weeks. */
+  async function competitions(sport, maxAgeMs = ttlMinutes * 60 * 1000) {
+    const hit = cache.get(sport);
+    if (hit && Date.now() - hit.at < maxAgeMs) return hit.competitions;
+
+    const running = inFlight.get(sport);
+    if (running) return running;
+
+    const job = sweep(sport).finally(() => {
+      if (inFlight.get(sport) === job) inFlight.delete(sport);
+    });
+    inFlight.set(sport, job);
+    return job;
   }
 
   /** Flat list of upcoming/live matches across every discovered competition. */

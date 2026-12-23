@@ -906,6 +906,12 @@ let prefs = {
 const BLANK_PREFS = JSON.parse(JSON.stringify(prefs));
 const teamNames = {};
 let catalog = [], subscribed = false, reg = null;
+/* True from the first board request until the server's copy of the preferences
+   has been read. The board is fetched straight away now, before that answer is
+   in, so anything on the board's path that would write preferences back has to
+   hold off: the phone's cached copy is not yet known to be the current one, and
+   sending it would overwrite the server's. */
+let booting = false;
 // How many competitions were put back from the last board, if any.
 let recovered = 0;
 let view = 'scores', sportFilter = 'all';
@@ -1659,6 +1665,9 @@ let boardToken = 0;
 // A one-off follow has done its job once the match is over and the result has
 // had time to arrive, so it stops costing the server a scoreboard poll.
 function pruneMatches(list) {
+  // See `booting`: the first board lands before the server's preferences do,
+  // and this is the one thing on that path that writes them back.
+  if (booting) return;
   if (!(prefs.matches || []).length) return;
   const done = new Set(list
     .filter(e => e.state === 'post' && e.date && Date.now() - new Date(e.date).getTime() > 2 * 60 * 60 * 1000)
@@ -1669,7 +1678,15 @@ function pruneMatches(list) {
 }
 
 async function loadBoard(manual) {
-  if (followsNothing()) { events = []; loadingBoard = false; drawBoard(); syncHeaderSub(); return; }
+  if (followsNothing()) {
+    events = [];
+    // While the app is still booting the server's copy of the preferences may
+    // yet name something followed, so the skeletons stay up rather than
+    // flashing "nothing followed yet" at a phone that follows plenty. Boot
+    // calls this again once that answer is in, which settles it either way.
+    loadingBoard = booting;
+    drawBoard(); syncHeaderSub(); return;
+  }
   const token = ++boardToken;
   if (manual) $('#refreshBtn').classList.add('busy');
   try {
@@ -3508,9 +3525,27 @@ if (window.matchMedia) {
   // deliberately not awaited — a slow registration must not hold up the board.
   if ('serviceWorker' in navigator) ensureSW().then(tellWorker).catch(() => {});
 
+  /* The scores are what the app is for, so they are asked for first and in
+     parallel with everything else. They used to be last: the catalogue, then
+     the stored preferences, then the push re-registration, each awaited in turn,
+     and only then the board — four round trips deep, on a free-tier instance
+     that sleeps. The board request carries the preferences this phone has
+     cached, and the server falls back to them when it does not recognise the
+     phone, so the answer is already the right board. Should the server's copy
+     turn out to say something different, the board is simply asked again
+     below, by which time there is a board on the screen to replace. */
+  booting = true;
+  const followKey = () => JSON.stringify([prefs.leagues, prefs.follow]);
+  const askedWith = followKey();
+  const firstBoard = loadBoard().catch(() => {});
+
   try {
-    catalog = (await api('/sports/leagues')).leagues;
-    const got = await api('/sports/prefs?userId=' + encodeURIComponent(uid));
+    // Independent reads: one round trip for the pair rather than two.
+    const [leagues, got] = await Promise.all([
+      api('/sports/leagues'),
+      api('/sports/prefs?userId=' + encodeURIComponent(uid)),
+    ]);
+    catalog = leagues.leagues;
     subscribed = got.subscribed;
     // The server's copy is the record -- unless this phone is carrying a
     // change the server never acknowledged, in which case the phone is the
@@ -3521,13 +3556,30 @@ if (window.matchMedia) {
       .forEach(id => catalog.push({ id, group: 'Series', label: compLabels[id] || id }));
   } catch (_) {}
 
+  // The server's copy is in, so preferences may be written back again.
+  booting = false;
+
   if (syncTz()) savePrefs(); else cachePrefs();
 
   let pushErr = '';
   // Re-registers every open, which repairs the ways a subscription dies
-  // quietly: the server's keys rotated, or its stored copy was wiped.
-  try { await registerPush(); }
-  catch (e) { pushErr = (e && e.message) || String(e); }
+  // quietly: the server's keys rotated, or its stored copy was wiped. It runs
+  // after the preferences above, not alongside them: it hands the server this
+  // phone's copy, and doing that before the server's own copy has been read
+  // would overwrite it.
+  const pushDone = registerPush().catch(e => { pushErr = (e && e.message) || String(e); });
+
+  syncSportSeg(); syncHeaderSub();
+
+  // Whatever the first board found is already drawn. Ask again only if the
+  // server's preferences named something this phone had not asked with.
+  await firstBoard;
+  // Asked again when the server named something this phone had not asked with,
+  // and when there was nothing to ask for: that first call left the skeletons
+  // up on purpose, and this is what takes them down.
+  if (followKey() !== askedWith || followsNothing()) await loadBoard();
+
+  await pushDone;
   if (subscribed) pushOn(true, '<span class="note ok">Updates are on.</span> You can close the app.');
   // The server keeps its subscriber list on a disk that a redeploy wipes, so a
   // phone registered yesterday can be a stranger today. Opening the app
@@ -3538,11 +3590,8 @@ if (window.matchMedia) {
     pushOn(false, '<span class="note bad">This phone is not registered with the server' +
       (pushErr ? ': ' + esc(pushErr) : '') + '.</span> Your choices are kept — tap below to reconnect.');
   }
+  syncHeaderSub();
 
-  // Catalogue, server prefs and the subscription have all landed by here.
-  // loadBoard below sets the badge from whatever it finds.
-  syncSportSeg(); syncHeaderSub();
-  await loadBoard();
   if (recovered) {
     toast(recovered + (recovered === 1 ? ' competition was' : ' competitions were') +
       ' restored from your last board.');

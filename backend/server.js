@@ -6,12 +6,15 @@ const { createSportsService } = require('./sports');
 const { createNewsService } = require('./news');
 const epaper = require('./epaper');
 const remote = require('./remoteStore');
+const { staticGzip } = require('./staticGzip');
 const fs = require('fs');
 const path = require('path');
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
+// Gzip first: express.static does not compress, and the app is one 180 KB file.
+app.use(staticGzip(path.join(__dirname, '../frontend')));
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 /**
