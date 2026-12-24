@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct ModularFaceView: View {
+    /// Fixed anchor for the tick schedule; see the TimelineView below.
+    private static let epoch = Date(timeIntervalSince1970: 0)
+
     @StateObject private var metrics = MetricsModel()
     @AppStorage("nightMode") private var nightMode = false
     @Environment(\.isLuminanceReduced) private var lowLuminance
@@ -14,7 +17,9 @@ struct ModularFaceView: View {
 
             // Always-On refreshes about once a minute, so there is no point
             // driving this faster than the minute hand of the clock.
-            TimelineView(.periodic(from: .now, by: lowLuminance ? 60 : 1)) { ctx in
+            // The schedule's start date must be stable. Using `.now` here
+            // rebuilds the schedule on every body evaluation, which can spin.
+            TimelineView(.periodic(from: Self.epoch, by: lowLuminance ? 60 : 1)) { ctx in
                 ZStack {
                     Color.black.ignoresSafeArea()
                     EdgeScale(theme: t)
