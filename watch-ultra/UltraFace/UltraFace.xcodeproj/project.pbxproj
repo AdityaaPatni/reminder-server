@@ -25,6 +25,7 @@
 		764DA643F7D0ED1D250E31CD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		840A3FB2571B05F6DFCE28F1 /* UltraFace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = UltraFace.entitlements; sourceTree = "<group>"; };
 		DF56A81F6C35A89FD50C8B5E /* UltraFace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UltraFace.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		553964F95E0F5DFBBB4736F9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,6 +37,7 @@
 		FB9BB5E2726DA0998FA0B774 = {isa = PBXGroup; children = (
 				8B13BCADB249DBAF20C40681 /* Sources */,
 				764DA643F7D0ED1D250E31CD /* Assets.xcassets */,
+				553964F95E0F5DFBBB4736F9 /* Info.plist */,
 				840A3FB2571B05F6DFCE28F1 /* UltraFace.entitlements */,
 				4FA33076EAECEB132DE7726D /* Products */,
 			); sourceTree = "<group>"; };
@@ -123,12 +125,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = UltraFace;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your heart rate, Move ring and exercise minutes so the watch face can display them.";
-				INFOPLIST_KEY_WKApplication = YES;
-				INFOPLIST_KEY_WKSupportsAlwaysOnDisplay = YES;
-				INFOPLIST_KEY_WKWatchOnly = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.UltraFace.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -142,12 +140,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = UltraFace;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your heart rate, Move ring and exercise minutes so the watch face can display them.";
-				INFOPLIST_KEY_WKApplication = YES;
-				INFOPLIST_KEY_WKSupportsAlwaysOnDisplay = YES;
-				INFOPLIST_KEY_WKWatchOnly = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.UltraFace.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";

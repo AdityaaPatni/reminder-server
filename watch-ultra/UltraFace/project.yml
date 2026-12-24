@@ -17,12 +17,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.UltraFace.watchkitapp
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKSupportsAlwaysOnDisplay: YES
-        INFOPLIST_KEY_WKWatchOnly: YES
-        INFOPLIST_KEY_CFBundleDisplayName: UltraFace
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "Reads your heart rate, Move ring and exercise minutes so the watch face can display them."
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: 4
