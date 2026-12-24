@@ -20,7 +20,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKSupportsAlwaysOnDisplay: YES
-        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        INFOPLIST_KEY_WKWatchOnly: YES
         INFOPLIST_KEY_CFBundleDisplayName: UltraFace
         INFOPLIST_KEY_NSHealthShareUsageDescription: "Reads your heart rate, Move ring and exercise minutes so the watch face can display them."
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
