@@ -25,10 +25,10 @@ struct ModularFaceView: View {
                     EdgeScale(theme: t)
 
                     let lbl = w * 0.031
+                    // Only the top-left corner is usable up here: watchOS
+                    // overlays its own clock on the top-right of every app.
                     CornerLabel(text: "VITALS", spot: .topLeading, color: t.sub, size: lbl)
-                        .position(x: w * 0.270, y: h * 0.098)
-                    CornerLabel(text: "TRAINING", spot: .topTrailing, color: t.sub, size: lbl)
-                        .position(x: w * 0.730, y: h * 0.098)
+                        .position(x: w * 0.262, y: h * 0.098)
                     CornerLabel(text: "TYPICAL", spot: .bottomLeading, color: t.accent, size: lbl)
                         .position(x: w * 0.270, y: h * 0.903)
                     CornerLabel(text: "STEADY", spot: .bottomTrailing, color: t.accent, size: lbl)
