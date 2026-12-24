@@ -133,6 +133,14 @@ const matchUrl = (ev, kind) => '/sports.html?i=' + encodeURIComponent(ev.id) +
 const URGENT = new Set(['goal', 'red', 'final', 'wicket', 'lead', 'start']);
 // Shown, but without a buzz: these are worth a glance, not an interruption.
 const LOWKEY = new Set(['yellow', 'boundary', 'sub']);
+/* How many matches get a notification of their own in one cycle before the
+   rest are folded into a single summary. On the Home Screen these stack and
+   are scrolled; on a paired Apple Watch each one is a tap on the wrist, so
+   this is really a count of how many times a busy minute is allowed to
+   interrupt someone. */
+const BURST = 6;
+/** The priority of the most important thing that just happened in a match. */
+const best = alerts => alerts.reduce((p, a) => Math.max(p, PRIORITY[a.kind] || 0), 0);
 const deliveryFor = kind => ({
   urgency: URGENT.has(kind) ? 'high' : 'normal',
   // A reminder that the match is about to start is worthless once it has, so
@@ -1358,8 +1366,14 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         // shut — the one thing a web app can show on the Home Screen.
         const liveNow = liveFollowed.filter(ev => notifies(prefs, ev)).length;
 
+        // Which matches earn a notification of their own. The list is built in
+        // league order, so without this the ones folded into the summary below
+        // are whichever came last, not the ones that matter least -- a red card
+        // could be summarised while a yellow got the wrist to itself.
+        mine.sort((a, b) => best(b.alerts) - best(a.alerts));
+
         const now = Date.now();
-        for (const { ev, alerts } of mine.slice(0, 6)) {
+        for (const { ev, alerts } of mine.slice(0, BURST)) {
           const ranked = [...alerts].sort((x, y) => (PRIORITY[y.kind] || 0) - (PRIORITY[x.kind] || 0));
           const top = ranked[0];
           // One notification per match per cycle. Everything else that just
@@ -1386,11 +1400,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             quiet: LOWKEY.has(top.kind),
           }, { ...deliveryFor(top.kind), topic: topicFor(ev) });
         }
-        if (mine.length > 6) {
+        if (mine.length > BURST) {
           await send(userId, {
             kind: 'sports',
-            title: `${mine.length - 6} more matches`,
-            body: mine.slice(6).map(({ ev, alerts }) =>
+            title: `${mine.length - BURST} more matches`,
+            body: mine.slice(BURST).map(({ ev, alerts }) =>
               fit(joinDot(scoreline(ev), alerts[alerts.length - 1].what))).join('\n'),
             tag: 'sports:overflow',
             url: '/sports.html',
