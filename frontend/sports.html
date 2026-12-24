@@ -462,39 +462,6 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 @keyframes sh{50%{opacity:.45}}
 
 /* ---------- tab bar ---------- */
-/* ------------------------------------------------------- the news ----
- *
- * Deliberately not cards. A board of matches is a list of equal things, and
- * boxes suit it; a page of stories is not — one story leads and the rest
- * follow, and a newspaper shows that with size and a rule, not with nine
- * identical rounded rectangles. So: a lede with a picture, then rows divided
- * by hairlines, the way every paper and every news app that reads well has
- * done it. No box, no shadow, no tint.
- */
-.rail{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--gutter) * -1) var(--gap);padding:0 var(--gutter) 2px}
-.rail::-webkit-scrollbar{display:none}
-.rail button{flex:none;padding:6px 12px;border-radius:999px;background:var(--fill-2);color:var(--label-2);font-size:calc(13px * var(--ts));font-weight:600;white-space:nowrap}
-.rail button[aria-selected="true"]{background:var(--label);color:var(--bg)}
-
-.lede{display:block;width:100%;text-align:left;margin-bottom:20px;border-radius:0}
-.lede .shot{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--fill-2);display:block;margin-bottom:12px}
-.lede h3{font-family:var(--font-d);font-size:calc(23px * var(--ts));line-height:1.18;font-weight:700;letter-spacing:-.022em;color:var(--label)}
-.lede .deck{margin-top:6px;font-size:calc(15px * var(--ts));line-height:1.4;color:var(--label-2)}
-
-.art{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:16px 0;border-top:1px solid var(--sep);border-radius:0}
-.art .txt{flex:1;min-width:0}
-.art h3{font-size:calc(16px * var(--ts));line-height:1.3;font-weight:600;letter-spacing:-.01em;color:var(--label)}
-.art .shot{flex:none;width:76px;height:76px;object-fit:cover;border-radius:8px;background:var(--fill-2)}
-.art:active,.lede:active{opacity:.55}
-
-/* The byline. A publisher and a time, and on a clip the word that says a tap
-   opens a video rather than a read. */
-.byl{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:calc(12px * var(--ts));color:var(--label-3)}
-.byl b{font-weight:600;color:var(--label-2)}
-.byl .vid{color:var(--accent);font-weight:600}
-
-.newsnote{padding:32px var(--pad);text-align:center;color:var(--label-3);font-size:calc(14px * var(--ts));line-height:1.5}
-
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;
   padding:6px 8px calc(env(safe-area-inset-bottom) + 4px);
@@ -760,17 +727,6 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
       </div>
     </div>
 
-    <!-- =========================== SPORT NEWS ========================= -->
-    <div id="v-sport" hidden>
-      <div id="sportNews"></div>
-    </div>
-
-    <!-- ============================= NEWS ============================= -->
-    <div id="v-news" hidden>
-      <div class="rail" id="newsRail" role="tablist" aria-label="Sections"></div>
-      <div id="newsBody"></div>
-    </div>
-
     <!-- ============================ ALERTS ============================ -->
     <div id="v-alerts" hidden>
       <div class="panel" id="logPanel" hidden>
@@ -798,15 +754,6 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
           <button class="btn sec" id="testBtn">Send a test</button>
           <button class="btn sec" id="offBtn">Turn off</button>
         </div>
-      </div>
-
-      <div class="panel" id="newsAlertPanel">
-        <h2>News alerts</h2>
-        <p class="sub">Which sections may interrupt you. Everything else still
-          arrives in the News tab, quietly, where you can go and find it.</p>
-        <div id="newsPages"></div>
-        <div id="newsKeyRow"></div>
-        <p class="note" id="newsAlertNote"></p>
       </div>
 
       <div class="panel" data-alerts="football" hidden>
@@ -901,14 +848,6 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
   <button data-view="scores" role="tab" aria-selected="true">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M4 13h3.2l2.1 5.6a1 1 0 0 0 1.88-.04l3.1-9.3 1.84 4.42A1 1 0 0 0 17 14h3a1 1 0 1 0 0-2h-2.33l-2.45-5.88a1 1 0 0 0-1.87.07l-3.08 9.25-1.33-3.56A1 1 0 0 0 8 11H4a1 1 0 1 0 0 2Z"/></svg>
     Scores
-  </button>
-  <button data-view="sport" role="tab" aria-selected="false">
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2.1 3 2.18-1.15 3.53h-3.7L9 6.28 12 4.1ZM5.6 8.2l2.86.9 1.14 3.52-2.3 3.16-2.86-.93A8 8 0 0 1 4 12a8 8 0 0 1 1.6-3.8Zm2.9 10.3-1.1-2.86 2.3-3.16h3.7l2.3 3.16-1.1 2.86a8 8 0 0 1-6.1 0Zm10.2-2.65-2.86.93-2.3-3.16 1.14-3.53 2.86-.89A8 8 0 0 1 20 12a8 8 0 0 1-1.3 3.85Z"/></svg>
-    Sport
-  </button>
-  <button data-view="news" role="tab" aria-selected="false">
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h12a2 2 0 0 1 2 2v12a2 2 0 0 0 2-2V8h1v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2Zm2 3.5h8V11H6V7.5ZM6 13h8v1.3H6V13Zm0 2.8h5.5v1.3H6v-1.3Z"/></svg>
-    News
   </button>
   <button data-view="follow" role="tab" aria-selected="false">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="m12 17.3-5.1 3 1.4-5.8-4.5-3.9 5.9-.5L12 4.7l2.3 5.4 5.9.5-4.5 3.9 1.4 5.8-5.1-3Z"/></svg>
@@ -1149,209 +1088,19 @@ function setView(v) {
   view = v;
   $$('.tabbar button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
   $('#v-scores').hidden = v !== 'scores';
-  $('#v-sport').hidden = v !== 'sport';
-  $('#v-news').hidden = v !== 'news';
   $('#v-follow').hidden = v !== 'follow';
   $('#v-alerts').hidden = v !== 'alerts';
-  const TITLES = { scores: 'Scores', sport: 'Sport News', news: 'News', follow: 'Following', alerts: 'Alerts' };
+  const TITLES = { scores: 'Scores', follow: 'Following', alerts: 'Alerts' };
   $('#title').textContent = TITLES[v] || 'Scores';
-  // Every story opens at whoever wrote it, so the credit belongs on the page
-  // showing them -- and the line about polling every 8 seconds does not.
-  $('#foot').textContent = v === 'sport'
-    ? 'Stories from ESPN. Each one opens at ESPN.'
-    : v === 'news'
-      ? 'Stories in English from Dainik Bhaskar, the Times of India, the Free Press Journal and Google News. Each one opens at the paper that wrote it.'
-      : 'Scores from ESPN. Checked every 8 seconds while a match you follow is live.';
+  $('#foot').textContent = 'Scores from ESPN. Checked every 8 seconds while a match you follow is live.';
   $('#ctitle').textContent = $('#title').textContent;
   $('#sportSeg').hidden = v !== 'scores' || followedSports().size < 2;
   $('#refreshBtn').hidden = v !== 'scores';
   window.scrollTo({ top: 0 });
   syncHeaderSub();
   if (v === 'scores') loadBoard();
-  if (v === 'sport') loadSportNews();
-  if (v === 'news') loadEdition();
   if (v === 'follow') { renderFollow(); loadSeries(); }
   if (v === 'alerts') renderAlerts();
-}
-
-/* ================================ news ================================
- *
- * Two feeds, one way of showing them. Sport comes off the same ESPN door the
- * scores come through, for the competitions being followed. News is the
- * city edition this server already builds every morning -- Indore, the
- * state, the country, business, the world -- which until now only the other
- * app on this origin could see.
- *
- * Both are read-and-leave: a story opens at the publisher, in the browser,
- * because that is where the whole article and the publisher's own revenue
- * are. Nothing is scraped into the app and passed off as ours.
- */
-const NEWS_TTL = 10 * 60 * 1000;
-let sportNews = null, sportNewsAt = 0, sportNewsBusy = false;
-let edition = null, editionAt = 0, editionBusy = false;
-let newsSection = 'front';
-
-// A picture that 404s leaves a grey hole with a broken-image glyph in it,
-// which looks worse than the story having no picture at all.
-function shot(url, cls, onGone) {
-  if (!url) return null;
-  const img = el('img', cls);
-  img.loading = 'lazy';
-  img.decoding = 'async';
-  img.alt = '';
-  img.onerror = () => { img.remove(); if (onGone) onGone(); };
-  img.src = url;
-  return img;
-}
-
-function openStory(link) {
-  if (!link) return;
-  window.open(link, '_blank', 'noopener');
-}
-
-/**
- * One story. The first on a page leads with its picture; the rest are rows.
- * `by` is whoever is owed the credit -- a publisher for the city edition, the
- * competition for a sport story.
- */
-function storyNode(st, lead, repaint) {
-  const when = st.at ? ago(st.at) : '';
-  const by = esc(st.by || '');
-  const bits = [by && '<b>' + by + '</b>', when && esc(when), st.video && '<span class="vid">Video</span>']
-    .filter(Boolean).join('<span class="dotsep"></span>');
-
-  if (lead) {
-    const a = el('button', 'lede');
-    // ESPN's cricket thumbnails 404 about half the time. A lede whose
-    // picture never arrives is a huge headline over empty space -- worse
-    // than no lede at all -- so it gives up the position and becomes a row
-    // like the others.
-    const pic = shot(st.image, 'shot', () => { st.image = ''; if (repaint) repaint(); });
-    if (pic) a.append(pic);
-    a.insertAdjacentHTML('beforeend',
-      '<h3>' + esc(st.headline) + '</h3>' +
-      (st.deck ? '<p class="deck">' + esc(st.deck) + '</p>' : '') +
-      (bits ? '<div class="byl">' + bits + '</div>' : ''));
-    a.onclick = () => openStory(st.link);
-    return a;
-  }
-
-  const a = el('button', 'art');
-  a.insertAdjacentHTML('beforeend',
-    '<div class="txt"><h3>' + esc(st.headline) + '</h3>' +
-    (bits ? '<div class="byl">' + bits + '</div>' : '') + '</div>');
-  const pic = shot(st.image, 'shot');
-  if (pic) a.append(pic);
-  a.onclick = () => openStory(st.link);
-  return a;
-}
-
-function paintStories(host, list, emptyText) {
-  host.textContent = '';
-  if (!list.length) {
-    host.append(el('p', 'newsnote', esc(emptyText)));
-    return;
-  }
-  // A lede needs a picture to be a lede. With none, every story is a row and
-  // the page simply starts with one, rather than with a large bare headline
-  // and a gap where the photograph should have been.
-  const leadFirst = Boolean(list[0].image);
-  const again = () => paintStories(host, list, emptyText);
-  list.forEach((st, i) => host.append(storyNode(st, leadFirst && i === 0, again)));
-}
-
-/* ------------------------------------------------------------ sport ---- */
-async function loadSportNews(force) {
-  const host = $('#sportNews');
-  if (!host) return;
-  if (!prefs.leagues.length) {
-    host.textContent = '';
-    host.append(el('p', 'newsnote',
-      'Follow a competition and its newsroom shows up here.'));
-    return;
-  }
-  const fresh = sportNews && Date.now() - sportNewsAt < NEWS_TTL;
-  if (fresh && !force) return paintSport();
-  if (sportNewsBusy) return;
-  if (!sportNews) host.innerHTML = '<p class="newsnote">Loading…</p>';
-  sportNewsBusy = true;
-  try {
-    const got = await api('/sports/news?userId=' + encodeURIComponent(uid) +
-      '&leagues=' + encodeURIComponent(prefs.leagues.join(',')));
-    sportNews = (got.stories || []).map(x => ({ ...x, by: x.leagueLabel }));
-    sportNewsAt = Date.now();
-    paintSport();
-    syncHeaderSub();
-  } catch (_) {
-    if (!sportNews) {
-      host.textContent = '';
-      host.append(el('p', 'newsnote', 'Could not reach the newsroom. Pull down to try again.'));
-    }
-  } finally { sportNewsBusy = false; }
-}
-
-const paintSport = () => paintStories($('#sportNews'), sportNews || [],
-  'Nothing has been written about what you follow today.');
-
-/* ------------------------------------------------------------- news ---- */
-async function loadEdition(force) {
-  const body = $('#newsBody');
-  if (!body) return;
-  const fresh = edition && Date.now() - editionAt < NEWS_TTL;
-  if (fresh && !force) return paintEdition();
-  if (editionBusy) return;
-  if (!edition) body.innerHTML = '<p class="newsnote">Loading…</p>';
-  editionBusy = true;
-  try {
-    const got = await api('/news-api/edition');
-    edition = got;
-    editionAt = Date.now();
-    paintEdition();
-    syncHeaderSub();
-  } catch (_) {
-    if (!edition) {
-      body.textContent = '';
-      body.append(el('p', 'newsnote', 'Could not reach today\u2019s edition. Pull down to try again.'));
-    }
-  } finally { editionBusy = false; }
-}
-
-function paintEdition() {
-  const rail = $('#newsRail'), body = $('#newsBody');
-  if (!edition || !rail || !body) return;
-  // A section with nothing in it is a dead chip, so it is not offered.
-  const pages = (edition.pages || []).filter(p => (p.items || []).length);
-  if (!pages.some(p => p.slug === newsSection)) newsSection = (pages[0] || {}).slug || 'front';
-
-  rail.textContent = '';
-  for (const p of pages) {
-    const b = el('button', null, esc(p.title));
-    b.setAttribute('role', 'tab');
-    b.setAttribute('aria-selected', String(p.slug === newsSection));
-    b.onclick = () => {
-      if (newsSection === p.slug) return;
-      newsSection = p.slug;
-      paintEdition();
-      body.scrollIntoView({ block: 'start' });
-    };
-    rail.append(b);
-  }
-
-  const page = pages.find(p => p.slug === newsSection);
-  const list = ((page || {}).items || []).map(x => ({
-    // The paper writes a headline and its deck as one string split by a
-    // colon, and the edition has already separated them. `title` is the
-    // unsplit original, and using it printed the deck twice: once welded to
-    // the end of the headline, once underneath.
-    headline: x.headline || x.title,
-    deck: x.deck || x.brief || '',
-    image: x.image || '',
-    link: x.link,
-    at: x.at,
-    by: x.publisher || x.sourceLabel || '',
-    video: false,
-  }));
-  paintStories(body, list, 'Nothing filed on this page today.');
 }
 
 const hourLabel = h => (HOURS.find(x => x[0] === Number(h)) || [h, h])[1];
@@ -1369,14 +1118,6 @@ function quietNote() {
 
 function syncHeaderSub() {
   const h = $('#hsub');
-  if (view === 'sport' || view === 'news') {
-    // What a reader wants to know on a page of stories is how old it is,
-    // not whether push is switched on.
-    const at = view === 'sport' ? sportNewsAt : editionAt;
-    const src = view === 'sport' ? 'ESPN' : 'Bhaskar, the Times of India and more';
-    h.innerHTML = at ? esc('Updated ' + timeOf(at)) + '<span class="dotsep"></span>' + esc(src) : esc(src);
-    return;
-  }
   if (view !== 'scores') {
     const n = followedTeams().length, c = prefs.leagues.length;
     h.innerHTML = view === 'follow'
@@ -3186,70 +2927,6 @@ function fillSw(host, sport, defs) {
   host.innerHTML = '';
   defs.forEach(([k, label, hint]) => host.appendChild(swRow(sport, k, label, hint)));
 }
-/* The sections, as the edition itself names them. Asked for rather than
-   hard-coded: the paper decides what it prints, and a section with nothing in
-   it today is still a section you may want tomorrow. */
-const NEWS_SECTIONS = [
-  ['indore', 'Indore', 'The city desk: Bhaskar, the Times of India and the Free Press Journal'],
-  ['mp', 'Madhya Pradesh', 'The state'],
-  ['nation', 'Nation', 'India'],
-  ['world', 'World', ''],
-  ['business', 'Business', 'Money and markets'],
-  ['sport', 'Sport', 'Written up, not the scores — those have their own alerts'],
-  ['entertainment', 'Entertainment', ''],
-  ['tech', 'Tech & Science', ''],
-  ['life', 'Life & Careers', ''],
-];
-
-function renderNewsAlerts() {
-  const host = $('#newsPages');
-  if (!host) return;
-  host.innerHTML = '';
-  const on = new Set(newsPrefs.alertPages || []);
-  for (const [slug, label, hint] of NEWS_SECTIONS) {
-    host.appendChild(toggleRow(label, hint, () => on.has(slug), v => {
-      if (v) on.add(slug); else on.delete(slug);
-      newsPrefs.alertPages = [...on];
-      saveNewsPrefs();
-    }));
-  }
-
-  // A keyword is the one thing allowed through whatever the sections say --
-  // your own street, your employer, a court case you are following.
-  const kr = $('#newsKeyRow');
-  kr.innerHTML = '';
-  const words = newsPrefs.keywords || [];
-  const chips = el('div', 'chips');
-  for (const w of words) {
-    const c = el('button', 'chip on', esc(w) + '<span class="x">\u2715</span>');
-    c.setAttribute('aria-label', 'Stop alerting on ' + w);
-    c.onclick = () => {
-      newsPrefs.keywords = words.filter(x => x !== w);
-      saveNewsPrefs();
-    };
-    chips.appendChild(c);
-  }
-  const add = el('button', 'chip', '+ Add a word');
-  add.onclick = () => {
-    const w = (prompt('Alert me whenever a story mentions:') || '').trim();
-    if (!w) return;
-    if (words.some(x => x.toLowerCase() === w.toLowerCase())) return;
-    newsPrefs.keywords = [...words, w].slice(0, 12);
-    saveNewsPrefs();
-  };
-  chips.appendChild(add);
-  kr.appendChild(el('div', 'sw-row', '<div><b>Always tell me about</b><small>' +
-    'A word anywhere in a story, whatever its section. Its own notification.</small></div>'));
-  kr.appendChild(chips);
-
-  const n = (newsPrefs.alertPages || []).length, k = words.length;
-  $('#newsAlertNote').textContent = !subscribed
-    ? 'Turn on notifications above and these begin.'
-    : (!n && !k)
-      ? 'Nothing is set to interrupt you. The News tab still fills up as the day goes.'
-      : 'At most ' + (newsPrefs.maxPerHour || 4) + ' an hour, and none during quiet hours.';
-}
-
 function renderAlerts() {
   renderAlertLog();
   // Following nothing is the one state where every switch on this page is
@@ -3262,7 +2939,6 @@ function renderAlerts() {
   $('[data-alerts="cricket"]').hidden = !have.has('cricket');
   if (have.has('football')) fillSw($('#swFootball'), 'football', FOOTBALL_SW);
   if (have.has('cricket')) fillSw($('#swCricket'), 'cricket', CRICKET_SW);
-  renderNewsAlerts();
   $('#digest').value = String(prefs.digestMinutes || 0);
   const sr = $('#spoilRow');
   sr.innerHTML = '';
@@ -3343,6 +3019,20 @@ async function liveSubscription(r) {
  * and is how every quiet failure gets repaired: keys rotated, record wiped, or
  * a first registration that failed while offline.
  */
+/* The news tabs were taken out, but a phone that registered with the
+   newsroom while they existed is still on its list and would go on being
+   sent headlines. Nothing in the app can reach that record any more, so it
+   is cancelled once, here, and the flag it left behind is cleared. */
+function dropOldNewsAlerts() {
+  let had = null;
+  try { had = localStorage.getItem('newsAlertPrefs'); } catch (_) { return; }
+  if (had === null) return;
+  post('/news-api/unsubscribe', { userId: uid })
+    .catch(() => {})
+    .then(() => { try { localStorage.removeItem('newsAlertPrefs'); } catch (_) {} });
+}
+dropOldNewsAlerts();
+
 async function registerPush() {
   if (!('serviceWorker' in navigator)) return false;
   if (Notification.permission !== 'granted') return false;
@@ -3352,71 +3042,7 @@ async function registerPush() {
   await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
   subscribed = true;
   tellWorker(r);
-  // The same phone, the same permission, the same worker: the news service
-  // keeps its own list of who to tell, so it is told about this phone too.
-  // It is a separate POST on purpose -- a newsroom being down must not stop
-  // the scores from registering.
-  registerNewsPush(sub).catch(() => {});
   return true;
-}
-
-/* ---------------------------- news alerts ----------------------------- */
-/* The newsroom has had everything it needs to interrupt you since the day it
-   was written -- which sections may, keywords that always may, a digest, an
-   hourly cap, quiet hours -- and nothing has ever subscribed to it but the
-   other app on this origin. This is the wire. */
-const NEWS_PREFS_KEY = 'newsAlertPrefs';
-let newsPrefs = null, newsSubscribed = false;
-
-const defaultNewsPrefs = () => ({ alertPages: [], keywords: [], maxPerHour: 4, digestMinutes: 0 });
-
-function cacheNewsPrefs() {
-  try { localStorage.setItem(NEWS_PREFS_KEY, JSON.stringify(newsPrefs)); } catch (_) {}
-}
-try {
-  const held = JSON.parse(localStorage.getItem(NEWS_PREFS_KEY) || 'null');
-  if (held && typeof held === 'object') newsPrefs = { ...defaultNewsPrefs(), ...held };
-} catch (_) {}
-if (!newsPrefs) newsPrefs = defaultNewsPrefs();
-
-async function registerNewsPush(sub) {
-  // Quiet hours are one setting, not two: whatever silences a goal silences a
-  // headline. The news service reads the same shape, so it is handed over.
-  const got = await post('/news-api/subscribe', {
-    userId: uid,
-    subscription: sub,
-    // Quiet hours are read against the phone's own clock, so the offset has
-    // to travel with them. Without it the server has no idea what time it is
-    // here and lets everything through all night.
-    prefs: { ...newsPrefs, quiet: prefs.quiet, tz: prefs.tz },
-  });
-  newsSubscribed = true;
-  if (got && got.prefs) {
-    newsPrefs = { ...newsPrefs, alertPages: got.prefs.alertPages || [], keywords: got.prefs.keywords || [],
-      maxPerHour: got.prefs.maxPerHour, digestMinutes: got.prefs.digestMinutes };
-    cacheNewsPrefs();
-  }
-  return true;
-}
-
-let newsSaveTimer = null;
-function saveNewsPrefs() {
-  cacheNewsPrefs();
-  renderNewsAlerts();
-  clearTimeout(newsSaveTimer);
-  newsSaveTimer = setTimeout(async () => {
-    try {
-      await post('/news-api/prefs', { userId: uid, prefs: { ...newsPrefs, quiet: prefs.quiet, tz: prefs.tz } });
-    } catch (_) {
-      // Not subscribed yet, or the record was lost with a disk: register
-      // again rather than drop the change on the floor.
-      try {
-        const r = await ensureSW();
-        const sub = await liveSubscription(r);
-        if (sub) await registerNewsPush(sub);
-      } catch (_) {}
-    }
-  }, 500);
 }
 
 // Repairs run in the background and must not pile up: one at a time, and not
@@ -3843,13 +3469,7 @@ function tickedClock(e, now = Date.now()) {
     ptr.style.transform = 'translateY(' + spinnerY(REST) + 'px)';
     ptr.style.opacity = '1';
     const started = Date.now();
-    // Pull to refresh means "get me what this page shows, again" -- on the
-    // news pages that is the newsroom, not the scoreboard.
-    try {
-      if (view === 'sport') await loadSportNews(true);
-      else if (view === 'news') await loadEdition(true);
-      else await loadBoard(true);
-    } catch (_) {}
+    try { await loadBoard(true); } catch (_) {}
     // A reload that comes back instantly reads as a glitch, so the spinner is
     // given long enough to be seen turning.
     const left = 450 - (Date.now() - started);
