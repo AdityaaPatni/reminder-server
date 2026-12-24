@@ -1,0 +1,28 @@
+# Fallback only. If UltraFace.xcodeproj misbehaves, regenerate it:
+#   brew install xcodegen && xcodegen generate
+name: UltraFace
+options:
+  deploymentTarget: { watchOS: "10.0" }
+  createIntermediateGroups: true
+targets:
+  UltraFace:
+    type: application
+    platform: watchOS
+    sources: [Sources, Assets.xcassets]
+    entitlements:
+      path: UltraFace.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.UltraFace.watchkitapp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKSupportsAlwaysOnDisplay: YES
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        INFOPLIST_KEY_CFBundleDisplayName: UltraFace
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Reads your heart rate, Move ring and exercise minutes so the watch face can display them."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: 4

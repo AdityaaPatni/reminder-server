@@ -43,22 +43,32 @@ reference layout — they are not live classifications.
 
 ## Build (free Apple ID)
 
-1. Xcode → File → New → Project → **watchOS → App**.
-   - Product Name: `UltraFace`
-   - Interface: SwiftUI, Language: Swift
-   - Uncheck Include Notification Scene / Complication.
-2. Delete the generated `ContentView.swift` and `*App.swift`.
-3. Drag every file from `Sources/` into the watch app target.
-4. Merge the keys from `Info.plist` here into the target's Info settings
-   (Target → Info). `NSHealthShareUsageDescription` is **required** — without
-   it the app crashes the moment it asks for Health access.
-5. Target → Signing & Capabilities:
-   - Team: your personal Apple ID.
-   - Click **+ Capability** → **HealthKit**.
-6. Select your watch as the run destination and press Run.
+The Xcode project is already generated. There is nothing to create or wire up:
+the HealthKit capability, the entitlements file, the Always-On key and the
+`NSHealthShareUsageDescription` string are all baked into the project.
+
+1. `open watch-ultra/UltraFace/UltraFace.xcodeproj`
+2. Select the **UltraFace** target → Signing & Capabilities → set **Team** to
+   your personal Apple ID. (This is the one field only you can fill in.)
+3. Change the bundle identifier if Xcode complains it is taken — anything
+   unique, e.g. `com.<yourname>.UltraFace.watchkitapp`.
+4. Pick your watch as the run destination and press **Run**.
+5. On the watch, allow the Health permission prompt when it appears.
 
 With a free Apple ID the provisioning profile expires after **7 days**; rebuild
 from Xcode to reinstall. A paid account ($99/yr) removes that.
+
+### If Xcode rejects the project file
+
+It was hand-generated on Linux and validated as a well-formed plist with no
+dangling references, but it was never opened in Xcode. If it will not load:
+
+```
+brew install xcodegen
+cd watch-ultra/UltraFace && xcodegen generate
+```
+
+That rebuilds `UltraFace.xcodeproj` from `project.yml` with identical settings.
 
 ## Make it behave like a face
 

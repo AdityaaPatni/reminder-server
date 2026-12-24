@@ -1,0 +1,172 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+
+/* Begin PBXBuildFile section */
+		411A1365477D12889F184ECF /* UltraFaceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62271B16C82DECD5A8312AFB /* UltraFaceApp.swift */; };
+		CD07CFB260B43EF715A5EA3A /* ModularFaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4FC8ADF326C8DAD2543DA23 /* ModularFaceView.swift */; };
+		5D739EE6BF19594B140B254D /* EdgeScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48190D16D48A24AB6E52425 /* EdgeScale.swift */; };
+		58B7BC9A6EB02A69A03E5485 /* MetricsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E380851D14D50521564F28 /* MetricsModel.swift */; };
+		C5A091D4A6A820C8578AEB3C /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5DDF659FB84DCDD32D4ED5C /* Theme.swift */; };
+		2C4758317D86D17D95C9C748 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 764DA643F7D0ED1D250E31CD /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		62271B16C82DECD5A8312AFB /* UltraFaceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UltraFaceApp.swift; sourceTree = "<group>"; };
+		C4FC8ADF326C8DAD2543DA23 /* ModularFaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModularFaceView.swift; sourceTree = "<group>"; };
+		F48190D16D48A24AB6E52425 /* EdgeScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeScale.swift; sourceTree = "<group>"; };
+		F9E380851D14D50521564F28 /* MetricsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricsModel.swift; sourceTree = "<group>"; };
+		C5DDF659FB84DCDD32D4ED5C /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		764DA643F7D0ED1D250E31CD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		840A3FB2571B05F6DFCE28F1 /* UltraFace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = UltraFace.entitlements; sourceTree = "<group>"; };
+		DF56A81F6C35A89FD50C8B5E /* UltraFace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UltraFace.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6FFB5CA4F2F88B1841AFA50A = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+		); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		FB9BB5E2726DA0998FA0B774 = {isa = PBXGroup; children = (
+				8B13BCADB249DBAF20C40681 /* Sources */,
+				764DA643F7D0ED1D250E31CD /* Assets.xcassets */,
+				840A3FB2571B05F6DFCE28F1 /* UltraFace.entitlements */,
+				4FA33076EAECEB132DE7726D /* Products */,
+			); sourceTree = "<group>"; };
+		8B13BCADB249DBAF20C40681 /* Sources */ = {isa = PBXGroup; children = (
+				62271B16C82DECD5A8312AFB /* UltraFaceApp.swift */,
+				C4FC8ADF326C8DAD2543DA23 /* ModularFaceView.swift */,
+				F48190D16D48A24AB6E52425 /* EdgeScale.swift */,
+				F9E380851D14D50521564F28 /* MetricsModel.swift */,
+				C5DDF659FB84DCDD32D4ED5C /* Theme.swift */,
+			); path = Sources; sourceTree = "<group>"; };
+		4FA33076EAECEB132DE7726D /* Products */ = {isa = PBXGroup; children = (
+				DF56A81F6C35A89FD50C8B5E /* UltraFace.app */,
+			); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* UltraFace */ = {isa = PBXNativeTarget; buildConfigurationList = 477DE7A21D855BA1F4EBD94D;
+			buildPhases = (
+				F6BE306E6A9E42DE559F6EDC,
+				6FFB5CA4F2F88B1841AFA50A,
+				7414EC6B391964FAEC8B0E90,
+			); buildRules = (); dependencies = (); name = UltraFace; productName = UltraFace;
+			productReference = DF56A81F6C35A89FD50C8B5E /* UltraFace.app */; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 = {isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1540; LastUpgradeCheck = 1540;
+				TargetAttributes = { 42AEFBAE01D2DFD981F7DA7D = { CreatedOnToolsVersion = 15.4; }; }; };
+			buildConfigurationList = A7492CCDE30BE8F54F16B52E; compatibilityVersion = "Xcode 14.0"; developmentRegion = en;
+			hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = FB9BB5E2726DA0998FA0B774;
+			productRefGroup = 4FA33076EAECEB132DE7726D /* Products */; projectDirPath = ""; projectRoot = "";
+			targets = ( 42AEFBAE01D2DFD981F7DA7D /* UltraFace */, ); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7414EC6B391964FAEC8B0E90 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				2C4758317D86D17D95C9C748 /* Assets.xcassets in Resources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F6BE306E6A9E42DE559F6EDC = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				411A1365477D12889F184ECF /* UltraFaceApp.swift in Sources */,
+				CD07CFB260B43EF715A5EA3A /* ModularFaceView.swift in Sources */,
+				5D739EE6BF19594B140B254D /* EdgeScale.swift in Sources */,
+				58B7BC9A6EB02A69A03E5485 /* MetricsModel.swift in Sources */,
+				C5A091D4A6A820C8578AEB3C /* Theme.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4D1CFBE2FC3D384A68A96AA6 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SDKROOT = watchos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			}; name = Debug; };
+		6043B6B066DDD9A935118DBF /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SDKROOT = watchos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			}; name = Release; };
+		C55EB4388726D8526E972015 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = UltraFace.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = UltraFace;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your heart rate, Move ring and exercise minutes so the watch face can display them.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKSupportsAlwaysOnDisplay = YES;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.UltraFace.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			}; name = Debug; };
+		7B6113DD6B222A4782D1BA33 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = UltraFace.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = UltraFace;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your heart rate, Move ring and exercise minutes so the watch face can display them.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKSupportsAlwaysOnDisplay = YES;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.UltraFace.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			}; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A7492CCDE30BE8F54F16B52E = {isa = XCConfigurationList; buildConfigurations = (
+				4D1CFBE2FC3D384A68A96AA6 /* Debug */,
+				6043B6B066DDD9A935118DBF /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		477DE7A21D855BA1F4EBD94D = {isa = XCConfigurationList; buildConfigurations = (
+				C55EB4388726D8526E972015 /* Debug */,
+				7B6113DD6B222A4782D1BA33 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
