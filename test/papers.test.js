@@ -1,13 +1,14 @@
 'use strict';
-/* The two papers the owner asked for by name: Dainik Bhaskar in Hindi, and
-   the Times of India.
+/* The two papers the owner asked for by name: Dainik Bhaskar and the Times
+   of India, both in English, which is the language he wants the app in.
 
-   Neither was reachable before. Bhaskar's Hindi site and the Times both
-   publish public RSS; the Times' Indore feed is real but is not on its own
-   published index, and Bhaskar writes the city's name in Hindi, which the
-   city filter could not read. What is NOT here is the e-paper -- the scanned
-   printed pages are a paid product behind a login, and this app has never
-   fetched them (see epaper.js).
+   Bhaskar is read through bhaskarenglish.in, the paper's own English
+   edition. Its Hindi site carries perhaps three times as much, Indore's own
+   reporting included, and was wired up and then taken out again: a Hindi
+   headline in an English app is no use to its reader. The Times' Indore feed
+   is real but is not on its own published index. What is NOT here is the
+   e-paper -- the scanned printed pages are a paid product behind a login,
+   and this app has never fetched them (see epaper.js).
 
    The feeds are served from a fixture on this machine, so these say what the
    code does with a paper's copy, not whether a newsroom is up today. */
@@ -52,7 +53,6 @@ before(async () => {
   // Every newsroom points at the fixture. Set before news.js is required:
   // it reads these once, at load.
   process.env.NEWS_BE_BASE = base;
-  process.env.NEWS_DB_BASE = base;
   process.env.NEWS_TOI_BASE = base;
   process.env.NEWS_GN_BASE = base;
   process.env.NEWS_FPJ_URL = base + '/fpj.rss';
@@ -86,44 +86,43 @@ async function edition() {
 const itemsOn = (ed, slug) => ((ed.pages || []).find(p => p.slug === slug) || {}).items || [];
 const allItems = ed => (ed.pages || []).flatMap(p => p.items || []);
 
-test('a Hindi story about Indore reaches the city page', async () => {
-  feeds['category-1739'] = rss('मध्य प्रदेश | दैनिक भास्कर', [{
-    title: 'इंदौर में बड़ा खेल; रजिस्ट्री 2002 की:स्टाम्प 2024 का',
+test('a Bhaskar story about Indore reaches the city page', async () => {
+  feeds['category-16344'] = rss('Madhya Pradesh | Bhaskar English', [{
+    title: 'Registry of 2002, stamp of 2024:Big racket surfaces in Indore',
     link: 'https://example.test/local/mp/indore/news/indore-registry-stamp',
     pub: nowIst(), image: 'https://img.test/a.jpg',
   }]);
   const ed = await edition();
   const city = itemsOn(ed, 'indore');
-  assert.equal(city.length, 1, 'the Hindi city story is on the city page');
-  assert.equal(city[0].publisher, 'दैनिक भास्कर', 'credited to the paper that wrote it');
-  // Bhaskar splits a headline from its deck with a colon in Hindi exactly as
-  // it does in English, so the deck is not left glued to the headline.
-  assert.equal(city[0].headline, 'इंदौर में बड़ा खेल; रजिस्ट्री 2002 की');
-  assert.equal(city[0].deck, 'स्टाम्प 2024 का');
+  assert.equal(city.length, 1, 'the city story is on the city page');
+  assert.equal(city[0].publisher, 'Bhaskar English', 'credited to the paper that wrote it');
+  // Bhaskar files a headline and its deck as one string split by a colon.
+  assert.equal(city[0].headline, 'Registry of 2002, stamp of 2024');
+  assert.equal(city[0].deck, 'Big racket surfaces in Indore');
   assert.equal(city[0].image, 'https://img.test/a.jpg');
 });
 
-test('a Hindi story that names Indore only in Hindi still reaches the city page', async () => {
-  // The link says Madhya Pradesh, not Indore. Before, the city filter read
-  // the URL and the Latin word only, so this story was never the city's.
-  feeds['category-1739'] = rss('मध्य प्रदेश | दैनिक भास्कर', [{
-    title: 'इंदौर में कम बारिश से गिरा जलस्तर',
-    link: 'https://example.test/local/mp/news/water-level',
-    pub: nowIst(),
-  }]);
-  const ed = await edition();
-  assert.equal(itemsOn(ed, 'indore').length, 1);
-});
-
-test("a Hindi story about another city is the state's, not the city's", async () => {
-  feeds['category-1739'] = rss('मध्य प्रदेश | दैनिक भास्कर', [{
-    title: 'जबलपुर में EOW की रेड',
+test("a story about another city is the state's, not the city's", async () => {
+  feeds['category-16344'] = rss('Madhya Pradesh', [{
+    title: 'EOW raids health officer in Jabalpur',
     link: 'https://example.test/local/mp/jabalpur/news/eow-raid',
     pub: nowIst(),
   }]);
   const ed = await edition();
   assert.equal(itemsOn(ed, 'indore').length, 0, 'Jabalpur is not Indore');
   assert.equal(itemsOn(ed, 'mp').length, 1);
+});
+
+test('no newsroom is read in a language the app is not written in', async () => {
+  // He asked for the app in English. Bhaskar's Hindi site was wired up for a
+  // day and taken out again; this is what stops it coming back by accident.
+  delete require.cache[require.resolve('../backend/news.js')];
+  const { SOURCES } = require('../backend/news.js');
+  for (const src of SOURCES) {
+    const where = src.url || '';
+    assert.ok(!/\/\/(www\.)?bhaskar\.com/.test(where),
+      src.key + ' reads the Hindi site: ' + where);
+  }
 });
 
 test("the Times of India's Indore desk lands on the city page", async () => {
@@ -153,48 +152,30 @@ test('a Times headline with a colon in it is not cut in half', async () => {
   assert.equal(itemsOn(ed, 'indore')[0].headline, 'Indore: Three held for betting racket');
 });
 
-test('all three papers are read, and each keeps its own name', async () => {
+test('every paper is read, and each keeps its own name', async () => {
   const when = nowIst();
   feeds['category-16344'] = rss('Madhya Pradesh', [{
     title: 'Indore bypass work begins', link: 'https://example.test/mp/indore/bypass', pub: when }]);
-  feeds['category-1739'] = rss('मध्य प्रदेश', [{
-    title: 'इंदौर में सड़क का काम शुरू', link: 'https://example.test/local/mp/indore/road', pub: when }]);
   feeds['9644624'] = rss('Indore News', [{
     title: 'Road work starts on Indore bypass today', link: 'https://example.test/city/indore/road-work', pub: when }]);
   const ed = await edition();
   const pubs = new Set(itemsOn(ed, 'indore').map(i => i.publisher));
-  assert.ok(pubs.has('Bhaskar English'), 'Bhaskar English');
-  assert.ok(pubs.has('दैनिक भास्कर'), 'Dainik Bhaskar in Hindi');
+  assert.ok(pubs.has('Bhaskar English'), 'Dainik Bhaskar, in its English edition');
   assert.ok(pubs.has('Times of India'), 'the Times of India');
-});
-
-test('a Hindi headline cannot be mistaken for an English one and dropped', async () => {
-  // The duplicate check reduces a headline to its long Latin words. A Hindi
-  // headline reduces to nothing at all, and two nothings must not look like
-  // the same story -- that would leave one Hindi item standing out of ten.
-  const when = nowIst();
-  feeds['category-1739'] = rss('मध्य प्रदेश', [
-    { title: 'इंदौर में बारिश', link: 'https://example.test/local/mp/indore/rain', pub: when },
-    { title: 'इंदौर में ट्रैफिक', link: 'https://example.test/local/mp/indore/traffic', pub: when },
-    { title: 'इंदौर में चुनाव', link: 'https://example.test/local/mp/indore/poll', pub: when },
-  ]);
-  const ed = await edition();
-  assert.equal(itemsOn(ed, 'indore').length, 3, 'all three survive');
 });
 
 test('yesterday is not printed in today paper', async () => {
   const old = new Date(Date.now() - 36 * 3600 * 1000).toUTCString().replace('GMT', '+0000');
-  feeds['category-1739'] = rss('मध्य प्रदेश', [
-    { title: 'इंदौर में पुरानी खबर', link: 'https://example.test/local/mp/indore/old', pub: old },
-    { title: 'इंदौर में आज की खबर', link: 'https://example.test/local/mp/indore/new', pub: nowIst() },
+  feeds['category-16344'] = rss('Madhya Pradesh', [
+    { title: 'Yesterday in Indore', link: 'https://example.test/local/mp/indore/old', pub: old },
+    { title: 'Today in Indore', link: 'https://example.test/local/mp/indore/new', pub: nowIst() },
   ]);
   const ed = await edition();
-  const heads = itemsOn(ed, 'indore').map(i => i.headline);
-  assert.deepEqual(heads, ['इंदौर में आज की खबर']);
+  assert.deepEqual(itemsOn(ed, 'indore').map(i => i.headline), ['Today in Indore']);
 });
 
 test('a paper that is down does not empty the others', async () => {
-  // Only the Times answers; Bhaskar's two feeds 404 from the fixture.
+  // Only the Times answers; Bhaskar's feeds 404 from the fixture.
   feeds['9644624'] = rss('Indore News', [{
     title: 'The Times filed this one', link: 'https://example.test/city/indore/filed', pub: new Date().toISOString() }]);
   const ed = await edition();
@@ -215,8 +196,8 @@ test('the e-paper is never fetched', async () => {
 
 test('every story carries a link back to whoever wrote it', async () => {
   const when = nowIst();
-  feeds['category-1739'] = rss('मध्य प्रदेश', [{
-    title: 'इंदौर में खबर', link: 'https://example.test/local/mp/indore/a', pub: when }]);
+  feeds['category-16344'] = rss('Madhya Pradesh', [{
+    title: 'A Bhaskar story', link: 'https://example.test/local/mp/indore/a', pub: when }]);
   feeds['9644624'] = rss('Indore News', [{
     title: 'A Times story', link: 'https://example.test/city/indore/b', pub: new Date().toISOString() }]);
   const ed = await edition();
@@ -261,16 +242,16 @@ const story = (title, slug, when) => ({ title, link: 'https://example.test/local
 
 test('a new Indore story reaches a phone that asked for Indore', async () => {
   const when = nowIst();
-  feeds['category-1739'] = rss('मध्य प्रदेश', [story('इंदौर में पहली खबर', 'first', when)]);
+  feeds['category-16344'] = rss('Madhya Pradesh', [story('First Indore story', 'first', when)]);
   const { svc, sent } = await alertsFor({ alertPages: ['indore'], maxPerHour: 10, digestMinutes: 0 });
-  feeds['category-1739'] = rss('मध्य प्रदेश', [
-    story('इंदौर में दूसरी खबर', 'second', when),
-    story('इंदौर में पहली खबर', 'first', when),
+  feeds['category-16344'] = rss('Madhya Pradesh', [
+    story('Second Indore story', 'second', when),
+    story('First Indore story', 'first', when),
   ]);
   await pollAgain(svc, sent);
   assert.equal(sent.length, 1, 'one notification for the one new story');
   assert.equal(sent[0].kind, 'news');
-  assert.ok(sent[0].body.includes('इंदौर में दूसरी खबर'), 'carrying the headline');
+  assert.ok(sent[0].body.includes('Second Indore story'), 'carrying the headline');
   // The server sends both: its own reader path, for the app that has a
   // reader, and the paper's URL, for the one that does not.
   assert.ok(/^https?:\/\//.test(sent[0].link), 'and a link to the paper, got ' + sent[0].link);
@@ -278,12 +259,12 @@ test('a new Indore story reaches a phone that asked for Indore', async () => {
 
 test('a section you did not ask for stays quiet', async () => {
   const when = nowIst();
-  feeds['category-1061'] = rss('देश', [{ title: 'पहली राष्ट्रीय खबर',
+  feeds['category-16329'] = rss('Nation', [{ title: 'First national story',
     link: 'https://example.test/national/news/one', pub: when }]);
   const { svc, sent } = await alertsFor({ alertPages: ['indore'], maxPerHour: 10 });
-  feeds['category-1061'] = rss('देश', [
-    { title: 'नई राष्ट्रीय खबर', link: 'https://example.test/national/news/two', pub: when },
-    { title: 'पहली राष्ट्रीय खबर', link: 'https://example.test/national/news/one', pub: when },
+  feeds['category-16329'] = rss('Nation', [
+    { title: 'A new national story', link: 'https://example.test/national/news/two', pub: when },
+    { title: 'First national story', link: 'https://example.test/national/news/one', pub: when },
   ]);
   await pollAgain(svc, sent);
   assert.deepEqual(sent, [], 'the Nation page was not asked for, so it does not interrupt');
@@ -291,10 +272,10 @@ test('a section you did not ask for stays quiet', async () => {
 
 test('a keyword gets through whatever the sections say', async () => {
   const when = nowIst();
-  feeds['category-1061'] = rss('देश', [{ title: 'Something else',
+  feeds['category-16329'] = rss('Nation', [{ title: 'Something else',
     link: 'https://example.test/national/news/a', pub: when }]);
   const { svc, sent } = await alertsFor({ alertPages: [], keywords: ['Vijayvargiya'], maxPerHour: 10 });
-  feeds['category-1061'] = rss('देश', [
+  feeds['category-16329'] = rss('Nation', [
     { title: 'Kailash Vijayvargiya on the bypass', link: 'https://example.test/national/news/b', pub: when },
     { title: 'Something else', link: 'https://example.test/national/news/a', pub: when },
   ]);
@@ -305,12 +286,12 @@ test('a keyword gets through whatever the sections say', async () => {
 
 test('the hourly cap is honoured', async () => {
   const when = nowIst();
-  feeds['category-1739'] = rss('मध्य प्रदेश', [story('इंदौर शुरू', 'seed', when)]);
+  feeds['category-16344'] = rss('Madhya Pradesh', [story('Indore seed', 'seed', when)]);
   const { svc, sent } = await alertsFor({ alertPages: ['indore'], maxPerHour: 2, digestMinutes: 0 });
-  feeds['category-1739'] = rss('मध्य प्रदेश', [
-    story('इंदौर एक', 'a', when), story('इंदौर दो', 'b', when),
-    story('इंदौर तीन', 'c', when), story('इंदौर चार', 'd', when),
-    story('इंदौर शुरू', 'seed', when),
+  feeds['category-16344'] = rss('Madhya Pradesh', [
+    story('Indore one', 'a', when), story('Indore two', 'b', when),
+    story('Indore three', 'c', when), story('Indore four', 'd', when),
+    story('Indore seed', 'seed', when),
   ]);
   await pollAgain(svc, sent);
   assert.ok(sent.length <= 2, 'at most two in an hour, got ' + sent.length);
@@ -319,7 +300,7 @@ test('the hourly cap is honoured', async () => {
 test('nothing arrives during quiet hours', async () => {
   const when = nowIst();
   const hour = new Date().getHours();
-  feeds['category-1739'] = rss('मध्य प्रदेश', [story('इंदौर शुरू', 'seed', when)]);
+  feeds['category-16344'] = rss('Madhya Pradesh', [story('Indore seed', 'seed', when)]);
   const { svc, sent } = await alertsFor({
     alertPages: ['indore'], maxPerHour: 10,
     // Quiet hours are read against the phone's clock, so the phone's offset
@@ -328,8 +309,8 @@ test('nothing arrives during quiet hours', async () => {
     // A window that certainly contains the moment this test runs.
     quiet: { on: true, from: (hour + 23) % 24, to: (hour + 2) % 24 },
   });
-  feeds['category-1739'] = rss('मध्य प्रदेश', [
-    story('इंदौर नई खबर', 'new', when), story('इंदौर शुरू', 'seed', when),
+  feeds['category-16344'] = rss('Madhya Pradesh', [
+    story('A new Indore story', 'new', when), story('Indore seed', 'seed', when),
   ]);
   await pollAgain(svc, sent);
   assert.deepEqual(sent, [], 'a headline does not wake you at night');
@@ -337,8 +318,8 @@ test('nothing arrives during quiet hours', async () => {
 
 test('what was already on the page before you subscribed is not news to you', async () => {
   const when = nowIst();
-  feeds['category-1739'] = rss('मध्य प्रदेश', [
-    story('इंदौर पुरानी', 'x', when), story('इंदौर और पुरानी', 'y', when),
+  feeds['category-16344'] = rss('Madhya Pradesh', [
+    story('Already published', 'x', when), story('Also already published', 'y', when),
   ]);
   const { sent } = await alertsFor({ alertPages: ['indore'], maxPerHour: 10 });
   assert.deepEqual(sent, [], 'the first poll is a silent catch-up, not twelve banners');

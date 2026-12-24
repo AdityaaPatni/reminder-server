@@ -1909,11 +1909,11 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     cityFeed = { day: '2026-12-23', pretty: 'Wednesday, 23 December 2026', pages: [
       { n: 1, slug: 'front', title: 'Front Page', count: 1, items: [{
         id: 'a1',
-        title: '28 करोड़ की लागत से बनेगी सड़क:इंदौर में सफर आसान होगा',
-        headline: '28 करोड़ की लागत से बनेगी सड़क',
-        deck: 'इंदौर में सफर आसान होगा',
-        link: 'https://www.bhaskar.com/local/mp/indore/news/road',
-        at: Date.now() - 600000, publisher: 'दैनिक भास्कर', image: '',
+        title: 'Rs 28 crore for a 2.5km road:Bypass to Light House gets easier',
+        headline: 'Rs 28 crore for a 2.5km road',
+        deck: 'Bypass to Light House gets easier',
+        link: 'https://www.bhaskarenglish.in/local/mp/indore/news/road',
+        at: Date.now() - 600000, publisher: 'Bhaskar English', image: '',
       }] },
     ] };
     await seed(page, { leagues: ['soccer/eng.1'] });
@@ -1921,19 +1921,19 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await toNews(page);
     await page.waitForSelector('.art, .lede');
     const head = (await page.locator('.art h3, .lede h3').first().textContent()).trim();
-    assert.equal(head, '28 करोड़ की लागत से बनेगी सड़क');
+    assert.equal(head, 'Rs 28 crore for a 2.5km road');
     assert.ok(!head.includes(':'), 'the deck is not welded to the headline');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
 
-  test('a story credits the paper that wrote it, in that paper own name', async () => {
+  test('a story credits the paper that wrote it', async () => {
     const { ctx, page, errors } = await open();
     cityFeed = { day: '2026-12-23', pretty: 'Wednesday, 23 December 2026', pages: [
       { n: 1, slug: 'front', title: 'Front Page', count: 2, items: [
-        { id: 'a1', title: 'A Hindi story', headline: 'A Hindi story', deck: '',
-          link: 'https://www.bhaskar.com/x', at: Date.now() - 60000,
-          publisher: 'दैनिक भास्कर', image: '' },
+        { id: 'a1', title: 'A Bhaskar story', headline: 'A Bhaskar story', deck: '',
+          link: 'https://www.bhaskarenglish.in/x', at: Date.now() - 60000,
+          publisher: 'Bhaskar English', image: '' },
         { id: 'a2', title: 'A Times story', headline: 'A Times story', deck: '',
           link: 'https://timesofindia.indiatimes.com/y', at: Date.now() - 120000,
           publisher: 'Times of India', image: '' },
@@ -1944,7 +1944,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await toNews(page);
     await page.waitForSelector('.art, .lede');
     assert.deepEqual(await page.locator('.byl b').allTextContents(),
-      ['दैनिक भास्कर', 'Times of India']);
+      ['Bhaskar English', 'Times of India']);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

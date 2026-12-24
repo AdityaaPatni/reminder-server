@@ -1160,7 +1160,7 @@ function setView(v) {
   $('#foot').textContent = v === 'sport'
     ? 'Stories from ESPN. Each one opens at ESPN.'
     : v === 'news'
-      ? 'Stories from Dainik Bhaskar, the Times of India, the Free Press Journal and Google News. Each one opens at the paper that wrote it.'
+      ? 'Stories in English from Dainik Bhaskar, the Times of India, the Free Press Journal and Google News. Each one opens at the paper that wrote it.'
       : 'Scores from ESPN. Checked every 8 seconds while a match you follow is live.';
   $('#ctitle').textContent = $('#title').textContent;
   $('#sportSeg').hidden = v !== 'scores' || followedSports().size < 2;

@@ -39,21 +39,23 @@ const BE_BASE = (process.env.NEWS_BE_BASE || 'https://www.bhaskarenglish.in').re
 const GN_BASE = (process.env.NEWS_GN_BASE || 'https://news.google.com').replace(/\/+$/, '');
 const FPJ_URL = process.env.NEWS_FPJ_URL || 'https://www.freepressjournal.in/stories.rss?section=indore';
 
-// Dainik Bhaskar's own Hindi edition and the Times of India, both asked for
-// by name. Each publishes public RSS; neither needs a key, and neither is the
-// e-paper, which is a paid product and stays where the subscription is (see
-// epaper.js). The Bhaskar feed index is at bhaskar.com/rss; the Times of
-// India's Indore feed is NOT on its published index at /rss.cms -- that page
-// lists thirty-odd cities and omits this one -- but the feed is there and
-// public, and answers with the city desk's own copy.
-const DB_BASE = (process.env.NEWS_DB_BASE || 'https://www.bhaskar.com').replace(/\/+$/, '');
+// The Times of India, asked for by name. Dainik Bhaskar was asked for too,
+// and is already here: bhaskarenglish.in is the paper's own English edition,
+// which is the one this app reads. Bhaskar's Hindi site carries perhaps three
+// times as much, Indore's own reporting included, but this app is in English
+// and a Hindi headline in it is no use to its reader.
+//
+// Neither is the e-paper. The scanned printed pages are a paid product and
+// stay where the subscription is; see epaper.js.
+//
+// The Times of India's Indore feed is NOT on its published index at /rss.cms
+// -- that page lists fifty-odd feeds for thirty cities and omits this one --
+// but the feed is there and public, and answers with the city desk's copy.
 const TOI_BASE = (process.env.NEWS_TOI_BASE || 'https://timesofindia.indiatimes.com').replace(/\/+$/, '');
 
 const BE = id => `${BE_BASE}/rss-v1--category-${id}.xml`;
-const DB = id => `${DB_BASE}/rss-v1--category-${id}.xml`;
 const TOI = id => `${TOI_BASE}/rssfeeds/${id}.cms`;
 
-const BHASKAR_HINDI = 'दैनिक भास्कर';
 const TOI_NAME = 'Times of India';
 
 /**
@@ -75,25 +77,19 @@ const SOURCES = [
   { key: 'delhi',         id: '16350', label: 'New Delhi' },
   { key: 'maharashtra',   id: '16355', label: 'Maharashtra' },
 
-  /* Dainik Bhaskar, in Hindi. The state feed is where Indore's own reporting
-     arrives -- about one story in six of it on an ordinary day -- so it is
-     read for cities the way the English one is. Bhaskar writes a headline and
-     its deck as one string split by a colon in Hindi exactly as in English,
-     so the splitter is left on. */
-  { key: 'db-mp',     url: DB('1739'), label: 'Madhya Pradesh', publisher: BHASKAR_HINDI, cities: true },
-  { key: 'db-nation', url: DB('1061'), label: 'Nation',         publisher: BHASKAR_HINDI },
-  { key: 'db-world',  url: DB('1125'), label: 'World',          publisher: BHASKAR_HINDI },
-  { key: 'db-biz',    url: DB('1051'), label: 'Business',       publisher: BHASKAR_HINDI },
-  { key: 'db-sport',  url: DB('1053'), label: 'Sport',          publisher: BHASKAR_HINDI },
-  { key: 'db-film',   url: DB('3998'), label: 'Entertainment',  publisher: BHASKAR_HINDI },
-
   /* The Times of India. Its headlines are written whole, with the summary in
      the description, so there is no colon to split on. */
-  { key: 'toi-indore', url: TOI('9644624'),     label: 'Indore',   publisher: TOI_NAME, deckSplit: false },
-  { key: 'toi-india',  url: TOI('-2128936835'), label: 'Nation',   publisher: TOI_NAME, deckSplit: false },
-  { key: 'toi-world',  url: TOI('296589292'),   label: 'World',    publisher: TOI_NAME, deckSplit: false },
-  { key: 'toi-biz',    url: TOI('1898055'),     label: 'Business', publisher: TOI_NAME, deckSplit: false },
-  { key: 'toi-sport',  url: TOI('4719148'),     label: 'Sport',    publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-indore',  url: TOI('9644624'),     label: 'Indore',        publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-india',   url: TOI('-2128936835'), label: 'Nation',        publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-world',   url: TOI('296589292'),   label: 'World',         publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-biz',     url: TOI('1898055'),     label: 'Business',      publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-sport',   url: TOI('4719148'),     label: 'Sport',         publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-cricket', url: TOI('54829575'),    label: 'Cricket',       publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-tech',    url: TOI('66949542'),    label: 'Tech',          publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-sci',     url: TOI('-2128672765'), label: 'Science',       publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-ent',     url: TOI('1081479906'),  label: 'Entertainment', publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-life',    url: TOI('2886704'),     label: 'Life',          publisher: TOI_NAME, deckSplit: false },
+  { key: 'toi-edu',     url: TOI('913168846'),   label: 'Education',     publisher: TOI_NAME, deckSplit: false },
 ];
 const SOURCE_BY_KEY = new Map(SOURCES.map(s => [s.key, s]));
 
@@ -130,15 +126,15 @@ const wirePublisherOk = p => {
  */
 const PAGES = [
   { slug: 'front',         title: 'Front Page',     kicker: 'Indore Daily' },
-  { slug: 'indore',        title: 'Indore',         kicker: 'The City',        from: ['mp', 'google', 'fpj', 'toi-indore', 'db-mp'], filter: 'indore' },
-  { slug: 'mp',            title: 'Madhya Pradesh', kicker: 'The State',       from: ['mp', 'db-mp'] },
-  { slug: 'nation',        title: 'Nation',         kicker: 'India',           from: ['nation', 'toi-india', 'db-nation'] },
-  { slug: 'world',         title: 'World',          kicker: 'International',   from: ['world', 'toi-world', 'db-world'] },
-  { slug: 'business',      title: 'Business',       kicker: 'Money & Markets', from: ['business', 'toi-biz', 'db-biz'] },
-  { slug: 'sport',         title: 'Sport',          kicker: 'Cricket & More',  from: ['cricket', 'toi-sport', 'db-sport'] },
-  { slug: 'entertainment', title: 'Entertainment',  kicker: 'Screen & Stage',  from: ['entertainment', 'db-film'] },
-  { slug: 'tech',          title: 'Tech & Science', kicker: 'Innovation',      from: ['tech'] },
-  { slug: 'life',          title: 'Life & Careers', kicker: 'Living',          from: ['lifestyle', 'career', 'originals'] },
+  { slug: 'indore',        title: 'Indore',         kicker: 'The City',        from: ['mp', 'google', 'fpj', 'toi-indore'], filter: 'indore' },
+  { slug: 'mp',            title: 'Madhya Pradesh', kicker: 'The State',       from: ['mp'] },
+  { slug: 'nation',        title: 'Nation',         kicker: 'India',           from: ['nation', 'toi-india'] },
+  { slug: 'world',         title: 'World',          kicker: 'International',   from: ['world', 'toi-world'] },
+  { slug: 'business',      title: 'Business',       kicker: 'Money & Markets', from: ['business', 'toi-biz'] },
+  { slug: 'sport',         title: 'Sport',          kicker: 'Cricket & More',  from: ['cricket', 'toi-sport', 'toi-cricket'] },
+  { slug: 'entertainment', title: 'Entertainment',  kicker: 'Screen & Stage',  from: ['entertainment', 'toi-ent'] },
+  { slug: 'tech',          title: 'Tech & Science', kicker: 'Innovation',      from: ['tech', 'toi-tech', 'toi-sci'] },
+  { slug: 'life',          title: 'Life & Careers', kicker: 'Living',          from: ['lifestyle', 'career', 'originals', 'toi-life', 'toi-edu'] },
 ];
 
 const DEFAULT_PREFS = {
@@ -373,12 +369,8 @@ async function refreshAll(maxAgeMs = CACHE_MS) {
 
 /* ------------------------------------------------------------ edition --- */
 
-// Bhaskar writes the city's name in Hindi, so a Hindi story about Indore
-// whose link happens not to carry /indore/ would otherwise never reach the
-// city page.
 const isIndore = i => i.city === 'indore' ||
-  /\bindore\b/i.test(i.title + ' ' + i.link) ||
-  /इंदौर/.test(i.title + ' ' + (i.deck || ''));
+  /\bindore\b/i.test(i.title + ' ' + i.link);
 
 /**
  * Strip a story down to something two papers' wordings can be compared on: the
