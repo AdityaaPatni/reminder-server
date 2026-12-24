@@ -78,7 +78,8 @@ final class MetricsModel: ObservableObject {
     private func observeHeartRate() {
         guard let type = HKObjectType.quantityType(forIdentifier: .heartRate) else { return }
         let unit = HKUnit.count().unitDivided(by: .minute())
-        let handler: (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, Error?) -> Void = {
+        // @Sendable: HealthKit delivers these off the main actor.
+        let handler: @Sendable (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, Error?) -> Void = {
             [weak self] _, samples, _, _, _ in
             guard let s = (samples as? [HKQuantitySample])?.last else { return }
             let bpm = Int(s.quantity.doubleValue(for: unit).rounded())
