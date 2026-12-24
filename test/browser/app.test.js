@@ -1899,4 +1899,69 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  test('a paper headline is printed without its deck welded on the end', async () => {
+    // Bhaskar files a headline and its deck as one string split by a colon,
+    // and the edition separates them. The page used to print the unsplit
+    // original, so the deck appeared twice: once run into the headline, once
+    // underneath it.
+    const { ctx, page, errors } = await open();
+    cityFeed = { day: '2026-12-23', pretty: 'Wednesday, 23 December 2026', pages: [
+      { n: 1, slug: 'front', title: 'Front Page', count: 1, items: [{
+        id: 'a1',
+        title: '28 करोड़ की लागत से बनेगी सड़क:इंदौर में सफर आसान होगा',
+        headline: '28 करोड़ की लागत से बनेगी सड़क',
+        deck: 'इंदौर में सफर आसान होगा',
+        link: 'https://www.bhaskar.com/local/mp/indore/news/road',
+        at: Date.now() - 600000, publisher: 'दैनिक भास्कर', image: '',
+      }] },
+    ] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toNews(page);
+    await page.waitForSelector('.art, .lede');
+    const head = (await page.locator('.art h3, .lede h3').first().textContent()).trim();
+    assert.equal(head, '28 करोड़ की लागत से बनेगी सड़क');
+    assert.ok(!head.includes(':'), 'the deck is not welded to the headline');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a story credits the paper that wrote it, in that paper own name', async () => {
+    const { ctx, page, errors } = await open();
+    cityFeed = { day: '2026-12-23', pretty: 'Wednesday, 23 December 2026', pages: [
+      { n: 1, slug: 'front', title: 'Front Page', count: 2, items: [
+        { id: 'a1', title: 'A Hindi story', headline: 'A Hindi story', deck: '',
+          link: 'https://www.bhaskar.com/x', at: Date.now() - 60000,
+          publisher: 'दैनिक भास्कर', image: '' },
+        { id: 'a2', title: 'A Times story', headline: 'A Times story', deck: '',
+          link: 'https://timesofindia.indiatimes.com/y', at: Date.now() - 120000,
+          publisher: 'Times of India', image: '' },
+      ] },
+    ] };
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await toNews(page);
+    await page.waitForSelector('.art, .lede');
+    assert.deepEqual(await page.locator('.byl b').allTextContents(),
+      ['दैनिक भास्कर', 'Times of India']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the news alert panel offers a section and remembers it', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.click('.tabbar button[data-view="alerts"]');
+    await page.waitForSelector('#newsAlertPanel');
+    const rows = page.locator('#newsPages .sw-row');
+    assert.ok(await rows.count() >= 5, 'the sections are offered');
+    await rows.nth(0).locator('.sw').click();
+    await page.waitForTimeout(200);
+    const held = await page.evaluate(() => JSON.parse(localStorage.getItem('newsAlertPrefs') || '{}'));
+    assert.deepEqual(held.alertPages, ['indore'], 'the choice is written down');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
 });

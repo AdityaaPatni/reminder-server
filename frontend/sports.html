@@ -800,6 +800,15 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         </div>
       </div>
 
+      <div class="panel" id="newsAlertPanel">
+        <h2>News alerts</h2>
+        <p class="sub">Which sections may interrupt you. Everything else still
+          arrives in the News tab, quietly, where you can go and find it.</p>
+        <div id="newsPages"></div>
+        <div id="newsKeyRow"></div>
+        <p class="note" id="newsAlertNote"></p>
+      </div>
+
       <div class="panel" data-alerts="football" hidden>
         <h2>Football</h2>
         <p class="sub">Each one is its own notification.</p>
@@ -1151,7 +1160,7 @@ function setView(v) {
   $('#foot').textContent = v === 'sport'
     ? 'Stories from ESPN. Each one opens at ESPN.'
     : v === 'news'
-      ? 'Stories from Bhaskar English, the Free Press Journal and Google News. Each one opens at the paper that wrote it.'
+      ? 'Stories from Dainik Bhaskar, the Times of India, the Free Press Journal and Google News. Each one opens at the paper that wrote it.'
       : 'Scores from ESPN. Checked every 8 seconds while a match you follow is live.';
   $('#ctitle').textContent = $('#title').textContent;
   $('#sportSeg').hidden = v !== 'scores' || followedSports().size < 2;
@@ -1330,7 +1339,11 @@ function paintEdition() {
 
   const page = pages.find(p => p.slug === newsSection);
   const list = ((page || {}).items || []).map(x => ({
-    headline: x.title,
+    // The paper writes a headline and its deck as one string split by a
+    // colon, and the edition has already separated them. `title` is the
+    // unsplit original, and using it printed the deck twice: once welded to
+    // the end of the headline, once underneath.
+    headline: x.headline || x.title,
     deck: x.deck || x.brief || '',
     image: x.image || '',
     link: x.link,
@@ -1360,7 +1373,7 @@ function syncHeaderSub() {
     // What a reader wants to know on a page of stories is how old it is,
     // not whether push is switched on.
     const at = view === 'sport' ? sportNewsAt : editionAt;
-    const src = view === 'sport' ? 'ESPN' : 'Bhaskar, FPJ and Google News';
+    const src = view === 'sport' ? 'ESPN' : 'Bhaskar, the Times of India and more';
     h.innerHTML = at ? esc('Updated ' + timeOf(at)) + '<span class="dotsep"></span>' + esc(src) : esc(src);
     return;
   }
@@ -3173,6 +3186,70 @@ function fillSw(host, sport, defs) {
   host.innerHTML = '';
   defs.forEach(([k, label, hint]) => host.appendChild(swRow(sport, k, label, hint)));
 }
+/* The sections, as the edition itself names them. Asked for rather than
+   hard-coded: the paper decides what it prints, and a section with nothing in
+   it today is still a section you may want tomorrow. */
+const NEWS_SECTIONS = [
+  ['indore', 'Indore', 'The city desk: Bhaskar, the Times of India and the Free Press Journal'],
+  ['mp', 'Madhya Pradesh', 'The state'],
+  ['nation', 'Nation', 'India'],
+  ['world', 'World', ''],
+  ['business', 'Business', 'Money and markets'],
+  ['sport', 'Sport', 'Written up, not the scores — those have their own alerts'],
+  ['entertainment', 'Entertainment', ''],
+  ['tech', 'Tech & Science', ''],
+  ['life', 'Life & Careers', ''],
+];
+
+function renderNewsAlerts() {
+  const host = $('#newsPages');
+  if (!host) return;
+  host.innerHTML = '';
+  const on = new Set(newsPrefs.alertPages || []);
+  for (const [slug, label, hint] of NEWS_SECTIONS) {
+    host.appendChild(toggleRow(label, hint, () => on.has(slug), v => {
+      if (v) on.add(slug); else on.delete(slug);
+      newsPrefs.alertPages = [...on];
+      saveNewsPrefs();
+    }));
+  }
+
+  // A keyword is the one thing allowed through whatever the sections say --
+  // your own street, your employer, a court case you are following.
+  const kr = $('#newsKeyRow');
+  kr.innerHTML = '';
+  const words = newsPrefs.keywords || [];
+  const chips = el('div', 'chips');
+  for (const w of words) {
+    const c = el('button', 'chip on', esc(w) + '<span class="x">\u2715</span>');
+    c.setAttribute('aria-label', 'Stop alerting on ' + w);
+    c.onclick = () => {
+      newsPrefs.keywords = words.filter(x => x !== w);
+      saveNewsPrefs();
+    };
+    chips.appendChild(c);
+  }
+  const add = el('button', 'chip', '+ Add a word');
+  add.onclick = () => {
+    const w = (prompt('Alert me whenever a story mentions:') || '').trim();
+    if (!w) return;
+    if (words.some(x => x.toLowerCase() === w.toLowerCase())) return;
+    newsPrefs.keywords = [...words, w].slice(0, 12);
+    saveNewsPrefs();
+  };
+  chips.appendChild(add);
+  kr.appendChild(el('div', 'sw-row', '<div><b>Always tell me about</b><small>' +
+    'A word anywhere in a story, whatever its section. Its own notification.</small></div>'));
+  kr.appendChild(chips);
+
+  const n = (newsPrefs.alertPages || []).length, k = words.length;
+  $('#newsAlertNote').textContent = !subscribed
+    ? 'Turn on notifications above and these begin.'
+    : (!n && !k)
+      ? 'Nothing is set to interrupt you. The News tab still fills up as the day goes.'
+      : 'At most ' + (newsPrefs.maxPerHour || 4) + ' an hour, and none during quiet hours.';
+}
+
 function renderAlerts() {
   renderAlertLog();
   // Following nothing is the one state where every switch on this page is
@@ -3185,6 +3262,7 @@ function renderAlerts() {
   $('[data-alerts="cricket"]').hidden = !have.has('cricket');
   if (have.has('football')) fillSw($('#swFootball'), 'football', FOOTBALL_SW);
   if (have.has('cricket')) fillSw($('#swCricket'), 'cricket', CRICKET_SW);
+  renderNewsAlerts();
   $('#digest').value = String(prefs.digestMinutes || 0);
   const sr = $('#spoilRow');
   sr.innerHTML = '';
@@ -3274,7 +3352,71 @@ async function registerPush() {
   await post('/sports/subscribe', { userId: uid, subscription: sub, prefs });
   subscribed = true;
   tellWorker(r);
+  // The same phone, the same permission, the same worker: the news service
+  // keeps its own list of who to tell, so it is told about this phone too.
+  // It is a separate POST on purpose -- a newsroom being down must not stop
+  // the scores from registering.
+  registerNewsPush(sub).catch(() => {});
   return true;
+}
+
+/* ---------------------------- news alerts ----------------------------- */
+/* The newsroom has had everything it needs to interrupt you since the day it
+   was written -- which sections may, keywords that always may, a digest, an
+   hourly cap, quiet hours -- and nothing has ever subscribed to it but the
+   other app on this origin. This is the wire. */
+const NEWS_PREFS_KEY = 'newsAlertPrefs';
+let newsPrefs = null, newsSubscribed = false;
+
+const defaultNewsPrefs = () => ({ alertPages: [], keywords: [], maxPerHour: 4, digestMinutes: 0 });
+
+function cacheNewsPrefs() {
+  try { localStorage.setItem(NEWS_PREFS_KEY, JSON.stringify(newsPrefs)); } catch (_) {}
+}
+try {
+  const held = JSON.parse(localStorage.getItem(NEWS_PREFS_KEY) || 'null');
+  if (held && typeof held === 'object') newsPrefs = { ...defaultNewsPrefs(), ...held };
+} catch (_) {}
+if (!newsPrefs) newsPrefs = defaultNewsPrefs();
+
+async function registerNewsPush(sub) {
+  // Quiet hours are one setting, not two: whatever silences a goal silences a
+  // headline. The news service reads the same shape, so it is handed over.
+  const got = await post('/news-api/subscribe', {
+    userId: uid,
+    subscription: sub,
+    // Quiet hours are read against the phone's own clock, so the offset has
+    // to travel with them. Without it the server has no idea what time it is
+    // here and lets everything through all night.
+    prefs: { ...newsPrefs, quiet: prefs.quiet, tz: prefs.tz },
+  });
+  newsSubscribed = true;
+  if (got && got.prefs) {
+    newsPrefs = { ...newsPrefs, alertPages: got.prefs.alertPages || [], keywords: got.prefs.keywords || [],
+      maxPerHour: got.prefs.maxPerHour, digestMinutes: got.prefs.digestMinutes };
+    cacheNewsPrefs();
+  }
+  return true;
+}
+
+let newsSaveTimer = null;
+function saveNewsPrefs() {
+  cacheNewsPrefs();
+  renderNewsAlerts();
+  clearTimeout(newsSaveTimer);
+  newsSaveTimer = setTimeout(async () => {
+    try {
+      await post('/news-api/prefs', { userId: uid, prefs: { ...newsPrefs, quiet: prefs.quiet, tz: prefs.tz } });
+    } catch (_) {
+      // Not subscribed yet, or the record was lost with a disk: register
+      // again rather than drop the change on the floor.
+      try {
+        const r = await ensureSW();
+        const sub = await liveSubscription(r);
+        if (sub) await registerNewsPush(sub);
+      } catch (_) {}
+    }
+  }, 500);
 }
 
 // Repairs run in the background and must not pile up: one at a time, and not

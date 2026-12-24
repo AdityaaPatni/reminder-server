@@ -193,12 +193,17 @@ self.addEventListener('push', event => {
     // delivery still files itself under the right time in Notification Centre.
     timestamp: Number(d.ts) || Date.now(),
     vibrate: quiet ? undefined : [120, 60, 120],
+    // A news story comes with the photograph the paper ran it with. A score
+    // does not, and would only be a crest blown up to banner width.
+    image: d.image || undefined,
     data: {
       url: d.url || '/sports.html',
       id: d.id || null,
       league: d.league || null,
       tab: d.tab || null,
       kind: d.kind || 'generic',
+      page: d.page || null,
+      link: d.link || null,
     },
   };
 
@@ -246,6 +251,18 @@ self.addEventListener('notificationclick', event => {
   const data = event.notification.data || {};
   const url = data.url || '/sports.html';
   event.waitUntil((async () => {
+    // A story opens at the paper that wrote it, whether or not the app
+    // happens to be running. Focusing the app instead would answer a tap on
+    // a headline by showing a scoreboard, which is not what was tapped.
+    // This app has no reader of its own: its News tab sends every story to
+    // the paper that wrote it, and a notification is the same story. The
+    // server also sends its own in-app reader path, which belongs to the
+    // other app on this origin and would show a scoreboard here.
+    const paper = data.link || (/^https?:/i.test(url) ? url : '');
+    if (data.kind === 'news' && /^https?:/i.test(paper)) {
+      if (self.clients.openWindow) return self.clients.openWindow(paper);
+      return;
+    }
     // The badge is not an unread count, so opening a notification does not
     // earn its removal: the matches are still being played. The page will set
     // it from the board as soon as it has one.
