@@ -32,7 +32,7 @@ final class MetricsModel: ObservableObject {
         if let hr = HKObjectType.quantityType(forIdentifier: .heartRate) { s.insert(hr) }
         if let ae = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) { s.insert(ae) }
         if let ex = HKObjectType.quantityType(forIdentifier: .appleExerciseTime) { s.insert(ex) }
-        s.insert(HKObjectType.activitySummaryType())
+        s.insert(HKObjectType.activitySummaryType() as HKObjectType)
         return s
     }
 
@@ -43,7 +43,7 @@ final class MetricsModel: ObservableObject {
         readBattery()
 
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        store.requestAuthorization(toShare: [], read: readTypes) { [weak self] ok, _ in
+        store.requestAuthorization(toShare: nil, read: readTypes) { [weak self] ok, _ in
             Task { @MainActor in
                 self?.healthAuthorised = ok
                 guard ok else { return }
