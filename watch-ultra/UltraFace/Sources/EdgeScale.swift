@@ -93,18 +93,19 @@ struct CornerLabel: View {
     let text: String
     let spot: Spot
     let color: Color
+    var size: CGFloat = 13
 
     var body: some View {
         let angle: Angle
         switch spot {
-        case .topLeading:     angle = .degrees(-14)
-        case .topTrailing:    angle = .degrees(14)
-        case .bottomLeading:  angle = .degrees(14)
-        case .bottomTrailing: angle = .degrees(-14)
+        case .topLeading:     angle = .degrees(-7)
+        case .topTrailing:    angle = .degrees(7)
+        case .bottomLeading:  angle = .degrees(7)
+        case .bottomTrailing: angle = .degrees(-7)
         }
         return Text(text)
-            .font(.system(size: 13, weight: .heavy))
-            .tracking(1.5)
+            .font(.system(size: size, weight: .heavy))
+            .tracking(size * 0.09)
             .foregroundStyle(color)
             .rotationEffect(angle)
     }

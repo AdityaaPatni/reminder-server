@@ -24,14 +24,15 @@ struct ModularFaceView: View {
                     Color.black.ignoresSafeArea()
                     EdgeScale(theme: t)
 
-                    CornerLabel(text: "VITALS", spot: .topLeading, color: t.sub)
-                        .position(x: w * 0.235, y: h * 0.072)
-                    CornerLabel(text: "TRAINING", spot: .topTrailing, color: t.sub)
-                        .position(x: w * 0.760, y: h * 0.072)
-                    CornerLabel(text: "TYPICAL", spot: .bottomLeading, color: t.accent)
-                        .position(x: w * 0.235, y: h * 0.930)
-                    CornerLabel(text: "STEADY", spot: .bottomTrailing, color: t.accent)
-                        .position(x: w * 0.765, y: h * 0.930)
+                    let lbl = w * 0.031
+                    CornerLabel(text: "VITALS", spot: .topLeading, color: t.sub, size: lbl)
+                        .position(x: w * 0.270, y: h * 0.098)
+                    CornerLabel(text: "TRAINING", spot: .topTrailing, color: t.sub, size: lbl)
+                        .position(x: w * 0.730, y: h * 0.098)
+                    CornerLabel(text: "TYPICAL", spot: .bottomLeading, color: t.accent, size: lbl)
+                        .position(x: w * 0.270, y: h * 0.903)
+                    CornerLabel(text: "STEADY", spot: .bottomTrailing, color: t.accent, size: lbl)
+                        .position(x: w * 0.730, y: h * 0.903)
 
                     Text(dateLine(ctx.date))
                         .font(.system(size: w * 0.054, weight: .heavy))
@@ -164,8 +165,11 @@ struct ModularFaceView: View {
 
     private func timeLine(_ d: Date) -> String {
         let f = DateFormatter()
-        // "j" picks 12- or 24-hour automatically from the device setting.
-        f.setLocalizedDateFormatFromTemplate("j:mm")
+        // Honour the device's 12/24-hour setting, but drop the AM/PM suffix:
+        // the real face shows bare digits.
+        let probe = DateFormatter.dateFormat(fromTemplate: "j", options: 0,
+                                             locale: .current) ?? "H"
+        f.dateFormat = probe.contains("a") ? "h:mm" : "HH:mm"
         return f.string(from: d)
     }
 }
