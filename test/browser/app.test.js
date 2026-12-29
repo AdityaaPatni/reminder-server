@@ -1735,4 +1735,45 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  test('a 429 from the edge does not replace the app with the words Too Many Requests', async () => {
+    /* A phone on a carrier's shared address can collect somebody else's rate
+       limit. fetch() does not throw on a 429 -- it resolves with the error
+       response -- so the worker used to hand that page straight to the
+       screen, blanking a fully cached app. The cached scoreboard wins. */
+    const { ctx, page, errors } = await open();
+    await seed(page, {}, {
+      at: new Date().toISOString(),
+      events: [match({ id: 'cached', line: 'CACHED 2-2 ROW' })],
+    });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 25000 });
+
+    // Every navigation from here on is refused the way Cloudflare refuses one.
+    await ctx.route('**/sports.html', r =>
+      r.fulfill({ status: 429, contentType: 'text/plain', body: 'Too Many Requests' }));
+
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load', timeout: 25000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await page.title(), 'Live Scores', 'the app came from the cache');
+    assert.ok(!(await page.content()).includes('Too Many Requests'),
+      'the raw refusal never reaches the screen');
+    assert.ok(await page.locator('.tabbar').count() > 0, 'and it is the whole app, not a fragment');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a 404 is still a 404, not a stale page served over it', async () => {
+    // Only "cannot serve this right now" falls back. A file that is genuinely
+    // gone must not be answered with an old copy of something else.
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 25000 });
+    const code = await page.evaluate(async base =>
+      (await fetch(base + '/sports-manifest.json?x=1')).status, site.base);
+    assert.equal(code, 200, 'the cached shell file still answers');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
 });

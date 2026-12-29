@@ -64,22 +64,35 @@ async function fromNetwork(request, ms) {
   }
 }
 
+/* Statuses that mean "the server cannot serve this right now" rather than
+   "this is not here". fetch() does not throw on any of them -- it resolves
+   with the error response -- so without this the worker would hand the raw
+   page straight to the screen. It did: a 429 from the edge, which a phone on
+   a carrier's shared address can collect without having made the requests,
+   replaced a fully cached app with the words Too Many Requests on black. A
+   cached scoreboard, even a stale one, beats that every time. */
+const CANT_SERVE_NOW = new Set([408, 425, 429, 500, 502, 503, 504]);
+
 async function shellFirst(request) {
+  let res = null;
   try {
-    const res = await fromNetwork(request, 4000);
+    res = await fromNetwork(request, 4000);
     if (res && res.ok) {
       const copy = res.clone();
       caches.open(SHELL).then(c => c.put(request, copy)).catch(() => {});
+      return res;
     }
-    return res;
-  } catch (_) {
-    const hit = await caches.match(request, { ignoreSearch: true });
-    if (hit) return hit;
-    // A deep link opened cold with no signal still lands on the app.
-    const page = await caches.match('/sports.html');
-    if (page && request.mode === 'navigate') return page;
-    throw new Error('offline and not cached');
-  }
+    if (!res || !CANT_SERVE_NOW.has(res.status)) return res;
+  } catch (_) { /* no answer at all: the fallback below is the same one */ }
+
+  const hit = await caches.match(request, { ignoreSearch: true });
+  if (hit) return hit;
+  // A deep link opened cold with no signal still lands on the app.
+  const page = await caches.match('/sports.html');
+  if (page && request.mode === 'navigate') return page;
+  // Nothing cached. The server's own answer is more use than a thrown error.
+  if (res) return res;
+  throw new Error('offline and not cached');
 }
 
 self.addEventListener('fetch', event => {
