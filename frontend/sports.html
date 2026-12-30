@@ -34,8 +34,11 @@ try {
   --surface:#ffffff;
   --surface-2:#f7f8f9;
   --label:#0b0e12;
-  --label-2:#5a6472;
-  --label-3:#8b94a1;
+  /* The third grey carries 10 and 11px text, so it is held to 4.5:1 on every
+     surface it sits on, in both themes. */
+  --label-2:#454e5b;
+  --label-3:#5f6977;
+  --lift:#ffffff;
   --sep:rgba(11,14,18,.10);
   --sep-strong:rgba(11,14,18,.2);
   /* Lime is a floodlight: it works against night and vanishes on paper. In
@@ -74,7 +77,7 @@ try {
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   color-scheme: dark;
   --bg:#07090c; --surface:#101419; --surface-2:#161b22;
-  --label:#ffffff; --label-2:#8d99a8; --label-3:#5d6875;
+  --label:#ffffff; --label-2:#a9b4c1; --label-3:#808c9a; --lift:#29313b;
   --sep:rgba(255,255,255,.075); --sep-strong:rgba(255,255,255,.17);
   --accent:#d6ff3f; --on-accent:#07090c; --live:#d6ff3f;
   --warn:#ffb020; --crit:#ff5547;
@@ -85,7 +88,7 @@ try {
 :root[data-theme="dark"]{
   color-scheme: dark;
   --bg:#07090c; --surface:#101419; --surface-2:#161b22;
-  --label:#ffffff; --label-2:#8d99a8; --label-3:#5d6875;
+  --label:#ffffff; --label-2:#a9b4c1; --label-3:#808c9a; --lift:#29313b;
   --sep:rgba(255,255,255,.075); --sep-strong:rgba(255,255,255,.17);
   --accent:#d6ff3f; --on-accent:#07090c; --live:#d6ff3f;
   --warn:#ffb020; --crit:#ff5547;
@@ -172,7 +175,7 @@ header.shrunk .hbar{opacity:1;visibility:visible}
 .seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill-2);
   border:1px solid var(--sep);border-radius:10px;padding:2px;margin-bottom:var(--gap);
   font-size:calc(11px * var(--ts));font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;background:var(--surface);border-radius:7px;
+.seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;background:var(--lift);border-radius:7px;
   box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .28s cubic-bezier(.32,.72,0,1);z-index:0}
 /* A button does not take these from its parent -- the browser's own sheet
    sets them on the element, and an element rule beats an inherited value --
@@ -218,7 +221,7 @@ main{padding-top:var(--gutter)}
   color:var(--label-3);font-weight:700;letter-spacing:.11em;text-transform:uppercase}
 .card-h .lg{font-weight:600;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.mrow{position:relative;display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);transition:background .15s}
+.mrow{position:relative;display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);border-radius:0;transition:background .15s}
 /* A thin coloured bar down the left edge of a card used to live here. It was
    removed on purpose. Two clubs' colours in three pixels is not legible as
    either club -- the crest beside the name already says whose match it is --
@@ -247,9 +250,6 @@ main{padding-top:var(--gutter)}
 .state{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--label-2)}
 .state.live{color:var(--live)}
 .state.done{color:var(--label-3)}
-/* The day, set a shade back from the time or the result it follows. */
-.state .on{color:var(--label-3);font-weight:500}
-.state .on::before{content:"\00b7";margin:0 4px;opacity:.7}
 .pulse{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
 .mnote{color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -278,7 +278,24 @@ main{padding-top:var(--gutter)}
      the score roll's overflow:hidden starts shaving the tops off digits at
      the largest Dynamic Type. 1.2 fits with room to spare. */
   letter-spacing:.01em;flex:0 0 auto;padding-left:12px;line-height:1.2}
-.sc.small{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:0}
+/* Cricket: the innings being played is the score, at a size to match. What
+   came before it and the overs stand to its left, so the numbers that matter
+   line up down the right edge whatever else a side has to say. */
+.sc.small{font-size:calc(26px * var(--ts));display:flex;align-items:baseline;gap:4px;padding-left:0;white-space:nowrap}
+.sc .inn{font-size:calc(15px * var(--ts));color:var(--label-3)}
+.sc .ov,.sc .yet{font-family:var(--font);font-size:calc(11px * var(--ts));font-weight:500;color:var(--label-3)}
+/* A match still to come has no score, and used to leave the space for one
+   empty under a line repeating the date in the heading. The kick-off is the
+   number worth reading, so it stands where the score will. */
+.mrow.pre{display:flex;align-items:center;gap:12px;padding:8px var(--pad)}
+.psides{flex:1 1 auto;min-width:0}
+.pwhen{flex:0 0 auto;max-width:42%;display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+  font-size:calc(11px * var(--ts));color:var(--label-3)}
+.pwhen > span{max-width:100%}
+.pwhen .mnote{color:var(--label-2)}
+.ko{display:flex;align-items:baseline;gap:4px;font-family:var(--font-s);font-size:calc(26px * var(--ts));line-height:1.2;color:var(--label);white-space:nowrap}
+.ko small{font-family:var(--font);font-size:calc(11px * var(--ts));font-weight:600;color:var(--label-2)}
+.ko .belled,.ko .muted-b{align-self:center}
 /* A goal is the one thing this app exists to tell you, and it was arriving as
    a silent character swap. The old number leaves upwards and the new one
    rises under it, inside a box one line tall so neither is ever seen outside
@@ -313,7 +330,8 @@ main{padding-top:var(--gutter)}
    button is not a thing a browser will render. */
 .lt-b{position:absolute;inset:0;width:100%;text-align:left;padding:12px;
   display:flex;flex-direction:column;border-radius:var(--r)}
-.lt-b:active{background:var(--fill-2)}
+.ltile{transition:transform .2s cubic-bezier(.32,.72,0,1)}
+.ltile:has(.lt-b:active){transform:scale(.97)}
 .lt-clock{font-size:calc(11px * var(--ts));font-weight:700;letter-spacing:.08em;padding-right:32px}
 /* The two sides take the middle of the tile and sit centred in it, so the
    space left over by a short competition name is shared rather than pooled
@@ -326,7 +344,7 @@ main{padding-top:var(--gutter)}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lt-sc{margin-left:auto;font-family:var(--font-s);font-weight:400;letter-spacing:.01em;
   font-size:calc(23px * var(--ts));line-height:1.2;padding-left:8px}
-.lt-sc.small{font-size:calc(13px * var(--ts));font-weight:600;letter-spacing:0}
+.lt-sc.small{font-size:calc(20px * var(--ts))}
 .lt-lg{margin-top:auto;font-size:calc(11px * var(--ts));font-weight:600;color:var(--label-3);
   /* The bell is 24px wide and sits 8px in, so the text has to stop 32px
      short of the edge or it runs underneath it. */
@@ -361,6 +379,8 @@ main{padding-top:var(--gutter)}
    everything does. */
 h3{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-2);letter-spacing:-.005em;margin:16px 0 8px}
 h3:first-child{margin-top:0}
+#catalogue h3{margin:16px 0 8px}
+.btnrow + textarea.code{margin-top:var(--gap)}
 .note{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.5}
 .note.bad{color:var(--crit)}
 .note.ok{color:var(--live)}
@@ -395,11 +415,13 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    reach, where a tap that close to the cross meant the cross anyway. */
 .chip.two > .chip-x::after{left:-7px;right:-7px}
 .chip:active{background:var(--fill-2)}
-.chip.on{background:var(--accent);color:var(--on-accent)}
+.chip.on{background:color-mix(in srgb,var(--accent) 11%,var(--surface));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent)}
+.chip.on .chip-x,.chip.on .x{color:var(--accent);opacity:1}
 .chip img{width:17px;height:17px;object-fit:contain;border-radius:3px}
 .chip .x{opacity:.75;font-size:calc(14px * var(--ts));line-height:1;margin-left:2px}
 .chip .live-n{font-size:11px;font-weight:700;color:var(--live)}
-.chip .n{font-size:calc(11px * var(--ts));font-weight:700;background:rgba(255,255,255,.26);border-radius:999px;padding:2px 6px;line-height:1.3}
+.chip .n{font-size:calc(11px * var(--ts));font-weight:700;background:var(--fill);border-radius:999px;padding:2px 6px;line-height:1.3}
 .chip.open{box-shadow:0 0 0 2px var(--accent),0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
 .cfilter{margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)}
 .cfilter .note{margin-bottom:var(--gap)}
@@ -412,7 +434,6 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .tp span:first-of-type{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp.on span:first-of-type{font-weight:600}
 .tp .tick{flex:0 0 18px;text-align:right;color:var(--accent);font-weight:700}
-.chip.on .live-n{color:var(--on-accent);opacity:.75}
 
 .res{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 0;border-radius:10px;border-bottom:1px solid var(--sep)}
 .res:last-child{border-bottom:0}
@@ -539,11 +560,39 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .sheet-b > .panel.lone{flex:1 1 auto;display:grid;place-items:center;text-align:center}
 .sheet-b > .panel.lone .note{max-width:28ch}
 
-.bigscore{display:flex;align-items:center;justify-content:center;gap:16px;padding:8px 0 4px}
-.bigscore .logo,.bigscore .logo-ph{width:42px;height:42px;flex:0 0 42px}
-.bigscore .logo-ph{font-size:12px}
-.bigscore .v{font-family:var(--font-d);font-size:calc(34px * var(--ts));font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:center;min-width:0}
-.bigscore .v small{display:block;font-size:12px;font-weight:500;color:var(--label-2);letter-spacing:0;margin-top:2px}
+.hero{margin-bottom:8px;background:
+  radial-gradient(95% 130% at 0 0,color-mix(in srgb,var(--ca,transparent) 26%,transparent),transparent 62%),
+  radial-gradient(95% 130% at 100% 0,color-mix(in srgb,var(--cb,transparent) 26%,transparent),transparent 62%),
+  var(--surface)}
+.bigscore{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px;padding:4px 0}
+.bigscore .logo,.bigscore .logo-ph{width:52px;height:52px;flex:0 0 52px}
+.bigscore .logo-ph{font-size:14px}
+.bigscore .v{font-family:var(--font-s);font-size:calc(64px * var(--ts));line-height:1.1;letter-spacing:.01em;text-align:center;min-width:0}
+.bigscore .v.at{font-size:calc(46px * var(--ts))}
+.bigscore .v .to{color:var(--label-3);margin:0 8px}
+.hstate{display:flex;align-items:center;justify-content:center;gap:6px;font-size:calc(12px * var(--ts));font-weight:600;color:var(--label-2)}
+.hstate.live{color:var(--live)}
+/* Cricket: a line a side, because "252 & 38/1" will not share one. */
+.crow{display:flex;align-items:center;gap:12px;padding:2px 0}
+.crow .logo,.crow .logo-ph{width:40px;height:40px;flex:0 0 40px}
+/* Not clamped to two lines like a row's name: the overs are the third. */
+.crow .nm{font-size:calc(17px * var(--ts));display:block;overflow:visible}
+.crow .cv{margin-left:auto;flex:0 0 auto;display:flex;align-items:baseline;gap:8px;white-space:nowrap;
+  font-family:var(--font-s);font-size:calc(42px * var(--ts));line-height:1.1}
+.crow .cv .yet{font-family:var(--font);font-style:normal;font-size:calc(13px * var(--ts));font-weight:500;color:var(--label-3)}
+.crow .nm small{display:block;font-size:calc(12px * var(--ts));font-weight:500;color:var(--label-2);letter-spacing:0}
+.hsay{text-align:center;font-size:calc(15px * var(--ts));font-weight:600;line-height:1.35;padding:8px 0 4px;text-wrap:balance}
+/* Who scored, under the side they scored for. */
+.goals{display:grid;grid-template-columns:1fr 14px 1fr;gap:8px;padding:8px 0 4px;font-size:calc(12px * var(--ts));line-height:1.5;color:var(--label-2)}
+.goals > :first-child{text-align:right}
+.goals svg{width:12px;height:12px;margin:2px auto 0;color:var(--label-3)}
+.goals b{font-weight:600;color:var(--label)}
+.tlr.goal{margin:4px -8px;padding:12px 8px;border-radius:10px;border-bottom:0;background:color-mix(in srgb,var(--live) 11%,transparent)}
+.tlr.goal .tlm,.tlr.goal .tli{color:var(--live) !important}
+.tlr.goal .tlt b{font-size:calc(16px * var(--ts))}
+/* A tab arrives; the twenty-second refresh of the one you are reading does not. */
+.sheet-b.turn > *{animation:turn .26s cubic-bezier(.32,.72,0,1)}
+@keyframes turn{from{opacity:0;transform:translateY(6px)}}
 .centre{text-align:center;font-size:calc(13px * var(--ts));color:var(--label-2);padding:8px 0 4px}
 
 .tl{display:flex;flex-direction:column}
@@ -564,8 +613,10 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .balls{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 4px}
 .ball{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--fill);color:var(--label-2);font-variant-numeric:tabular-nums}
 .ball.r4{background:color-mix(in srgb,var(--accent) 17%,transparent);color:var(--accent)}
-.ball.r6{background:color-mix(in srgb,var(--live) 19%,transparent);color:var(--live)}
-.ball.w{background:var(--crit);color:#fff}
+/* Four is tinted and six is lit: the accent and the live colour are now the
+   same lime, and two tints of it were two identical balls. */
+.ball.r6{background:var(--accent);color:var(--on-accent)}
+.ball.w{background:var(--crit);color:var(--on-accent)}
 .comm{display:flex;flex-direction:column}
 .comm div{padding:8px 0;border-bottom:1px solid var(--sep);font-size:calc(13.5px * var(--ts));color:var(--label-2);line-height:1.45}
 .comm div:last-child{border-bottom:0}
@@ -645,13 +696,14 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tbl tr.me td:first-child{color:var(--accent)}
 .tbl td.pts{font-weight:700}
 .tbl.names th:first-child,.tbl.names td:first-child{width:100%;text-align:left;color:inherit;padding-right:8px}
+.tbl.names th:first-child{color:var(--label-3)}
 .tbl.names td:nth-child(2),.tbl.names th:nth-child(2){text-align:right;width:auto}
 @media (max-width:400px){.tbl .wdl{display:none}}
 
 /* scorecard */
 .scz h4{font-family:var(--font-d);font-size:calc(15px * var(--ts));font-weight:700;letter-spacing:-.012em;display:flex;align-items:center;gap:8px;padding-bottom:2px}
 .scz h4 img{width:19px;height:19px;object-fit:contain}
-.scz h4 b{margin-left:auto;font-variant-numeric:tabular-nums}
+.scz h4 b{margin-left:auto;font-family:var(--font-s);font-weight:400;font-size:calc(28px * var(--ts));line-height:1.2;letter-spacing:.01em}
 .scz .meta{font-size:12.5px;color:var(--label-2);padding-bottom:8px}
 .scz .bn{display:block;font-weight:600}
 .scz .bo{display:block;font-size:11.5px;color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1275,17 +1327,19 @@ function stateChip(e) {
     return '<span class="state live"><span class="pulse"></span><span class="ck">' +
       esc(t) + '</span></span>';
   }
-  // Anything not from today says which day it is. A live match is always now,
-  // and today's needs no date, so only the rest carry one — which is what tells
-  // last night's result from this afternoon's at a glance.
-  const day = sameDay(e.date) ? '' : shortDay(e.date);
-  if (e.state === 'post') {
-    return '<span class="state done">' + esc(e.detail || 'Final') +
-      (day ? '<span class="on">' + esc(day) + '</span>' : '') + '</span>';
-  }
-  return '<span class="state">' + esc(kickoff(e.date) || e.detail || 'Scheduled') +
-    (day ? '<span class="on">' + esc(day) + '</span>' : '') + '</span>';
+  // No date: the heading over the row gives it, once, for all of them.
+  return '<span class="state done">' + esc(e.detail || 'Final') + '</span>';
 }
+/** The kick-off, with its AM or PM set small beside it. */
+function kickoffHtml(e) {
+  const t = kickoff(e.date);
+  if (!t) return '<small>' + esc(e.detail || 'Time to be confirmed') + '</small>';
+  const m = t.match(/^(.*\d)\s*([^\d\s]+)$/);
+  return m ? esc(m[1]) + '<small>' + esc(m[2]) + '</small>' : esc(t);
+}
+/** "Tomorrow · Thu, Dec 31": the word you think in, and the date it means. */
+const dayTitle = d => /^(Tomorrow|Yesterday)$/.test(dayLabel(d))
+  ? dayLabel(d) + ' · ' + shortDay(d) : dayLabel(d);
 /* ------------------------------ club colour ---------------------------- */
 /*
  * ESPN ships a colour per club, and it is not safe to use as sent. Newcastle
@@ -1333,11 +1387,11 @@ function teamTint(t) {
   if (tints.has(key)) return tints.get(key);
   const [lo, hi] = BAND[dark ? 'dark' : 'light'];
   const options = raw.map(toHsl);
-  // A colour already inside the band keeps its own lightness; failing that,
-  // the one with the most hue in it is worth more than the one nearest the
-  // band, because the point of this is to look like the club.
-  const fits = options.filter(([, , l]) => l >= lo && l <= hi);
-  const pick = (fits.length ? fits : options).sort((a, b) => b[1] - a[1])[0];
+  // The club's first colour, whenever it is a colour at all. This used to go
+  // to whichever of the two had more hue in it, which on the dark theme made
+  // Manchester United blue. Only black, white and the greys give way.
+  const pick = options.find(([, sat, l]) => sat >= 20 && l >= 8 && l <= 92)
+    || options.slice().sort((a, b) => b[1] - a[1])[0];
   const [h, sat] = pick;
   const l = Math.min(hi, Math.max(lo, pick[2]));
   const out = 'hsl(' + Math.round(h) + ' ' + Math.round(Math.min(sat, 86)) + '% ' + Math.round(l) + '%)';
@@ -1356,8 +1410,24 @@ function logoOf(t) {
   // stand-in wears the club's colour instead of being one more grey pill.
   const tint = teamTint(t);
   const dress = tint ? ' style="background:' + tint + ';color:' + inkOn(tint) + '"' : '';
-  if (t.logo) return '<img class="logo" src="' + esc(t.logo) + '" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'logo-ph\',textContent:' + JSON.stringify(String(t.abbr || '').slice(0, 3)) + '}))">';
+  if (t.logo && !(Date.now() - noCrest.get(t.logo) < 300000)) return '<img class="logo" src="' + esc(t.logo) + '" alt="" loading="lazy" data-abbr="' +
+    esc(t.abbr || '?') + '" data-tint="' + esc(tint) + '" onerror="crestGone(this)">';
   return '<span class="logo-ph"' + dress + '>' + esc(String(t.abbr || '?').slice(0, 3)) + '</span>';
+}
+
+/* A crest that will not load gives way to the initials. This was written into
+   the onerror attribute as JSON, whose quotes ended the attribute early, so it
+   never once ran: every missing crest showed the browser's broken picture. */
+// Remembered, because the board is redrawn every few seconds and asking again
+// each time blinked the initials out and back. For five minutes and no longer:
+// it may only have been the signal.
+const noCrest = new Map();
+function crestGone(img) {
+  noCrest.set(img.getAttribute('src'), Date.now());
+  const tint = img.dataset.tint;
+  const s = el('span', 'logo-ph', esc(img.dataset.abbr.slice(0, 3)));
+  if (tint) { s.style.background = tint; s.style.color = inkOn(tint); }
+  img.replaceWith(s);
 }
 
 function matchRow(e) {
@@ -1368,17 +1438,25 @@ function matchRow(e) {
   const hid = spoiled(e);
   if (hid) row.classList.add('spoiled');
   const note = e.state === 'in' ? (e.summary || e.title || '') : (e.state === 'pre' ? (e.title || '') : (e.summary || e.title || ''));
-  let inner = '<div class="mtop">' + stateChip(e) +
-    (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>'
-      : !willAlert(e) ? '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>' : '') +
+  const bell = (matchFollowed(e) ? '<span class="belled" title="Alerts on for this match"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/></svg></span>'
+      : !willAlert(e) ? '<span class="muted-b" title="On your board, but it will not alert you"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.3 2.3 0 0 0 2.25-1.8h-4.5A2.3 2.3 0 0 0 12 22Zm7-6.4V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 1 0-3 0v.66A7 7 0 0 0 5 11v4.6l-1.3 1.7A.8.8 0 0 0 4.35 18.6h15.3a.8.8 0 0 0 .65-1.3L19 15.6Z"/><path d="M3.4 2.1 2.1 3.4l18.5 18.5 1.3-1.3Z"/></svg></span>' : '');
+  const [a, b] = orderSides(e);
+  let inner = '<div class="mtop">' + stateChip(e) + bell +
     '<span class="msay">' +
       (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
       venueLine(e) +
     '</span>' +
     '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
 
-  const [a, b] = orderSides(e);
   inner += sideRow(e, a) + sideRow(e, b);
+  if (e.state === 'pre') {
+    row.classList.add('pre');
+    // "18th Match" is a serial number; "Semi-final" is news.
+    const round = /^\d+(st|nd|rd|th) match$/i.test(note) ? '' : note;
+    inner = '<div class="psides">' + sideRow(e, a) + sideRow(e, b) + '</div>' +
+      '<div class="pwhen"><span class="ko">' + bell + kickoffHtml(e) + '</span>' +
+      (round ? '<span class="mnote">' + esc(round) + '</span>' : '') + venueLine(e) + '</div>';
+  }
   row.innerHTML = inner;
   row.onclick = () => {
     // One tap lifts the blur, the next opens the match.
@@ -1434,9 +1512,24 @@ function cricketScore(e, t) {
   return [m[1], aside];
 }
 
+/** "252 & 38/1" is two innings: the one that is over, and the score. */
+const innings = runs => {
+  const all = String(runs || '').split(' & ');
+  return [all.slice(0, -1).join(' & '), all[all.length - 1]];
+};
+/** Overs, the innings before, then the score, which is what rolls. */
+function cricketCell(e, t) {
+  const [runs, aside] = cricketScore(e, t);
+  if (!runs) return e.state === 'in' ? '<i class="yet">Yet to bat</i>' : '';
+  const [before, now] = innings(runs);
+  return (aside ? '<i class="ov">' + esc(aside) + '</i>' : '') +
+    (before ? '<i class="inn">' + esc(before) + ' &amp;</i>' : '') +
+    '<span class="scv">' + esc(now) + '</span>';
+}
+
 /** What a side's score cell says: the one string the roll animates. */
 function scoreText(e, t) {
-  if (e.sport === 'cricket') return cricketScore(e, t)[0] || '';
+  if (e.sport === 'cricket') return innings(cricketScore(e, t)[0])[1] || '';
   return e.state === 'pre' ? '' : String(t.score || '0');
 }
 
@@ -1444,15 +1537,9 @@ function sideRow(e, t) {
   if (!t || !t.name) return '';
   const other = (e.teams || []).find(x => x !== t) || {};
   const losing = e.state === 'post' && e.sport === 'football' && Number(t.score || 0) < Number(other.score || 0);
-  let score = '';
-  if (e.sport === 'cricket') {
-    const [runs, aside] = cricketScore(e, t);
-    score = runs
-      ? '<span class="sc small"><span class="scv">' + esc(runs) + '</span>' +
-        (aside ? ' <i>(' + esc(aside) + ')</i>' : '') + '</span>'
-      : '<span class="sc small" style="color:var(--label-3)">—</span>';
-  } else score = '<span class="sc"><span class="scv">' +
-    esc(e.state === 'pre' ? '' : (t.score || '0')) + '</span></span>';
+  const score = e.state === 'pre' ? '' : e.sport === 'cricket'
+    ? '<span class="sc small">' + cricketCell(e, t) + '</span>'
+    : '<span class="sc"><span class="scv">' + esc(t.score || '0') + '</span></span>';
   // ESPN leaves isBatting set on the innings that happened to be last, so a
   // finished match kept a live green dot beside the side that lost.
   const batting = t.batting && e.state === 'in';
@@ -1569,7 +1656,8 @@ function pushCard() {
 /** The tile's two lines: crest, the word the side is known by, its score. */
 function tileSide(e, t) {
   const cricket = e.sport === 'cricket';
-  const score = cricket ? cricketScore(e, t)[0] : (t.score || '0');
+  // One innings is all a tile has room for, and it is the one being played.
+  const score = cricket ? innings(cricketScore(e, t)[0])[1] : (t.score || '0');
   return '<div class="lt-s">' + logoOf(t) +
     '<span class="lt-n" data-abbr="' + esc(t.abbr || t.short || '') + '">' +
       esc(teamWord(t)) + '</span>' +
@@ -1727,13 +1815,13 @@ function drawBoard() {
   // replacement for part of it.
   if (live.length) sections.push({ title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''), rows: live });
   groupByDay(soon).forEach(rows => sections.push({
-    title: rows[0].date ? dayLabel(rows[0].date) : 'Scheduled',
+    title: rows[0].date ? dayTitle(rows[0].date) : 'Scheduled',
     n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
   }));
   // Results get a day heading of their own too, newest first, so a board that
   // spans a weekend does not read as one undated pile.
   groupByDay(done).forEach(rows => sections.push({
-    title: rows[0].date ? 'Results · ' + dayLabel(rows[0].date) : 'Results',
+    title: rows[0].date ? 'Results · ' + dayTitle(rows[0].date) : 'Results',
     n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
   }));
 
@@ -2253,6 +2341,10 @@ function flipInto(from) {
     [...$('#sheetHero').querySelectorAll('.logo, .logo-ph')]
       .forEach((n, i) => travel(n, crests[i], (was, now) => was.width / now.width));
 
+    // Cricket keeps a score a side in both places, so each goes to its own.
+    [...$('#sheetHero').querySelectorAll('.cv')]
+      .forEach((n, i) => travel(n, cells[i], (was, now) => was.height / now.height));
+
     // The row keeps the two scores apart and the sheet brings them together,
     // so the pair comes from the point between them.
     const v = $('#sheetHero').querySelector('.v');
@@ -2317,6 +2409,7 @@ function drawSheet(e, d) {
   // that, blinked a live match's score for no reason.
   const hero = heroHtml(e);
   if (hero !== heroShown) { $('#sheetHero').innerHTML = hero; heroShown = hero; }
+  drawGoals(e, d);
   syncBell(e);
 
   const tabs = tabsFor(e);
@@ -2328,6 +2421,8 @@ function drawSheet(e, d) {
       sheetTab = k;
       drawSheet(openEvent || e, openDetail);
       body.scrollTop = 0;
+      body.classList.remove('turn'); void body.offsetWidth; body.classList.add('turn');
+      setTimeout(() => body.classList.remove('turn'), 300);
     });
   }
 
@@ -2359,15 +2454,60 @@ function renderTab(tab, e, d) {
 /* ------------------------------------------------------------- hero ---- */
 function heroHtml(e) {
   const [a, b] = orderSides(e);
-  const mid = e.sport === 'cricket'
-    ? '<div class="v" style="font-size:16px;line-height:1.3">' + esc(e.summary || e.detail || '') +
-      (e.detail && e.summary ? '<small>' + esc(e.detail) + '</small>' : '') + '</div>'
-    : '<div class="v">' + esc(e.state === 'pre' ? 'v' : (a.score || '0') + ' – ' + (b.score || '0')) +
-      '<small>' + esc(e.state === 'pre' ? (kickoff(e.date) + ' · ' + dayLabel(e.date)) : (e.clock || e.detail || '')) + '</small></div>';
-  return '<div class="panel" style="margin-bottom:8px"><div class="bigscore">' + logoOf(a) + mid + logoOf(b) + '</div>' +
+  const live = e.state === 'in', pre = e.state === 'pre';
+  const state = '<div class="hstate' + (live ? ' live' : '') + '">' + (live ? '<span class="pulse"></span>' : '') +
+    esc(pre ? dayTitle(e.date) : (e.clock || e.detail || '')) + '</div>';
+  let top;
+  if (e.sport === 'cricket' && !pre) {
+    // The score alone at full size. The innings before it and the overs go
+    // under the name, or "Western Province" is broken in two to fit them.
+    const row = t => {
+      const [runs, aside] = cricketScore(e, t);
+      const [before, now] = innings(runs);
+      const under = [before && before + ' & ' + now, aside].filter(Boolean).join(' · ');
+      return '<div class="crow">' + logoOf(t) + '<span class="nm">' + esc(t.name || t.abbr || '') +
+        (under ? '<small>' + esc(under) + '</small>' : '') + '</span>' +
+      (t.batting && live ? '<span class="bat" title="batting"></span>' : '') +
+      '<span class="cv">' + (now ? esc(now) : live ? '<i class="yet">Yet to bat</i>' : '') + '</span></div>';
+    };
+    top = row(a) + row(b) + (e.summary ? '<div class="hsay">' + esc(e.summary) + '</div>' : '') + state;
+  } else {
+    top = '<div class="bigscore">' + logoOf(a) + (pre
+      ? '<div class="v at"><span class="ko" style="justify-content:center;font-size:inherit">' + kickoffHtml(e) + '</span></div>'
+      : '<div class="v">' + esc(a.score || '0') + '<span class="to">–</span>' + esc(b.score || '0') + '</div>') +
+      logoOf(b) + '</div>' + state + '<div id="heroGoals"></div>';
+  }
+  const wash = [['--ca', teamTint(a)], ['--cb', teamTint(b)]].filter(x => x[1]).map(x => x.join(':')).join(';');
+  return '<div class="panel hero" style="' + wash + '">' + top +
     '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div>' +
     (e.venue ? '<div class="centre" style="padding-top:4px;color:var(--label-3)">' +
       PIN + ' ' + esc(e.venue) + '</div>' : '') + '</div>';
+}
+
+/**
+ * The scorers, once the detail has them. Filled in beside the hero and not as
+ * part of it, so their arrival does not redraw crests that are still moving.
+ *
+ * Only when they add up to the score on both sides. The two come from
+ * different feeds and one can be a minute behind; a name missing from a list
+ * that looks complete is worse than no list.
+ */
+function drawGoals(e, d) {
+  const host = $('#heroGoals');
+  if (!host) return;
+  const goals = ((d && d.timeline) || []).filter(k => k.kind === 'goal').slice().reverse();
+  const sides = orderSides(e).map(t => ({ t, g: goals.filter(k => String(k.teamId) === String(t.id)) }));
+  const adds = goals.length && sides.every(x => x.g.length === Number(x.t.score || 0));
+  const html = !adds ? '' : '<div class="goals">' + sides.map(({ g }) => {
+    const by = new Map();
+    g.forEach(k => {
+      const who = (k.players || [])[0] || 'Goal';
+      const how = /own goal/i.test(k.typeText) ? ' (og)' : /penalty/i.test(k.typeText) ? ' (pen)' : '';
+      by.set(who, (by.get(who) || []).concat(k.clock + how));
+    });
+    return '<div>' + [...by].map(([who, at]) => '<div><b>' + esc(who) + '</b> ' + esc(at.join(', ')) + '</div>').join('') + '</div>';
+  }).join(ICON.goal) + '</div>';
+  if (host.innerHTML !== html && host.dataset.is !== html) { host.innerHTML = html; host.dataset.is = html; }
 }
 
 /* ---------------------------------------------------------- preview ---- */
@@ -2424,7 +2564,7 @@ function tabTimeline(e, d) {
     const who = (k.players || []).join(', ');
     const main = who || k.typeText;
     const sub = who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
-    return '<div class="tlr"><span class="tlm">' + esc(k.clock || '') + '</span>' +
+    return '<div class="tlr' + (k.kind === 'goal' ? ' goal' : '') + '"><span class="tlm">' + esc(k.clock || '') + '</span>' +
       '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' +
       iconFor(k.kind) + '</span>' +
       '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
@@ -2501,7 +2641,7 @@ function tabLineups(e, d) {
   const home = sides.find(s => s.homeAway === 'home') || sides[0];
   const away = sides.find(s => s.homeAway === 'away') || sides[1] || sides[0];
   let h = '<div class="panel">' + fmtRow(away) +
-    '<div class="pitch">' + pitchHalf(away, 'away') + pitchHalf(home, 'home') + '</div>' +
+    '<div class="pitch">' + pitchHalf(away, 'visitors') + pitchHalf(home, 'home') + '</div>' +
     fmtRow(home) + '</div>';
   const benches = [away, home].map(benchList).filter(Boolean).join('');
   if (benches) h += '<div class="panel"><h3>Substitutes</h3>' + benches + '</div>';
@@ -2867,7 +3007,7 @@ function renderFollow() {
     if (!rest.length) return;
     const wrap = el('div');
     wrap.style.marginBottom = '14px';
-    wrap.appendChild(el('div', null, '<h3 style="margin:0 0 8px">' + esc(group) + '</h3>'));
+    wrap.appendChild(el('div', null, '<h3>' + esc(group) + '</h3>'));
     const chips = el('div', 'chips');
     rest.forEach(l => {
       const c = el('button', 'chip', esc(l.label));

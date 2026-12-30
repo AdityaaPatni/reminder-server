@@ -699,8 +699,9 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(rows.length, 2);
     for (const r of rows) assert.equal(r.lines, 1, `"${r.name}" on one line`);
     assert.equal(rows[0].height, rows[1].height, 'both rows the same height');
-    // Live: the overs stay, the chase target goes.
-    assert.equal(rows[0].score, '205/8 (20 ov)');
+    // Live: the overs stay, set before the score so the scores line up; the
+    // chase target goes.
+    assert.equal(rows[0].score, '20 ov205/8');
     assert.equal(rows[1].score, '223/3');
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -1406,7 +1407,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: Math.round(r.width),
         anims: n.getAnimations().length };
     });
-    assert.equal(rest.w, 42, 'full size when it gets there');
+    assert.equal(rest.w, 52, 'full size when it gets there');
     assert.equal(rest.anims, 0, 'with nothing still running');
 
     // The keyframe is an offset from that resting place, so putting the two
@@ -1683,7 +1684,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
   });
 
   test('a side with no crest still gets a full-size stand-in', async () => {
-    // .bigscore sized the crest and forgot the stand-in, so a side ESPN has
+    // The hero sized the crest and forgot the stand-in, so a side ESPN has
     // no logo for -- most domestic cricket -- put a 28px pill beside a 42px
     // crest and the hero came out lopsided.
     const { ctx, page, errors } = await open();
@@ -1698,16 +1699,161 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     // mid-flight they are drawn at the row's size, which is the whole point
     // of the journey and not the thing this test is about.
     await page.waitForFunction(() => {
-      const ns = document.querySelectorAll('.bigscore .logo, .bigscore .logo-ph');
+      const ns = document.querySelectorAll('#sheetHero .logo, #sheetHero .logo-ph');
       return ns.length === 2 && [...ns].every(n =>
         n.getBoundingClientRect().width > 0 && n.getAnimations().length === 0);
     }, null, { timeout: 5000 });
-    const marks = await page.$$eval('.bigscore .logo, .bigscore .logo-ph',
+    const marks = await page.$$eval('#sheetHero .logo, #sheetHero .logo-ph',
       ns => ns.map(n => Math.round(n.getBoundingClientRect().width)));
     assert.equal(marks.length, 2, 'both sides are marked');
-    assert.deepEqual(marks, [42, 42], 'at the same size, crest or not');
+    assert.deepEqual(marks, [40, 40], 'at the same size, crest or not');
     assert.deepEqual(errors, []);
     await ctx.close();
+  });
+
+  const openSheet = async (page, ev, detail = {}) => {
+    board = { events: [ev], at: new Date().toISOString() };
+    await page.route('**/sports/match*', r => r.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ event: ev, ...detail }),
+    }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.evaluate(() => document.querySelector('.mrow').click());
+    await page.waitForSelector('#sheet.open');
+    await page.waitForTimeout(700);
+  };
+
+  test('a crest that will not load gives way to the initials', async () => {
+    // The onerror attribute was written with unescaped quotes in it, so it
+    // was a syntax error and every missing crest showed a broken picture.
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const ev = match();
+    ev.teams = ev.teams.map(t => ({ ...t, logo: '/no-such-crest-' + t.abbr + '.png' }));
+    board = { events: [ev], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelectorAll('.mrow .logo-ph').length === 2, null, { timeout: 4000 });
+    assert.deepEqual(await page.$$eval('.mrow .logo-ph', ns => ns.map(n => n.textContent)), ['ARS', 'CHE']);
+    assert.equal(await page.locator('.mrow img.logo').count(), 0);
+    assert.deepEqual(errors.filter(x => !/404/.test(x)), []);
+    await ctx.close();
+  });
+
+  test('a match to come shows its kick-off where the score will be', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const day = new Date(Date.now() + 86400000); day.setHours(20, 30, 0, 0);
+    board = { events: [match({ state: 'pre', clock: '', detail: '', date: day.toISOString() })], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow.pre');
+    assert.match(await page.textContent('.mrow .ko'), /8:30\s*PM/i);
+    assert.equal(await page.locator('.mrow .sc').count(), 0, 'and no empty score cell');
+    // The date is said once, by the heading, and it is the date and not
+    // only the word.
+    assert.match(await page.textContent('.sect-t'), /^Tomorrow · .*\d/);
+    const box = await page.evaluate(() => {
+      const a = document.querySelector('.psides').getBoundingClientRect();
+      const b = document.querySelector('.pwhen').getBoundingClientRect();
+      return a.right <= b.left + 0.5;
+    });
+    assert.ok(box, 'beside the names, not over them');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a long name wraps rather than push the kick-off off the card', async () => {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 700 } });
+    await seed(page, {});
+    const ev = match({ state: 'pre', clock: '', detail: '', date: new Date(Date.now() + 86400000).toISOString() });
+    ev.teams[1] = { ...ev.teams[1], name: 'Wolverhampton Wanderers' };
+    board = { events: [ev], at: new Date().toISOString() };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow.pre');
+    const over = await page.evaluate(() => {
+      const row = document.querySelector('.mrow.pre'), r = row.getBoundingClientRect();
+      const edge = r.right - parseFloat(getComputedStyle(row).paddingRight);
+      return [...row.querySelectorAll('.pwhen *')].filter(n => n.getBoundingClientRect().right > edge + 0.5).length;
+    });
+    assert.equal(over, 0);
+    await ctx.close();
+  });
+
+  test('the cricket sheet opens on the score', async () => {
+    // It used to say "Thunder need 24 runs" between two crests, and no score.
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const ev = cricketMatch();
+    ev.teams[1] = { ...ev.teams[1], score: '252 & 38/1 (19 ov, target 380)' };
+    await openSheet(page, ev);
+    assert.deepEqual(await page.$$eval('#sheetHero .cv', ns => ns.map(n => n.textContent)), ['205/8', '38/1']);
+    assert.deepEqual(await page.$$eval('#sheetHero .nm small', ns => ns.map(n => n.textContent)), ['20 ov', '252 & 38/1 · 19 ov']);
+    assert.match(await page.textContent('#sheetHero'), /Thunder need 24 runs/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the scorers are named only when they add up to the score', async () => {
+    const goal = (clock, who, teamId, typeText = 'Goal') => ({ kind: 'goal', clock, typeText, teamId, players: [who, 'Assist'] });
+    const ev = match();
+    ev.teams = ev.teams.map((t, i) => ({ ...t, score: i ? '1' : '2' }));
+    // Newest first, as the server sends it.
+    const timeline = [goal("60'", 'Saka', '359', 'Penalty - Scored'), goal("40'", 'Palmer', '363'), goal("12'", 'Saka', '359')];
+    for (const [list, want] of [
+      [timeline, ["Saka 12', 60' (pen)", "Palmer 40'"]],
+      [timeline.slice(1), []],
+    ]) {
+      const { ctx, page, errors } = await open();
+      await seed(page, {});
+      await openSheet(page, ev, { timeline: list });
+      const got = await page.$$eval('#heroGoals .goals > div', ns => ns.map(n => n.textContent));
+      assert.deepEqual(got, want);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+
+  test('a four and a six are told apart', async () => {
+    const { ctx, page } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const ball = (over, runs) => ({ over, runs, wicket: false, text: 'x', score: '' });
+    await openSheet(page, cricketMatch(), { balls: [ball(1.3, 6), ball(1.2, 4), ball(1.1, 1)] });
+    await page.locator('#sheetSeg button').filter({ hasText: 'Commentary' }).click();
+    await page.waitForSelector('.ball.r6');
+    // Not merely different: they were 17% and 19% of the same lime. A six is
+    // the solid colour and a four is a tint of it.
+    const solid = s => page.$eval(s, n => {
+      const c = document.createElement('canvas').getContext('2d');
+      c.fillStyle = getComputedStyle(n).backgroundColor; c.fillRect(0, 0, 1, 1);
+      return c.getImageData(0, 0, 1, 1).data[3] === 255;
+    });
+    assert.equal(await solid('.ball.r6'), true);
+    assert.equal(await solid('.ball.r4'), false);
+    await ctx.close();
+  });
+
+  test('the smallest text can be read, in both themes', async () => {
+    for (const theme of ['dark', 'light']) {
+      const { ctx, page } = await open();
+      await seed(page, {});
+      await page.addInitScript(t => localStorage.setItem('sportsTheme', t), theme);
+      board = { events: [match()], at: new Date().toISOString() };
+      await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+      await page.waitForSelector('.mrow');
+      const ratios = await page.evaluate(() => {
+        const rgb = v => {
+          const d = document.createElement('i'); d.style.color = 'var(' + v + ')'; document.body.append(d);
+          const c = document.createElement('canvas').getContext('2d');
+          c.fillStyle = getComputedStyle(d).color; c.fillRect(0, 0, 1, 1); d.remove();
+          return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const lum = c => c.map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+          .reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0);
+        const ratio = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+        return ['--label-2', '--label-3'].flatMap(ink => ['--bg', '--surface'].map(on => [ink + ' on ' + on, ratio(ink, on)]));
+      });
+      ratios.forEach(([what, r]) => assert.ok(r >= 4.5, theme + ': ' + what + ' is ' + r.toFixed(2)));
+      await ctx.close();
+    }
   });
 
   test('a sport filter with nothing in it says which, and offers the way back', async () => {
