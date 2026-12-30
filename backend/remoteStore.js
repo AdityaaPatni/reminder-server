@@ -26,7 +26,12 @@
 // sportsLabels is what competitions outside the built-in list are called.
 // Losing it is not losing data, but it is losing every name until each one
 // happens to have a match again, which on a quiet week is a long time.
-const DURABLE = ['subs', 'reminders', 'sportsSubs', 'newsSubs', 'sportsLabels'];
+//
+// sportsDiag is the fault list and sportsWatch is who has been told about an
+// outage. Both are written sparingly by sports.js: whatever is named here is
+// uploaded each time it changes, so neither may change on every poll.
+const DURABLE = ['subs', 'reminders', 'sportsSubs', 'newsSubs', 'sportsLabels',
+  'sportsDiag', 'sportsWatch'];
 
 const URL_ENV = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';

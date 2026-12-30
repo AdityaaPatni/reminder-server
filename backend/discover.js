@@ -98,7 +98,17 @@ function parseHeader(json, sport) {
   return out;
 }
 
-function createDiscovery({ store, persist, ttlMinutes = 15 }) {
+/* How long an old list of competitions is still a usable one. They run for
+   weeks, so yesterday's list is nearly right; no list at all means nobody who
+   follows a team gets any scores. */
+const STALE_LIST_MS = 24 * 60 * 60 * 1000;
+const RETRY_LIST_MS = 60 * 1000;
+
+/**
+ * @param report  told (sport, why) when a lookup is failing, (sport, null) when it works
+ * @param events  how to read one competition's matches
+ */
+function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, events }) {
   store.sportsDirectory = store.sportsDirectory || { cricket: {}, football: {} };
   const cache = new Map();   // sport -> { at, competitions }
 
@@ -120,14 +130,18 @@ function createDiscovery({ store, persist, ttlMinutes = 15 }) {
   async function competitions(sport, maxAgeMs = ttlMinutes * 60 * 1000) {
     const hit = cache.get(sport);
     if (hit && Date.now() - hit.at < maxAgeMs) return hit.competitions;
+    if (hit && hit.retryAt > Date.now()) return hit.competitions;
 
     const merged = new Map();
+    let answered = 0, why = '';
     const now = new Date();
     for (const offset of DAY_OFFSETS) {
       const d = new Date(now.getTime() + offset * 86400000);
       const url = `${HEADER}?sport=${sport}${offset ? '&dates=' + yyyymmdd(d) : ''}`;
       let json;
-      try { json = await getJson(url); } catch (e) { continue; }
+      try { json = await getJson(url); } catch (e) { why = e.message; continue; }
+      if (!json || !Array.isArray(json.sports)) { why = 'no sports array'; continue; }
+      answered += 1;
       for (const comp of parseHeader(json, sport)) {
         const existing = merged.get(comp.id);
         if (!existing) { merged.set(comp.id, comp); continue; }
@@ -135,6 +149,19 @@ function createDiscovery({ store, persist, ttlMinutes = 15 }) {
         existing.events.push(...comp.events.filter(e => !seen.has(e.id)));
       }
     }
+
+    /* Not one day answered. That used to come back as an empty list, which
+       reads as "nothing is on" and left anybody following only teams with a
+       server that polled nothing and called itself idle. */
+    if (!answered) {
+      report(sport, why);
+      if (hit && Date.now() - hit.at < STALE_LIST_MS) {
+        hit.retryAt = Date.now() + RETRY_LIST_MS;
+        return hit.competitions;
+      }
+      throw new Error(why || 'no answer');
+    }
+    report(sport, null);
 
     const competitionsList = [...merged.values()];
     competitionsList.forEach(c => c.events.forEach(e => remember(sport === 'cricket' ? 'cricket' : 'football', e.teams)));
@@ -176,14 +203,28 @@ function createDiscovery({ store, persist, ttlMinutes = 15 }) {
 
     const want = new Set(teamIds.map(String));
     const found = [];
+    let answered = 0, why = '';
     await Promise.all(leagueIds.map(async id => {
       try {
+        if (events) {
+          const list = await events(id);
+          answered += 1;
+          if (list.some(ev => ev.teams.some(t => want.has(String(t.id))))) found.push(id);
+          return;
+        }
         const json = await getJson(`https://site.api.espn.com/apis/site/v2/sports/${id}/scoreboard`);
+        answered += 1;
         const hasTeam = (json.events || []).some(ev =>
           ((ev.competitions || [])[0] || {}).competitors?.some(c => want.has(String((c.team || {}).id))));
         if (hasTeam) found.push(id);
-      } catch { /* skip this league */ }
+      } catch (e) { why = e.message; }              // skip this league
     }));
+    // Remembering "found nowhere" because nothing answered would keep the
+    // poller off this team's matches for ten minutes after the feed is back.
+    if (leagueIds.length && !answered) {
+      if (hit && Date.now() - hit.at < STALE_LIST_MS) return hit.leagues;
+      throw new Error(why || 'no answer');
+    }
     scanCache.set(key, { at: Date.now(), leagues: found });
     return found;
   }

@@ -1797,4 +1797,36 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  test('a fault in the page is reported once, and a lost signal is not', async () => {
+    const { ctx, page } = await open({ serviceWorkers: 'block' });
+    const sent = [];
+    await ctx.route('**/sports/client-error', r => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true } }); });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForTimeout(500);
+    assert.deepEqual(sent, [], 'an ordinary start reports nothing');
+    await page.evaluate(() => {
+      for (let i = 0; i < 3; i++) Promise.reject(new Error('boom'));
+      Promise.reject(new TypeError('Load failed'));
+      setTimeout(() => { throw new Error('bang'); });
+    });
+    await page.waitForTimeout(500);
+    assert.deepEqual(sent.map(s => s.where).sort(), ['promise', 'window']);
+    assert.equal(sent.find(s => s.where === 'promise').message, 'boom');
+    await ctx.close();
+  });
+
+  test('an app script that will not even parse still gets reported', async () => {
+    const { ctx, page } = await open({ serviceWorkers: 'block' });
+    const sent = [];
+    await ctx.route('**/sports/client-error', r => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true } }); });
+    await ctx.route('**/sports.html', async r => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, body: (await res.text()).replace('const API = location.origin;', 'const API = = 1;') });
+    });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForTimeout(500);
+    assert.match((sent[0] || {}).message || 'nothing sent', /SyntaxError/);
+    await ctx.close();
+  });
 });

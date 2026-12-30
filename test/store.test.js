@@ -21,8 +21,12 @@ test('only durable things are carried, not caches', () => {
   // mentions it, and a tour between legs or a league out of season is in no
   // answer at all. Dropping it meant a followed competition showing as its own
   // id after every redeploy, sometimes for weeks.
+  //
+  // sportsDiag and sportsWatch are what has been going wrong and who has been
+  // told. A deploy is when that record is most wanted, and forgetting who was
+  // told would repeat the news. resilience.test.js checks they change rarely.
   assert.deepEqual([...remote.DURABLE].sort(),
-    ['newsSubs', 'reminders', 'sportsLabels', 'sportsSubs', 'subs']);
+    ['newsSubs', 'reminders', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
 });
 
 test('a copy from off-box is merged into the live store in place', () => {

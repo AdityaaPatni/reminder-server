@@ -19,6 +19,11 @@
 const webpush = require('web-push');
 const detail = require('./sportsDetail');
 const { createDiscovery } = require('./discover');
+const { createDiag } = require('./diag');
+
+/* What is going wrong, as the app itself sees it. Module-scoped because the
+   scoreboard fetchers below are too, and because there is one of this app. */
+const diag = createDiag();
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports';
 
@@ -401,26 +406,150 @@ function normalizeEvent(leagueId, ev) {
   };
 }
 
-async function fetchLeague(leagueId) {
-  const json = await getJson(`${ESPN}/${leagueId}/scoreboard`);
+/* ---------------------------------------------------- two ways in -------
+ *
+ * Everything this app knows about a match comes from one undocumented ESPN
+ * endpoint. Undocumented means nobody owes us the shape it answers in, and
+ * the dangerous failure is not the one where it stops answering -- that is
+ * loud, and the app already says so. It is the one where it answers 200 with
+ * JSON we no longer understand, because an empty board and a board with no
+ * matches on it look exactly alike.
+ *
+ * So: a second door, and a way to tell the two apart.
+ *
+ * The mirror is ESPN's own CDN, on a different host, with no key. Compared
+ * against the primary over twenty football competitions it was identical,
+ * match for match. For cricket each match it carries is right but it often
+ * carries only some of them, and has been seen to leave out one in play, so
+ * a cricket answer from it is topped up from the last full one.
+ *
+ * If ESPN reshapes both at once this buys nothing; one host being down or one
+ * path being retired is the likelier day.
+ */
+const ESPN_MIRROR = 'https://cdn.espn.com/core';
+
+/** The mirror wants the sport and the competition as separate arguments. */
+function mirrorUrl(leagueId, base = ESPN_MIRROR) {
+  const cut = leagueId.indexOf('/');
+  if (cut < 1) return null;
+  return `${base}/${leagueId.slice(0, cut)}/scoreboard` +
+    `?xhr=1&league=${encodeURIComponent(leagueId.slice(cut + 1))}`;
+}
+
+/**
+ * What a scoreboard gave us, and whether we understood it.
+ *
+ * `events` missing altogether, or present with matches in it that none of
+ * our parsing can make sense of, means the shape moved under us. An `events`
+ * array that is simply empty does not: most competitions have no match on
+ * most days, and treating a quiet Tuesday as a failure would cry wolf every
+ * week until nobody believed it.
+ */
+function readScoreboard(leagueId, body) {
+  if (!body || !Array.isArray(body.events)) return { ok: false, why: 'no events array' };
+  const raw = body.events;
+  const named = raw.filter(ev => ev && ev.id);
+  const events = named.map(ev => normalizeEvent(leagueId, ev)).filter(ev => ev.teams.length >= 2);
+  if (named.length && !events.length) {
+    return { ok: false, why: `${named.length} matches, none parsed` };
+  }
+  return { ok: true, events, label: ((body.leagues || [])[0] || {}).name };
+}
+
+/* The two bases are arguments so a test can stand a fake ESPN in front of
+   this and shut either door on purpose. Nothing else passes them. */
+async function fetchLeague(leagueId, apiBase = ESPN, mirrorBase = ESPN_MIRROR) {
+  const trouble = [];
+  const attempt = async (door, url, pick) => {
+    try {
+      const json = await getJson(url);
+      const got = readScoreboard(leagueId, pick(json));
+      if (got.ok) return got;
+      trouble.push(`${door}: ${got.why}`);
+    } catch (e) { trouble.push(`${door}: ${e.message}`); }
+    return null;
+  };
+
+  const first = await attempt('primary', `${apiBase}/${leagueId}/scoreboard`, j => j);
+  if (first) {
+    diag.clear('feed', leagueId);
+    lastFull.set(leagueId, { at: Date.now(), events: first.events });
+    return finish(leagueId, first);
+  }
+
+  const url = mirrorUrl(leagueId, mirrorBase);
+  const second = url && await attempt('mirror', url, j => ((j || {}).content || {}).sbData);
+  if (second) {
+    // Worth recording even though the app is fine: it is the warning that
+    // comes before both doors shut.
+    feedTrouble(leagueId, trouble.join('; '), 'mirror answered');
+    if (sportOf(leagueId) === 'cricket') {
+      const have = new Set(second.events.map(ev => ev.id));
+      second.events.push(...recentFull(leagueId).filter(ev => !have.has(ev.id)));
+    } else {
+      lastFull.set(leagueId, { at: Date.now(), events: second.events });
+    }
+    return finish(leagueId, second);
+  }
+
+  feedTrouble(leagueId, trouble.join('; '), 'both doors shut');
+  throw new Error(trouble.join('; '));
+}
+
+function finish(leagueId, got) {
   // A scoreboard names itself. Without this, a discovered series shows as its
   // raw id ("cricket/21320") until some other call happens to sweep discovery.
-  const own = ((json.leagues || [])[0] || {}).name;
-  // Learned from the scoreboard's own answer, which names itself even on a day
-  // the competition has no match to report.
-  if (own && !LEAGUE_BY_ID.has(leagueId)) rememberLabel(leagueId, own);
-  const events = (json.events || []).filter(ev => ev && ev.id);
-  return events.map(ev => normalizeEvent(leagueId, ev)).filter(ev => ev.teams.length >= 2);
+  if (got.label && !LEAGUE_BY_ID.has(leagueId)) rememberLabel(leagueId, got.label);
+  return got.events;
+}
+
+/** One league's scoreboard is misbehaving. Same fault twice is one entry. */
+function feedTrouble(leagueId, why, outcome) {
+  diag.note('feed', leagueId, why || 'unreadable', outcome);
 }
 
 const liveCache = new Map();
 
+/* How long a board that can no longer be refreshed is still worth showing.
+   A score from twenty minutes ago is a score; one from this morning is a lie
+   with a timestamp. */
+const STALE_GRACE_MS = 20 * 60 * 1000;
+
+/* The last complete answer for each competition, stamped when ESPN gave it.
+   Apart from liveCache on purpose: that one is re-stamped by whoever reads
+   it, and an old board must never be able to renew its own age. */
+const lastFull = new Map();
+/** Competitions whose old board is being shown because no new one can be had. */
+const staleBoards = new Set();
+
+function recentFull(leagueId) {
+  const good = lastFull.get(leagueId);
+  return good && Date.now() - good.at < STALE_GRACE_MS ? good.events : [];
+}
+
+/**
+ * One competition's matches, cached for up to `maxAgeMs`.
+ *
+ * With both doors shut a screen gets the last board that was understood,
+ * because an empty one looks exactly like a day with no matches. An age of
+ * zero is the poller, and it gets the error instead: the poller decides
+ * whether the feed is working, and handing it an old board would have it
+ * report a dead feed as a healthy one for ever.
+ */
 async function leagueEvents(leagueId, maxAgeMs = 20000) {
   const hit = liveCache.get(leagueId);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.events;
-  const events = await fetchLeague(leagueId);
-  liveCache.set(leagueId, { at: Date.now(), events });
-  return events;
+  try {
+    const events = await fetchLeague(leagueId);
+    liveCache.set(leagueId, { at: Date.now(), events });
+    staleBoards.delete(leagueId);
+    return events;
+  } catch (e) {
+    const old = maxAgeMs > 0 ? recentFull(leagueId) : [];
+    if (!old.length) { staleBoards.delete(leagueId); throw e; }
+    staleBoards.add(leagueId);
+    return old;
+  }
 }
 
 /* -------------------------------------------------------------- wording */
@@ -883,7 +1012,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   // under, so a follow saved before the slug fix still matches the events it
   // asked for. Per service, not per module: it is this server's own state.
   const formerLeagueId = new Map();
-  const discovery = suppliedDiscovery || createDiscovery({ store, persist });
+  const discovery = suppliedDiscovery || createDiscovery({
+    store, persist,
+    events: id => eventsIn(id, 60000),
+    report: (sport, why) => (why ? diag.note('discovery', sport, why) : diag.clear('discovery', sport)),
+  });
 
   /* Silence is the failure mode nobody notices: a quiet afternoon and a
      broken server look identical from the outside. These are what tell them
@@ -892,6 +1025,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   const health = {
     lastPollOkAt: null,      // a poll that fetched at least one scoreboard
     lastPollTryAt: null,
+    failedSweeps: 0,         // in a row, with nothing answering
+    failingSince: null,      // when that run began
+    lastSweepAt: null,
     lastPollError: null,
     lastAlertAt: null,       // a push the push service accepted
     lastSendError: null,
@@ -1132,6 +1268,80 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     }
   }
 
+  /* ------------------------------------------------------- the watchdog --
+   *
+   * When nothing has got through for long enough that alerts are certainly
+   * being missed, say so on the phone that is missing them.
+   *
+   * It is deliberately hard to set off, because a false alarm teaches the
+   * reader to distrust the notifications that matter:
+   *   - sweeps must have failed back to back for twenty minutes, counted from
+   *     the first failure and not from the last success, so a server that has
+   *     simply been asleep does not wake up and announce an outage;
+   *   - only a phone that follows something is told;
+   *   - at most once in six hours, remembered across a deploy;
+   *   - never in quiet hours. It is said when they end, if still true.
+   */
+  const BROKEN_FOR_MS = 20 * 60 * 1000;
+  const REMIND_EVERY_MS = 6 * 60 * 60 * 1000;
+  const RETRY_TELL_MS = 10 * 60 * 1000;
+  const SLEPT_MS = 15 * 60 * 1000;
+
+  /** Note how a sweep went. */
+  function sweepDone(ok, nowMs = Date.now()) {
+    const slept = nowMs - (health.lastSweepAt || nowMs) > SLEPT_MS;
+    health.lastSweepAt = nowMs;
+    if (ok) { health.failedSweeps = 0; health.failingSince = null; return; }
+    if (slept || !health.failingSince) { health.failedSweeps = 0; health.failingSince = nowMs; }
+    health.failedSweeps += 1;
+  }
+
+  const followsAnything = prefs => !!((prefs.leagues || []).length || (prefs.matches || []).length ||
+    ['cricket', 'football'].some(k => ((prefs.follow || {})[k] || []).length));
+
+  async function watchdog(nowMs = Date.now()) {
+    // userId -> { at, ok }: who has been told, when, and whether it got there.
+    const told = store.sportsWatch = store.sportsWatch || {};
+    const word = (userId, title, body) => send(userId, {
+      kind: 'health', title, body, tag: 'health', url: '/sports.html', ts: nowMs, quiet: true,
+    }, { urgency: 'normal', TTL: 3600 });
+
+    if (!health.failingSince) {
+      for (const userId of Object.keys(told)) {
+        const rec = store.sportsSubs[userId];
+        if (rec && inQuietHours(rec.prefs || {}, new Date(nowMs))) continue;
+        const heard = told[userId].ok;
+        delete told[userId];
+        if (rec && heard) await word(userId, 'Scores are back', 'The scoreboard is updating again.');
+      }
+      return;
+    }
+
+    const brokenFor = nowMs - health.failingSince;
+    if (health.failedSweeps < 3 || brokenFor < BROKEN_FOR_MS) return;
+    for (const [userId, prefs] of activeSubs()) {
+      const last = told[userId];
+      if (last && nowMs - last.at < (last.ok ? REMIND_EVERY_MS : RETRY_TELL_MS)) continue;
+      if (!followsAnything(prefs) || inQuietHours(prefs, new Date(nowMs))) continue;
+      const ok = await word(userId, 'Scores are not updating',
+        `Nothing has come through for ${Math.round(brokenFor / 60000)} minutes. ` +
+        'Alerts may be missed until it is back.');
+      told[userId] = { at: nowMs, ok };
+    }
+  }
+
+  /* The fault list is uploaded whenever it changes, and a count ticks up on
+     every failed poll, so it is saved when the set of problems changes and
+     otherwise only now and then. The free store has a monthly allowance. */
+  let savedSignature = '', savedDiagAt = 0;
+  function saveDiag(nowMs = Date.now()) {
+    const sig = diag.signature();
+    const age = nowMs - savedDiagAt;
+    if (sig === savedSignature ? (!sig || age < 60 * 60 * 1000) : age < 5 * 60 * 1000) return;
+    savedSignature = sig; savedDiagAt = nowMs;
+    store.sportsDiag = diag.dump();
+  }
+
   /** Fetch a live match's detail feed and turn it into alerts. */
   async function enrich(ev) {
     const key = ev.id;
@@ -1145,14 +1355,17 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           sport: 'football', at: Date.now(), state: r.state,
           finalAnnounced: (saved && saved.finalAnnounced) || r.alerts.some(a => a.kind === 'final'),
         };
+        diag.clear('detail', ev.league);
         return r.alerts;
       }
       const { items, pageCount } = await detail.cricketBalls(ev.league, ev.id, prevState && prevState.page);
       const r = detail.diffCricket(ev, prevState, items, pageCount);
       store.sportsDetail[key] = { sport: 'cricket', at: Date.now(), state: r.state };
+      diag.clear('detail', ev.league);
       return r.alerts;
     } catch (e) {
       console.error('[sports] detail failed', ev.league, ev.id, e.message);
+      diag.note('detail', ev.league, e.message, 'using the scoreboard instead');
       return null;                                 // null = fall back to scoreboard diffing
     }
   }
@@ -1164,6 +1377,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     running = true;
     health.lastPollTryAt = Date.now();
     let fetched = 0;
+    let outcome = null;                            // null: nothing was asked
     try {
       const leagues = await followedLeagues();
       if (!leagues.length) {
@@ -1172,6 +1386,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         lastLiveCount = lastKeenCount = 0;
         health.leaguesWatched = 0;
         health.nothingToPoll = true;
+        // Unless a team is followed and the lookup for it is what failed.
+        if (health.followsTeams && health.discoveryError) outcome = false;
         return { live: 0 };
       }
       health.nothingToPoll = false;
@@ -1195,6 +1411,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       }
       // One league out of six failing is ESPN being ESPN; none of them
       // answering is the server having lost its feed.
+      outcome = fetched > 0;
       const lastSaw = health.lastPollOkAt;
       if (fetched) { health.lastPollOkAt = Date.now(); if (fetched === leagues.length) health.lastPollError = null; }
       /* How far behind play an alert from this cycle can be.
@@ -1344,14 +1561,23 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       for (const [id, d] of Object.entries(store.sportsDetail)) {
         if (!d || !d.at || d.at < cutoff) delete store.sportsDetail[id];
       }
-      persist();
+      diag.clear('poll', 'sweep');
       return { live: lastLiveCount };
     } catch (e) {
       console.error('[sports] poll error', e.message);
       health.lastPollError = e.message;
+      diag.note('poll', 'sweep', e.message);
+      outcome = false;
       return { live: lastLiveCount };
     } finally {
-      running = false;
+      try {
+        if (outcome !== null) { sweepDone(outcome); await watchdog(); }
+        saveDiag();
+        persist();
+      } catch (err) {
+        // A watchdog that can break the poller is a liability, not a safeguard.
+        console.error('[sports] watchdog', err && err.message);
+      } finally { running = false; }
     }
   }
 
@@ -1371,7 +1597,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
    */
   function feedOk() {
     if (!health.lastPollTryAt) return true;            // nothing has run yet
-    if (health.nothingToPoll) return true;             // nothing to ask for
+    // Nothing to ask for -- or no way to find out what to ask for, which
+    // looks the same from the poller and is not the same at all.
+    if (health.nothingToPoll) return !(health.discoveryError && health.failedSweeps >= 3);
     const since = age(health.lastPollOkAt);
     if (since === null) return false;                  // it has never worked
     return since <= cadenceSeconds() * 4 + 60;
@@ -1390,6 +1618,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   }
 
   function start() {
+    // Here and not when the service is built: the server reads the off-box
+    // store in between, and before that there is nothing to load.
+    diag.load(store.sportsDiag);
+    savedSignature = diag.signature();
     setTimeout(async () => { await poll(); loop(); }, 4000);
     console.log(`[sports] polling every ${keenPollSeconds}s on a followed match, ` +
       `${livePollSeconds}s while anything is live, ${idlePollSeconds}s otherwise`);
@@ -1398,6 +1630,41 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   /* ---------------------------------------------------------- routes */
 
   function register(app) {
+    /**
+     * What is wrong with this app, as the app sees it. Open to anyone with
+     * the URL: it holds the app's own faults and no subscription, id or key.
+     */
+    app.get('/sports/diagnostics', (_req, res) => {
+      const items = diag.list();
+      res.json({
+        ok: items.length === 0,
+        problems: items.length,
+        dropped: diag.dropped,
+        feedOk: feedOk(),
+        pollOkAgo: age(health.lastPollOkAt),
+        lastPollError: health.lastPollError,
+        items,
+      });
+    });
+
+    /**
+     * The page reporting its own faults, which otherwise never leave the
+     * phone. Anyone can post here, so it is rationed: sixty an hour, short
+     * strings, and a small share of the fault list (see AREA_MAX in diag.js).
+     */
+    let clientHour = 0, clientCount = 0;
+    app.post('/sports/client-error', (req, res) => {
+      const { where, message } = req.body || {};
+      if (typeof message !== 'string' || !message) return res.status(400).json({ ok: false });
+      const hour = Math.floor(Date.now() / 3600000);
+      if (hour !== clientHour) { clientHour = hour; clientCount = 0; }
+      if (++clientCount > 60) return res.status(429).json({ ok: false });
+      const at = typeof where === 'string' && where ? where.slice(0, 60) : 'page';
+      // Two different errors from one place are two problems.
+      diag.note('client', `${at}: ${message.slice(0, 50)}`, message.slice(0, 300));
+      res.json({ ok: true });
+    });
+
     /**
      * The match in front of you, as it changes.
      *
@@ -1757,11 +2024,12 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
       // Same question as /sports/prefs answers: can this phone be reached?
       // The choices in the record are still used above either way.
-      return { mine, names, knowsYou: userId ? !!(rec && rec.subscription) : undefined };
+      return { mine, names, knowsYou: userId ? !!(rec && rec.subscription) : undefined,
+        stale: [...ids].some(id => staleBoards.has(id)) };
     }
 
     app.get('/sports/my-board', async (req, res) => {
-      const { mine, names, knowsYou } =
+      const { mine, names, knowsYou, stale } =
         await buildBoard(String(req.query.userId || ''), req.query.prefs);
       res.json({
         events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
@@ -1770,7 +2038,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         knowsYou,
         // Enough for the phone to tell a quiet afternoon from a broken server.
         // Only the two states worth interrupting someone over are sent.
-        feedOk: feedOk(),
+        feedOk: feedOk() && !stale,
         pushFailing: health.sendFailures >= 3,
       });
     });
@@ -2014,6 +2282,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       streams: streaming,
     }),
     __health: health,
+    __diag: diag, __watchdog: watchdog, __sweepDone: sweepDone, __saveDiag: saveDiag,
     __onBoard: onBoard, __notifies: notifies, __wants: wants,
     __keenlyFollowed: keenlyFollowed, __cadenceSeconds: cadenceSeconds,
     __repairFootballLeagues: repairFootballLeagues, __formerLeagueId: formerLeagueId,
@@ -2032,5 +2301,6 @@ module.exports = {
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
+  mirrorUrl, readScoreboard, diag, __fetchLeagueFrom: fetchLeague, __lastFull: lastFull, __liveCache: liveCache,
   width, oneLine, fit, alertLine, competition, titleLine, plain, requirement, minuteFirst,
 };

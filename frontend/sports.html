@@ -916,6 +916,29 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
 
 <script>
 "use strict";
+/* The page reporting its own faults. In a script of its own, ahead of the
+   app's, so that it is still standing when the app's fails to parse at all.
+   Each message is sent once, eight at most, and nothing waits on it. */
+const reported = new Set();
+function reportFault(where, message) {
+  try {
+    const text = String(message).slice(0, 300), key = where + '|' + text;
+    if (reported.has(key) || reported.size >= 8) return;
+    // A phone in a lift is not a fault, and neither is this browser notice.
+    if (navigator.onLine === false || /load failed|failed to fetch|networkerror|abort|ResizeObserver loop/i.test(text)) return;
+    reported.add(key);
+    fetch('/sports/client-error', { method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ where, message: text }) }).catch(() => {});
+  } catch (_) { /* a reporter that throws is worse than no reporter */ }
+}
+addEventListener('error', e => {
+  if (e.message) reportFault('window', e.message + ' @ ' + String(e.filename || '?').split('?')[0] + ':' + (e.lineno || 0));
+});
+addEventListener('unhandledrejection', e => reportFault('promise', (e.reason && e.reason.message) || e.reason));
+</script>
+<script>
+"use strict";
 /* =============================== plumbing =============================== */
 const API = location.origin;
 const $ = (s, r) => (r || document).querySelector(s);
@@ -925,7 +948,15 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 
 const api = async (path, opts) => {
   const r = await fetch(API + path, opts);
-  if (!r.ok) throw new Error((await r.text().catch(() => '')) || ('HTTP ' + r.status));
+  if (!r.ok) {
+    const body = (await r.text().catch(() => '')) || '';
+    /* A 429 or a 5xx is the server having a bad minute, and it knows. And
+       validate answers 404 to a mistyped competition, which is its job. */
+    if (r.status < 500 && r.status !== 429 && !path.startsWith('/sports/validate')) {
+      reportFault('api ' + path.split('?')[0], 'HTTP ' + r.status + ' ' + body.slice(0, 120));
+    }
+    throw new Error(body || ('HTTP ' + r.status));
+  }
   return r.json();
 };
 const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
