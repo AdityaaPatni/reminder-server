@@ -104,6 +104,32 @@ function parseHeader(json, sport) {
 const STALE_LIST_MS = 24 * 60 * 60 * 1000;
 const RETRY_LIST_MS = 60 * 1000;
 
+// "soccer/eng.w.1", "soccer/fifa.friendly.w", "New Zealand Cricket Women's Twenty20"
+const WOMENS = /\.w(\.|\s|$)|\bwom[ae]n|femen|f[ée]minin|\bliga f\b/i;
+
+const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// What people type for a side, where it is not the start of any word in its name.
+const SAID = { utd: 'united', spurs: 'tottenham', barca: 'barcelona', wolves: 'wolverhampton', juve: 'juventus' };
+
+/**
+ * How well a side answers what was typed; 9 is not at all.
+ *
+ * It used to be "contains", in the order the sides were last seen, so "man"
+ * offered Oman, Alemannia Aachen and Le Mans before either Manchester club,
+ * and "man utd" offered nothing.
+ */
+function matchRank(team, q) {
+  const name = plain(team.name), needle = plain(q);
+  if (!needle) return 0;
+  if (name === needle) return 0;
+  if (plain(team.abbr) === needle) return 1;
+  if (name.startsWith(needle)) return 1;
+  const words = name.split(/[^a-z0-9]+/).filter(Boolean);
+  const asked = needle.split(/\s+/).map(w => SAID[w] || w);
+  if (asked.every(w => words.some(x => x.startsWith(w)))) return words[0].startsWith(asked[0]) ? 1 : 2;
+  return name.includes(needle) ? 3 : 9;
+}
+
 /**
  * @param report  told (sport, why) when a lookup is failing, (sport, null) when it works
  * @param events  how to read one competition's matches
@@ -112,7 +138,7 @@ function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, e
   store.sportsDirectory = store.sportsDirectory || { cricket: {}, football: {} };
   const cache = new Map();   // sport -> { at, competitions }
 
-  function remember(sport, teams) {
+  function remember(sport, teams, league = '') {
     const dir = store.sportsDirectory[sport] || (store.sportsDirectory[sport] = {});
     for (const t of teams) {
       const prev = dir[t.id] || {};
@@ -121,6 +147,9 @@ function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, e
         abbr: t.abbr || prev.abbr,
         logo: t.logo || prev.logo,
         national: t.national || prev.national || false,
+        // A club's men and women share a name and a crest, so a search for
+        // Manchester City listed it twice with nothing to choose between.
+        women: WOMENS.test(league) || prev.women || false,
         seen: Date.now(),
       };
     }
@@ -164,7 +193,7 @@ function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, e
     report(sport, null);
 
     const competitionsList = [...merged.values()];
-    competitionsList.forEach(c => c.events.forEach(e => remember(sport === 'cricket' ? 'cricket' : 'football', e.teams)));
+    competitionsList.forEach(c => c.events.forEach(e => remember(sport === 'cricket' ? 'cricket' : 'football', e.teams, `${c.id} ${c.label}`)));
     if (competitionsList.length) {
       cache.set(sport, { at: Date.now(), competitions: competitionsList });
       persist();
@@ -230,18 +259,23 @@ function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, e
   }
 
   function directory(sport, q = '', limit = 60) {
-    const dir = store.sportsDirectory[sport] || {};
-    const needle = String(q).trim().toLowerCase();
-    let rows = Object.entries(dir).map(([id, t]) => ({ id, ...t }));
-    if (needle) {
-      rows = rows.filter(t => (t.name || '').toLowerCase().includes(needle) || (t.abbr || '').toLowerCase().includes(needle));
+    const sports = sport === 'all' ? ['football', 'cricket'] : [sport];
+    const rows = [];
+    for (const sp of sports) {
+      for (const [id, t] of Object.entries(store.sportsDirectory[sp] || {})) {
+        const rank = q ? matchRank(t, q) : 0;
+        if (rank < 9) rows.push({ rank, row: { id, sport: sp, ...t } });
+      }
     }
-    // National sides first, then most recently seen.
-    rows.sort((a, b) => (b.national - a.national) || (b.seen || 0) - (a.seen || 0) || String(a.name).localeCompare(String(b.name)));
-    return rows.slice(0, limit);
+    // Best match first, then national sides, then the men's team that most
+    // people mean by the name alone, then whoever was seen most recently.
+    rows.sort((a, b) => a.rank - b.rank || (b.row.national - a.row.national) ||
+      (Boolean(a.row.women) - Boolean(b.row.women)) ||
+      (b.row.seen || 0) - (a.row.seen || 0) || String(a.row.name).localeCompare(String(b.row.name)));
+    return rows.slice(0, limit).map(r => r.row);
   }
 
   return { competitions, fixtures, leaguesForTeams, scanLeagues, directory, remember };
 }
 
-module.exports = { createDiscovery, parseHeader };
+module.exports = { createDiscovery, parseHeader, matchRank };

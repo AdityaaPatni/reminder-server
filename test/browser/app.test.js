@@ -2110,4 +2110,209 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.match((sent[0] || {}).message || 'nothing sent', /SyntaxError/);
     await ctx.close();
   });
+
+  /* ---- the screens you only see when something is slow, broken or empty ---- */
+  const never = r => new Promise(() => {});                  // a server still waking up
+
+  test('the last board is on screen before the server has said a word', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await ctx.route('**/sports/**', never);
+    await seed(page, {}, { at: new Date(Date.now() - 5 * H).toISOString(), events: [match()] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow', { timeout: 2000 });
+    // Five hours old is not "1 live", whatever it was then.
+    assert.match(await page.locator('#hsub').innerText(), /Updating/);
+    assert.doesNotMatch(await page.locator('#hsub').innerText(), /live/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('with no board to show it shows it is loading, then why it is slow', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await ctx.route('**/sports/**', never);
+    await seed(page, {}, null);
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.sk', { timeout: 2000 });
+    assert.equal(await page.locator('.skw .note').isVisible(), false);
+    await page.waitForSelector('.skw .note:not([hidden])', { timeout: 7000 });
+    assert.match(await page.locator('.skw .note').innerText(), /Waking the server/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a server that fails says so inside one card, and an old board owns up to its age', async () => {
+    const down = r => r.fulfill({ status: 503, body: 'Service unavailable' });
+    let { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await ctx.route('**/sports/my-board*', down);
+    await seed(page, {}, null);
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.empty #boardRetry');
+    const s = await page.evaluate(() => {
+      const c = document.querySelector('.empty').getBoundingClientRect();
+      const p = document.querySelector('.empty p').getBoundingClientRect();
+      const b = document.querySelector('#boardRetry').getBoundingClientRect();
+      return { under: b.top - p.bottom, off: Math.abs((b.left + b.right) / 2 - (c.left + c.right) / 2),
+        page: document.body.getBoundingClientRect().height, screen: innerHeight };
+    });
+    assert.ok(s.under >= 12, 'the button is below the words, got ' + s.under);
+    assert.ok(s.off < 2, 'and in the middle, off by ' + s.off);
+    assert.ok(s.page >= s.screen - 1, 'the page reaches the bottom of the screen');
+    await ctx.unroute('**/sports/my-board*');
+    await page.click('#boardRetry');
+    await page.waitForSelector('.mrow');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    ({ ctx, page, errors } = await open({ serviceWorkers: 'block' }));
+    await ctx.route('**/sports/my-board*', down);
+    await seed(page, {}, { at: new Date(Date.now() - 9 * 60e3).toISOString(), events: [match()] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => /Last update/.test(document.querySelector('#hsub').textContent), null, { timeout: 5000 });
+    assert.doesNotMatch(await page.locator('#hsub').innerText(), /live/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('dark screens get the crest drawn for them, and the plain one where there is none', async () => {
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const E = 'https://a.espncdn.com/i/teamlogos/soccer/';
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await ctx.route('https://a.espncdn.com/**', r => r.request().url().includes('500-dark/999')
+      ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ contentType: 'image/png', body: PNG }));
+    const sides = match().teams;
+    board = { at: new Date().toISOString(), events: [match({ state: 'pre', teams: [
+      { ...sides[0], logo: E + '500/367.png' }, { ...sides[1], logo: E + '500/999.png' }] })] };
+    await seed(page, {});
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.waitForTimeout(500);
+    const srcs = () => page.$$eval('.mrow img.logo', is => is.map(i => i.getAttribute('src').split('soccer/')[1]));
+    assert.deepEqual(await srcs(), ['500-dark/367.png', '500/999.png'], 'a missing dark one is not a missing crest');
+    await page.evaluate(() => applyTheme('light'));
+    await page.waitForTimeout(200);
+    assert.deepEqual(await srcs(), ['500/367.png', '500/999.png']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  /* ---- Following ---- */
+  const openFollow = async (prefs, routes = {}) => {
+    const o = await open({ serviceWorkers: 'block' });
+    for (const [path, json] of Object.entries(routes)) await o.ctx.route('**' + path + '*', r =>
+      r.fulfill({ json: typeof json === 'function' ? json(new URL(r.request().url())) : json }));
+    await seed(o.page, prefs);
+    await o.page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await o.page.click('.tabbar button[data-view="follow"]');
+    await o.page.waitForTimeout(500);
+    return o;
+  };
+  const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('sportsPrefs')));
+
+  test('taking a team or a tournament off can be undone, picks and place included', async () => {
+    const { ctx, page, errors } = await openFollow({
+      leagues: ['soccer/eng.1', 'soccer/esp.1', 'cricket/8044'], teams: { 'soccer/eng.1': ['359'] },
+      teamMode: { 'soccer/eng.1': 'only' }, follow: { football: ['359', '360'], cricket: [] } });
+    await page.locator('#myComps .chip-x').first().click();
+    assert.deepEqual((await stored(page)).leagues, ['soccer/esp.1', 'cricket/8044']);
+    await page.click('.toast button');
+    let p = await stored(page);
+    assert.deepEqual(p.leagues, ['soccer/eng.1', 'soccer/esp.1', 'cricket/8044']);
+    assert.deepEqual([p.teams['soccer/eng.1'], p.teamMode['soccer/eng.1']], [['359'], 'only']);
+    await page.waitForTimeout(600);
+    await page.locator('#myTeams .chip').first().click();
+    assert.deepEqual((await stored(page)).follow.football, ['360']);
+    await page.click('.toast button');
+    assert.deepEqual((await stored(page)).follow.football, ['359', '360']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a tournament’s teams open under its own row, not below every other one', async () => {
+    const { ctx, page, errors } = await openFollow(
+      { leagues: ['soccer/eng.1', 'soccer/esp.1', 'soccer/ita.1', 'soccer/ger.1', 'soccer/fra.1', 'cricket/8044'] },
+      { '/sports/teams': { teams: [{ id: '359', name: 'Arsenal' }] } });
+    assert.deepEqual(await page.$$eval('#myComps > h3', hs => hs.map(h => h.textContent)), ['Football', 'Cricket']);
+    await page.locator('#myComps .chip-b').first().click();
+    await page.waitForSelector('.tp');
+    const gap = await page.evaluate(() => document.querySelector('.cfilter').getBoundingClientRect().top -
+      document.querySelector('.chip.open').getBoundingClientRect().bottom);
+    assert.ok(gap >= 0 && gap < 30, 'right under the chip that was tapped, got ' + gap);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('what can be added stays folded, is listed once, and can be searched', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ id: 'cricket/9' + i, label: 'Series ' + i, live: i === 19 ? 2 : 0 }));
+    const { ctx, page, errors } = await openFollow({ leagues: ['soccer/eng.1'] }, {
+      '/sports/leagues': { leagues: [{ id: 'soccer/eng.1', group: 'Football', label: 'Premier League' },
+        { id: 'cricket/8044', group: 'Cricket', label: 'Big Bash League' }] },
+      '/sports/series': u => ({ series: u.searchParams.get('sport') === 'football'
+        ? [{ id: 'soccer/eng.1', label: 'English Premier League' }]
+        : [{ id: 'cricket/1', label: 'Big Bash League' }, ...many] }) });
+    assert.equal(await page.locator('#compSearch').isVisible(), false);
+    await page.click('#addComps > summary');
+    const list = () => page.$$eval('#catalogue .chip', cs => cs.map(c => c.textContent.trim()));
+    const first = await list();
+    assert.equal(first[0], 'Series 19 2 live', 'what is live leads');
+    assert.equal(first.length, 6, 'and it is a short list: ' + first);
+    assert.equal(first.filter(l => l === 'Big Bash League').length, 1);
+    assert.ok(!first.some(l => /Premier/.test(l)), 'nothing already followed is offered');
+    await page.fill('#compSearch', 'series 17');
+    assert.deepEqual(await list(), ['Series 17']);
+    await page.click('#catalogue .chip');
+    assert.deepEqual((await stored(page)).leagues, ['soccer/eng.1', 'cricket/917']);
+    assert.match(await page.locator('#myComps').innerText(), /Series 17/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('one search covers both sports and tells two sides with one name apart', async () => {
+    const { ctx, page, errors } = await openFollow({ leagues: [], follow: { football: ['6'], cricket: [] } }, {
+      '/sports/search-teams': u => (assert.equal(u.searchParams.get('sport'), 'all'), { teams: [
+        { id: '6', sport: 'cricket', name: 'India' }, { id: '382', sport: 'football', name: 'Manchester City' },
+        { id: '19257', sport: 'football', name: 'Manchester City', women: true }] }) });
+    await page.fill('#teamSearch', 'in');
+    await page.waitForSelector('.res');
+    assert.deepEqual(await page.$$eval('.res small', s => s.map(x => x.textContent)), ['Cricket', 'Football', 'Football · Women']);
+    assert.equal(await page.locator('.res .plus').first().innerText(), '＋', 'football’s number 6 is somebody else');
+    await page.locator('.res').first().click();
+    const names = await page.$$eval('#myTeams .chip', cs => cs.map(c => c.textContent.replace('✕', '').trim()));
+    assert.deepEqual(names, ['India', '6'], 'and does not take India’s name');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a long alert history does not bury the switches', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await seed(page, {});
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.evaluate(async () => (await caches.open('sports-cfg')).put('/__alerts', new Response(JSON.stringify(
+      Array.from({ length: 12 }, (_, i) => ({ id: String(i), title: 'Goal ' + i, at: Date.now() - i * 60000 }))))));
+    await page.click('.tabbar button[data-view="alerts"]');
+    await page.waitForSelector('.aitem');
+    assert.equal(await page.locator('.aitem').count(), 5);
+    await page.click('.more');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.aitem').count(), 12);
+    assert.equal(await page.locator('.more').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the catch-up card gives a cricket result in words, and opens the match', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    const was = [cricketMatch({ id: 'done' }), cricketMatch({ id: 'on', line: 'before' })];
+    board = { at: new Date().toISOString(), events: [
+      cricketMatch({ id: 'done', state: 'post', summary: 'Strikers won by 18 runs', line: 'ST 205/8 (20 ov, target 224) | AS 223/3' }),
+      cricketMatch({ id: 'on' })] };
+    await seed(page, { leagues: ['cricket/8044'] }, { at: new Date(Date.now() - 3 * H).toISOString(), events: was });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('#away li');
+    assert.deepEqual(await page.$$eval('#away li', ls => ls.map(l => l.textContent.trim())),
+      ['ST v AS Strikers won by 18 runs', 'ST v AS now ST 205/8']);
+    await page.locator('#away li button').first().click();
+    await page.waitForSelector('#sheet.open, #sheet[open], .sheet.on', { timeout: 3000 });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
 });

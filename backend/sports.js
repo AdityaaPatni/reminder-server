@@ -1864,9 +1864,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
     // Search the team directory (built from every competition seen recently).
     app.get('/sports/search-teams', async (req, res) => {
-      const sport = String(req.query.sport || 'cricket') === 'football' ? 'football' : 'cricket';
-      const espnSport = sport === 'cricket' ? 'cricket' : 'soccer';
-      try { await discovery.competitions(espnSport); } catch { /* use what we have */ }
+      const asked = String(req.query.sport || 'cricket');
+      const sport = asked === 'football' || asked === 'all' ? asked : 'cricket';
+      const feeds = sport === 'all' ? ['soccer', 'cricket'] : [sport === 'cricket' ? 'cricket' : 'soccer'];
+      await Promise.allSettled(feeds.map(f => discovery.competitions(f)));   // failing that, what we have
       res.json({ sport, teams: discovery.directory(sport, req.query.q || '', Number(req.query.limit) || 60) });
     });
 

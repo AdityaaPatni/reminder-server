@@ -102,6 +102,9 @@ try {
 /* The page owns the downward drag at the top, so the pull-to-refresh gesture
    is not eaten by the browser's own bounce. */
 html,body{min-height:100%;overscroll-behavior-y:none}
+/* A short page ended where its last card did, and the bare black behind it
+   showed as a band across the bottom half of the screen. */
+body{min-height:100vh;min-height:100dvh}
 body{
   background:var(--bg);color:var(--label);
   font:calc(16px * var(--ts))/1.4 var(--font);-webkit-font-smoothing:antialiased;
@@ -283,9 +286,9 @@ main{padding-top:var(--gutter)}
 /* Cricket: the innings being played is the score, at a size to match. What
    came before it and the overs stand to its left, so the numbers that matter
    line up down the right edge whatever else a side has to say. */
-.sc.small{font-size:calc(26px * var(--ts));display:flex;align-items:baseline;gap:4px;padding-left:0;white-space:nowrap}
-.sc .inn{font-size:calc(15px * var(--ts));color:var(--label-3)}
-.sc .ov,.sc .yet{font-family:var(--font);font-size:calc(11px * var(--ts));font-weight:500;color:var(--label-3)}
+.sc.small{font-size:min(calc(26px * var(--ts)),7.4vw);display:flex;align-items:baseline;gap:4px;padding-left:0;white-space:nowrap}
+.sc .inn{font-size:min(calc(15px * var(--ts)),4vw);color:var(--label-3)}
+.sc .ov,.sc .yet{font-family:var(--font);font-size:min(calc(11px * var(--ts)),3vw);font-weight:500;color:var(--label-3)}
 /* A match still to come has no score, and used to leave the space for one
    empty under a line repeating the date in the heading. The kick-off is the
    number worth reading, so it stands where the score will. */
@@ -345,8 +348,8 @@ main{padding-top:var(--gutter)}
 .lt-n{font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:-.022em;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lt-sc{margin-left:auto;font-family:var(--font-s);font-weight:400;letter-spacing:.01em;
-  font-size:calc(23px * var(--ts));line-height:1.2;padding-left:8px}
-.lt-sc.small{font-size:calc(20px * var(--ts))}
+  font-size:min(calc(23px * var(--ts)),6vw);line-height:1.2;padding-left:8px}
+.lt-sc.small{font-size:min(calc(20px * var(--ts)),5.2vw)}
 .lt-lg{margin-top:auto;font-size:calc(11px * var(--ts));font-weight:600;color:var(--label-3);
   /* The bell is 24px wide and sits 8px in, so the text has to stop 32px
      short of the edge or it runs underneath it. */
@@ -372,6 +375,8 @@ main{padding-top:var(--gutter)}
 .ltile.flash{animation:flash-tile 1.3s ease-out}
 
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:var(--pad);margin-bottom:var(--gap)}
+#myTeams > .chips:first-child,#myComps > .chips:first-child{margin-top:12px}
+#myComps > h3:first-child{margin-top:12px}
 .panel h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;margin-bottom:4px}
 .panel .sub{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.45;margin-bottom:var(--gap)}
 /* One heading style, and it does not shout. 11px capitals with letter
@@ -416,6 +421,7 @@ input:focus,select:focus{outline:none;border-color:var(--accent);background:var(
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--label-3) 50%),linear-gradient(135deg,var(--label-3) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip,.chip button{text-align:left}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;font-size:calc(14px * var(--ts));font-weight:500;border-radius:999px;background:var(--fill);color:var(--label);transition:background .15s}
 .chip{position:relative}
 .chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
@@ -428,7 +434,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
   color:inherit;font:inherit;font-weight:500}
 .chip.two > button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
 .chip.two > button:active{opacity:.55}
-.chip-b{padding:8px 4px 8px 12px;border-radius:999px 0 0 999px}
+.chip-b{min-width:44px;padding:8px 4px 8px 12px;border-radius:999px 0 0 999px}
 .chip-x{padding:8px 12px 8px 6px;border-radius:0 999px 999px 0;opacity:.75;
   font-size:calc(14px * var(--ts));line-height:1}
 /* The cross is 30 wide drawn, and 44 is what a thumb needs. The seven
@@ -445,7 +451,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .chip .live-n{font-size:11px;font-weight:700;color:var(--live)}
 .chip .n{font-size:calc(11px * var(--ts));font-weight:700;background:var(--fill);border-radius:999px;padding:2px 6px;line-height:1.3}
 .chip.open{box-shadow:0 0 0 2px var(--accent),0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
-.cfilter{margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)}
+.cfilter{flex:0 0 100%;margin:4px 0 12px;padding:12px 0;border:solid var(--sep);border-width:1px 0}
 .cfilter .note{margin-bottom:var(--gap)}
 .tpick{display:flex;flex-direction:column}
 .tp{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border-bottom:1px solid var(--sep);font-size:calc(15px * var(--ts));color:var(--label);text-align:left}
@@ -462,8 +468,12 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .res:active{background:var(--fill-2)}
 .res img{width:26px;height:26px;flex:0 0 26px;object-fit:contain}
 .res .t{flex:1;min-width:0;font-size:calc(15px * var(--ts));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res .flag{font-size:11px;color:var(--label-3);font-weight:500;margin-left:6px}
+.res .t small{display:block;margin-top:2px;font-size:calc(12px * var(--ts));color:var(--label-3)}
+.res .tpd{width:26px;height:26px;flex:0 0 26px;border-radius:50%;background:var(--fill)}
 .res .plus{font-size:calc(20px * var(--ts));color:var(--accent);line-height:1;flex:0 0 auto}
+.reslist .note{padding:12px 0}
+.addc{margin-top:16px;border-top:1px solid var(--sep);margin-bottom:-12px}
+#myTeams + input{margin-top:12px}
 .reslist{max-height:320px;overflow:auto;margin-top:var(--gap);-webkit-overflow-scrolling:touch}
 
 .sw-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--sep)}
@@ -491,10 +501,13 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .btnrow .btn{flex:1}
 
 .panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.lnk{appearance:none;background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:calc(13px * var(--ts));cursor:pointer}
+.lnk::after{content:"";position:absolute;inset:-14px -8px}
+.lnk{position:relative;appearance:none;background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:calc(13px * var(--ts));cursor:pointer}
 .alog{display:flex;flex-direction:column}
 .aitem{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;appearance:none;background:none;border:0;padding:12px 0;border-top:1px solid var(--sep);font:inherit;color:inherit;cursor:pointer}
 .aitem:first-child{border-top:0}
+.more{width:100%;min-height:44px;padding:12px 0 4px;border-top:1px solid var(--sep);border-radius:0;color:var(--accent);font-size:calc(14px * var(--ts));font-weight:600}
+.more:active{opacity:.55}
 .aitem img{width:26px;height:26px;flex:0 0 26px;object-fit:contain;border-radius:5px;margin-top:2px}
 .aitem .nocrest{width:26px;height:26px;flex:0 0 26px;border-radius:5px;background:var(--fill);margin-top:2px}
 .aitem .at{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -505,15 +518,21 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .away header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .away h3{font-size:calc(12px * var(--ts));font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label-3);margin:0}
 .away .x{position:relative;appearance:none;background:none;border:0;color:var(--label-3);font-size:calc(17px * var(--ts));line-height:1;padding:2px 0 4px;cursor:pointer}
-.away ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.away li{font-size:calc(13.5px * var(--ts));line-height:1.45;color:var(--label-2)}
+.away ul{list-style:none;margin:0;padding:0}
+.away li + li{border-top:1px solid var(--sep)}
+/* Each line is news about a match, so each one opens it. */
+.away li button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;border-radius:0;text-align:left;font-size:calc(14px * var(--ts));line-height:1.4;color:var(--label-2)}
+.away li button span{flex:1 1 auto;min-width:0}
+.away li button::after{content:"";flex:0 0 6px;height:6px;margin-right:2px;border:solid var(--label-3);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.away li button:active{opacity:.55}
 .away li b{color:var(--label);font-weight:600}
 .away li i{font-style:normal;color:var(--label-3)}
 .banner{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--label);border-radius:12px;padding:12px var(--pad);font-size:calc(13.5px * var(--ts));line-height:1.5;margin-bottom:var(--gap)}
 .banner b{font-weight:600}
 .empty{text-align:center;color:var(--label-3);font-size:calc(14px * var(--ts));line-height:1.55;
   padding:40px var(--pad);background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
-.empty .btn{max-width:260px;margin:16px auto 0}
+.empty p{max-width:30ch;margin:0 auto;text-wrap:balance}
+.empty .btn{display:block;max-width:260px;margin:16px auto 0}
 .pushcard{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px var(--pad);margin-bottom:var(--gap)}
 .pushcard .ic{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .pushcard .tx{flex:1;min-width:0;font-size:calc(13.5px * var(--ts));line-height:1.4;color:var(--label-2)}
@@ -535,6 +554,16 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 /* skeleton */
 .sk{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:var(--pad);margin-bottom:var(--gap)}
 .sk i{display:block;height:12px;border-radius:6px;background:var(--fill);margin-bottom:12px;animation:sh 1.3s ease-in-out infinite}
+/* The board's own shape while it loads, so the rows land where they were drawn. */
+.sk.board{display:flex;flex-direction:column;gap:12px}
+.sk.board div{display:flex;align-items:center;gap:12px}
+.sk.board div:nth-child(3){margin-top:12px}
+.sk.board u,.sk.board s{display:block;background:var(--fill);animation:sh 1.3s ease-in-out infinite}
+.sk.board u{flex:0 0 28px;height:28px;border-radius:50%}
+.sk.board i,.sk.board i:nth-child(2){width:42%;height:12px;margin:0}
+.sk.board div:nth-child(even) i{width:32%}
+.sk.board s{width:52px;height:20px;border-radius:6px;margin-left:auto}
+.skw .note{text-align:center;padding:4px var(--pad)}
 .sk i:nth-child(1){width:38%}
 .sk i:nth-child(2){width:72%;height:15px}
 .sk i:nth-child(3){width:60%;height:15px;margin-bottom:0}
@@ -779,9 +808,11 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .wo{font-size:10px;color:var(--label-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wo em{color:var(--crit);font-style:normal;letter-spacing:-1px;margin-left:2px}
 
-.toasts{position:fixed;left:0;right:0;bottom:calc(var(--tabh) + 10px);z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 var(--gutter);pointer-events:none}
-.toast{background:var(--surface);border-radius:14px;padding:8px 16px;box-shadow:0 8px 30px rgba(0,0,0,.2);font-size:calc(14px * var(--ts));max-width:420px;animation:drop .4s cubic-bezier(.32,.72,0,1)}
+.toasts{position:fixed;left:0;right:0;bottom:calc(var(--tabh) + 20px);z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 var(--gutter);pointer-events:none}
+.toast{display:flex;align-items:center;justify-content:space-between;background:var(--lift);border-radius:14px;padding:8px 16px;box-shadow:0 0 0 1px var(--sep),0 8px 30px rgba(0,0,0,.35);font-size:calc(14px * var(--ts));max-width:420px;animation:drop .4s cubic-bezier(.32,.72,0,1)}
 .toast b{font-weight:600}
+.toast button{position:relative;pointer-events:auto;color:var(--accent);font:inherit;font-weight:600;padding:4px 0 4px 16px}
+.toast button::after{content:"";position:absolute;left:0;right:-16px;top:50%;height:44px;transform:translateY(-50%)}
 @keyframes drop{from{transform:translateY(140%);opacity:0}to{transform:translateY(0);opacity:1}}
 .toast.out{animation:lift .35s ease forwards}
 @keyframes lift{to{transform:translateY(140%);opacity:0}}
@@ -831,8 +862,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <h2>Teams</h2>
         <p class="sub" id="teamsWhy">A team brings its matches wherever they are: a tour, a World Cup, a domestic league. You do not need to know the competition.</p>
         <div id="myTeams"></div>
-        <div class="seg" id="searchSeg" role="tablist" aria-label="Search sport" style="margin:12px 0 10px"><span class="thumb" id="searchThumb"></span></div>
-        <input type="search" id="teamSearch" placeholder="India, Arsenal, Mumbai Indians…" autocomplete="off" autocapitalize="words" enterkeyhint="search">
+        <input type="search" id="teamSearch" placeholder="Add a team" aria-label="Search for a team to follow" autocomplete="off" autocapitalize="words" enterkeyhint="search">
         <div class="reslist" id="teamResults" hidden></div>
       </div>
 
@@ -840,14 +870,15 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <h2>Tournaments</h2>
         <p class="sub" id="compsWhy">Every match in a competition.</p>
         <div id="myComps"></div>
-        <h3>On now</h3>
-        <div id="seriesNow"><p class="note">Loading…</p></div>
+        <details class="fold addc" id="addComps"><summary><h3>Add a tournament</h3></summary><div class="in">
+        <input type="search" id="compSearch" placeholder="Find a tournament" aria-label="Find a tournament" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
         <div id="catalogue"></div>
         <details class="fold"><summary><h3>Add one by its ESPN id</h3></summary><div class="in">
         <p class="note" style="margin-bottom:9px">Paste the id from an ESPN scoreboard URL, for example <b>cricket/8082</b> or <b>soccer/bra.1</b>.</p>
         <input type="text" id="customId" placeholder="cricket/8082" autocapitalize="none" autocorrect="off" spellcheck="false">
         <div class="btnrow"><button class="btn sec" id="customAdd">Check and add</button></div>
         <p class="note" id="customMsg" style="margin-top:8px"></p>
+        </div></details>
         </div></details>
       </div>
     </div>
@@ -1281,9 +1312,14 @@ function syncHeaderSub() {
     return;
   }
   const live = events.filter(e => e.state === 'in').length;
+  // A board from this morning is not "1 live". Until a fresh one lands the
+  // header says how old this one is, or that a new one is on its way.
+  const age = Date.now() - (boardGot || Date.parse(boardAt || '') || Date.now());
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   let right = '';
   if (offline) right = '<span style="color:var(--warn)">Offline · last update ' + esc(timeOf(boardAt)) + '</span>';
+  else if (age > 120000) right = boardErr
+    ? '<span style="color:var(--warn)">Last update ' + esc(timeOf(boardAt)) + '</span>' : 'Updating\u2026';
   else if (live) right = '<span style="color:var(--live);font-weight:600">' + live + ' live</span>';
   else if (boardAt) right = 'Updated ' + esc(timeOf(boardAt));
   h.innerHTML = esc(today) + (right ? '<span class="dotsep"></span>' + right : '');
@@ -1315,12 +1351,18 @@ function syncSportSeg() {
   buildSeg($('#sportSeg'), $('#segThumb'), items, sportFilter, k => { sportFilter = k; syncSportSeg(); drawBoard(); });
 }
 
-function toast(html) {
+function toast(html, act, onAct) {
   const box = $('#toasts');
   if (box.children.length > 2) box.firstChild.remove();
-  const t = el('div', 'toast', html);
+  const t = el('div', 'toast', '<span>' + html + '</span>');
+  const go = () => { t.classList.add('out'); setTimeout(() => t.remove(), 400); };
+  if (act) {
+    const b = el('button', null, esc(act));
+    b.onclick = () => { b.disabled = true; go(); onAct(); };
+    t.appendChild(b);
+  }
   box.appendChild(t);
-  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 4200);
+  setTimeout(go, act ? 6500 : 4200);
 }
 
 /* =============================== the board =============================== */
@@ -1439,12 +1481,44 @@ const inkOn = tint => {
   return m && +m[3] > 58 ? '#1a1a1c' : '#ffffff';
 };
 
+/* Navy on near-black is no crest at all: Tottenham, Swansea and Queens Park
+   Rangers simply vanished in the dark theme. ESPN keeps a second drawing of
+   every football crest for dark backgrounds, so that is the one asked for
+   there. The few clubs without one fall back to the ordinary crest, and are
+   remembered so the board does not ask again on every redraw. */
+const noDark = new Set();
+const isDark = () => {
+  const t = document.documentElement.getAttribute('data-theme');
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
+function art(src) {
+  const s = String(src || '');
+  return isDark() && !noDark.has(s) ? s.replace('/teamlogos/soccer/500/', '/teamlogos/soccer/500-dark/') : s;
+}
+// Caught on the way down, before the picture's own onerror can act on it: the
+// dark drawing being absent is not the crest being absent.
+window.addEventListener('error', ev => {
+  const img = ev.target, src = img && img.tagName === 'IMG' ? img.getAttribute('src') || '' : '';
+  if (!src.includes('/soccer/500-dark/')) return;
+  ev.stopImmediatePropagation();
+  const plain = src.replace('/500-dark/', '/500/');
+  noDark.add(plain);
+  img.setAttribute('src', plain);
+}, true);
+/** The crests already on screen, when the theme changes under them. */
+function redressCrests() {
+  $$('img[src*="/teamlogos/soccer/500"]').forEach(img => {
+    const was = img.getAttribute('src'), now = art(was.replace('/500-dark/', '/500/'));
+    if (now !== was) img.setAttribute('src', now);
+  });
+}
+
 function logoOf(t) {
   // Where there is no crest -- which is most of domestic cricket -- the
   // stand-in wears the club's colour instead of being one more grey pill.
   const tint = teamTint(t);
   const dress = tint ? ' style="background:' + tint + ';color:' + inkOn(tint) + '"' : '';
-  if (t.logo && !(Date.now() - noCrest.get(t.logo) < 300000)) return '<img class="logo" src="' + esc(t.logo) + '" alt="" loading="lazy" data-abbr="' +
+  if (t.logo && !(Date.now() - noCrest.get(t.logo) < 300000)) return '<img class="logo" src="' + esc(art(t.logo)) + '" alt="" loading="lazy" data-abbr="' +
     esc(t.abbr || '?') + '" data-tint="' + esc(tint) + '" onerror="crestGone(this)">';
   return '<span class="logo-ph"' + dress + '>' + esc(String(t.abbr || '?').slice(0, 3)) + '</span>';
 }
@@ -1797,22 +1871,37 @@ function drawBoard() {
   drawLiveStrip();
 
   if (loadingBoard && !events.length) {
-    host.innerHTML = '<div class="sk"><i></i><i></i><i></i></div><div class="sk"><i></i><i></i><i></i></div><div class="sk"><i></i><i></i><i></i></div>';
+    if (host.querySelector('.sk')) return;            // already up, and mid-shimmer
+    const row = '<div><u></u><i></i><s></s></div><div><u></u><i></i></div>';
+    host.innerHTML = '<div class="skw" role="status" aria-label="Loading scores">' +
+      ('<div class="sk board">' + row + row + '</div>').repeat(2) + '<p class="note" hidden></p></div>';
+    // A free server goes to sleep, and the first person to knock waits for it
+    // to get up. Said only once the wait has gone past what loading looks like.
+    const said = host.querySelector('.skw .note');
+    setTimeout(() => {
+      said.textContent = 'Waking the server up. After a quiet spell this can take up to a minute.';
+      said.hidden = false;
+    }, 5000);
     return;
   }
   if (followsNothing()) {
     host.innerHTML = '<div class="empty"><b>Nothing followed yet</b>' +
-      'Pick a team or a tournament and its matches appear here.' +
+      '<p>Pick a team or a tournament and its matches appear here.</p>' +
       '<button class="btn" id="boardGoFollow">Choose what to follow</button></div>';
     $('#boardGoFollow').onclick = () => setView('follow');
     return;
   }
   const pc = pushCard();
   if (boardErr && !events.length) {
-    host.innerHTML = '<div class="empty"><b>Could not load scores</b>' + esc(boardErr) + '</div>';
-    const b = el('div', null, '<button class="btn sec" style="max-width:220px;margin:0 auto">Try again</button>');
-    b.firstChild.onclick = () => loadBoard(true);
-    host.appendChild(b);
+    // What went wrong is the server's business; what to do about it is yours.
+    host.innerHTML = '<div class="empty"><b>Could not load scores</b><p>' +
+      (offline ? 'You are offline. They will load when you are back.'
+        : 'The server is not answering. The app keeps trying on its own.') +
+      '</p><button class="btn sec" id="boardRetry">Try again</button></div>';
+    $('#boardRetry').onclick = ev => {
+      ev.target.disabled = true; ev.target.textContent = 'Trying\u2026';
+      loadBoard(true);
+    };
     return;
   }
 
@@ -1822,8 +1911,8 @@ function drawBoard() {
     // Which filter, said out loud: "nothing here" with three tabs on screen
     // leaves you guessing which of them is hiding your matches.
     const only = sportFilter === 'all' ? '' : ' ' + (SPORT_LABEL[sportFilter] || sportFilter).toLowerCase();
-    host.innerHTML = '<div class="empty"><b>Nothing on</b>No' + esc(only) +
-      ' matches from what you follow in the next two weeks.' +
+    host.innerHTML = '<div class="empty"><b>Nothing on</b><p>No' + esc(only) +
+      ' matches from what you follow in the next two weeks.</p>' +
       (sportFilter === 'all' ? '' : '<button class="btn sec" id="showAll">Show every sport</button>') + '</div>';
     if (sportFilter !== 'all') $('#showAll').onclick = () => { sportFilter = 'all'; drawBoard(); };
     return;
@@ -2113,6 +2202,10 @@ const typicalLag = list => {
   return 'Usually about ' + mid + 's behind play.';
 };
 
+// Fifty of them are kept, and a busy Saturday fills that: the switches this
+// page is for were several screens below the history. The latest few, then ask.
+const LOG_FEW = 5;
+let logAll = false;
 async function renderAlertLog() {
   const panel = $('#logPanel'), host = $('#alertLog');
   const list = await readAlertLog();
@@ -2122,15 +2215,21 @@ async function renderAlertLog() {
   $('#logLag').textContent = lag;
   $('#logLag').hidden = !lag;
   host.className = 'alog';
-  host.innerHTML = list.map((a, i) =>
+  const shown = logAll ? list : list.slice(0, LOG_FEW);
+  host.innerHTML = shown.map((a, i) =>
     '<button class="aitem" data-i="' + i + '">' +
-      (a.icon ? '<img src="' + esc(a.icon) + '" alt="" loading="lazy">' : '<span class="nocrest"></span>') +
+      (a.icon ? '<img src="' + esc(art(a.icon)) + '" alt="" loading="lazy">' : '<span class="nocrest"></span>') +
       '<span class="at">' +
         '<span class="ah">' + esc(a.title || '') + '</span>' +
         (a.body ? '<span class="ab">' + esc(a.body) + '</span>' : '') +
         '<span class="aw">' + esc([ago(a.at), behindText(a)].filter(Boolean).join(' \u00b7 ')) + '</span>' +
       '</span>' +
     '</button>').join('');
+  if (list.length > shown.length) {
+    const more = el('button', 'more', 'Show all ' + list.length);
+    more.onclick = () => { logAll = true; renderAlertLog(); };
+    host.appendChild(more);
+  }
   // A crest ESPN has since moved would otherwise leave a broken-image glyph.
   host.querySelectorAll('.aitem img').forEach(img => {
     img.onerror = () => { const g = document.createElement('span'); g.className = 'nocrest'; img.replaceWith(g); };
@@ -2163,28 +2262,40 @@ const AWAY_MAX = 4;                        // a strip, not a second board
 
 const sides = e => (e.teams || []).map(t => t.abbr || t.name || '?').join(' v ');
 
-/** One line per match that moved, newest-looking first, scores hidden if you hide them. */
+/** Where a live match has got to, short enough to sit after the names. */
+function nowAt(e) {
+  if (e.sport !== 'cricket') return e.line || '';
+  const t = (e.teams || []).find(x => x.batting) || {};
+  const sc = scoreText(e, t);
+  return sc ? (t.abbr || t.name) + ' ' + sc : '';
+}
+/** "Badureliya won by 7 wkts" is the news; two innings of figures is homework. */
+const outcome = e => (e.sport === 'cricket' && e.summary) || 'full time';
+
+/** One entry per match that moved, newest-looking first, scores hidden if you hide them. */
 function awayLines(before, after) {
   const was = new Map((before || []).map(e => [String(e.id), e]));
   const out = [];
+  const add = (rank, e, main, more) =>
+    out.push({ rank, id: e.id, html: '<b>' + esc(main) + '</b>' + (more ? ' <i>' + esc(more) + '</i>' : '') });
   for (const e of after) {
     const b = was.get(String(e.id));
     if (!b) continue;                                  // not on the board before
-    const quiet = spoiled(e);
-    const line = quiet ? sides(e) : (e.line || e.name || sides(e));
+    const quiet = spoiled(e), cricket = e.sport === 'cricket';
+    const line = quiet || cricket ? sides(e) : (e.line || e.name || sides(e));
     if (b.state !== 'post' && e.state === 'post') {
-      out.push({ rank: 0, html: '<b>' + esc(line) + '</b> <i>' + (quiet ? 'finished' : 'full time') + '</i>' });
+      add(0, e, line, quiet ? 'finished' : outcome(e));
     } else if (b.state === 'pre' && e.state === 'in') {
-      out.push({ rank: 2, html: '<b>' + esc(sides(e)) + '</b> <i>under way</i>' });
+      add(2, e, sides(e), 'under way');
     } else if (b.state === 'in' && e.state === 'in' && b.line !== e.line) {
-      out.push({
-        rank: 1,
-        html: '<b>' + esc(line) + '</b>' + (quiet ? ' <i>has moved on</i>' : ' <i>was ' + esc(b.line) + '</i>'),
-      });
+      const then = nowAt(b), now = nowAt(e);
+      if (quiet) add(1, e, line, 'has moved on');
+      else if (cricket) add(1, e, line, now ? 'now ' + now : 'has moved on');
+      else add(1, e, line, 'was ' + then);
     }
   }
   out.sort((x, y) => x.rank - y.rank);
-  return out.slice(0, AWAY_MAX).map(x => x.html);
+  return out.slice(0, AWAY_MAX);
 }
 
 function renderAway(lines) {
@@ -2192,9 +2303,10 @@ function renderAway(lines) {
   if (!lines.length) { host.hidden = true; host.innerHTML = ''; return; }
   host.innerHTML = '<div class="away"><header><h3>While you were away</h3>' +
     '<button class="x" aria-label="Dismiss">&times;</button></header><ul>' +
-    lines.map(h => '<li>' + h + '</li>').join('') + '</ul></div>';
+    lines.map(l => '<li><button data-id="' + esc(l.id) + '"><span>' + l.html + '</span></button></li>').join('') + '</ul></div>';
   host.hidden = false;
   host.querySelector('.x').onclick = () => { host.hidden = true; host.innerHTML = ''; };
+  $$('li button', host).forEach(b => { b.onclick = () => openById(b.dataset.id); });
 }
 
 /* Runs once, on the first refresh after a cold start. A board that is minutes
@@ -2221,7 +2333,7 @@ const tables = {};                 // league -> { table } | { error } | { loadin
 
 const skel = () => '<div class="sk"><i></i><i></i><i></i></div>';
 const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
-const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
+const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(art(src)) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
 
 function tabsFor(e) {
   if (e.sport === 'cricket') return e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'table'];
@@ -3019,7 +3131,7 @@ function filterPanel(league) {
     teams.forEach(t => {
       const on = picked.has(String(t.id));
       const b = el('button', 'tp' + (on ? ' on' : ''),
-        (t.logo ? '<img src="' + esc(t.logo) + '" alt="" onerror="this.remove()">' : '<i class="tpd"></i>') +
+        (t.logo ? '<img src="' + esc(art(t.logo)) + '" alt="" onerror="this.remove()">' : '<i class="tpd"></i>') +
         '<span>' + esc(t.name || t.abbr || t.id) + '</span>' +
         '<span class="tick">' + (on ? '✓' : '') + '</span>');
       b.setAttribute('aria-pressed', String(on));
@@ -3062,14 +3174,20 @@ function renderFollow() {
   else {
     const chips = el('div', 'chips');
     all.forEach(([sport, id]) => {
-      const meta = teamNames[id] || {};
+      const meta = metaOf(sport, id);
       const c = el('button', 'chip on',
-        (meta.logo ? '<img src="' + esc(meta.logo) + '" alt="" onerror="this.remove()">' : '') +
+        (meta.logo ? '<img src="' + esc(art(meta.logo)) + '" alt="" onerror="this.remove()">' : '') +
         esc(meta.name || id) + '<span class="x">✕</span>');
       c.setAttribute('aria-label', 'Stop following ' + (meta.name || id));
       c.onclick = () => {
+        const at = (prefs.follow[sport] || []).indexOf(id);
         prefs.follow[sport] = (prefs.follow[sport] || []).filter(x => x !== id);
-        savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
+        followsChanged();
+        toast('Stopped following <b>' + esc(meta.name || id) + '</b>', 'Undo', () => {
+          const list = prefs.follow[sport] || (prefs.follow[sport] = []);
+          if (!list.includes(id)) list.splice(at, 0, id);
+          followsChanged();
+        });
       };
       chips.appendChild(c);
     });
@@ -3081,7 +3199,9 @@ function renderFollow() {
   comps.innerHTML = '';
   if (!prefs.leagues.length) comps.appendChild(el('p', 'note', 'None. That is fine if you follow teams.'));
   else {
-    const chips = el('div', 'chips');
+    // Eighteen of them in one heap had cricket scattered through football. Two
+    // short lists are read; one long one is searched.
+    const heaps = { football: el('div', 'chips'), cricket: el('div', 'chips') };
     prefs.leagues.forEach(id => {
       const label = compLabel(id);
       const picked = (prefs.teams[id] || []).length;
@@ -3100,115 +3220,156 @@ function renderFollow() {
       const drop = el('button', 'chip-x', '✕');
       drop.setAttribute('aria-label', 'Stop following ' + label);
       drop.onclick = () => {
+        const at = prefs.leagues.indexOf(id), teams = prefs.teams[id], mode = prefs.teamMode[id];
         prefs.leagues = prefs.leagues.filter(x => x !== id);
         delete prefs.teams[id]; delete prefs.teamMode[id];
         if (compOpen === id) compOpen = null;
-        savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
+        followsChanged();
+        toast('Stopped following <b>' + esc(label) + '</b>', 'Undo', () => {
+          if (!prefs.leagues.includes(id)) prefs.leagues.splice(at, 0, id);
+          // The team picks went with it, so they come back with it.
+          if (teams) prefs.teams[id] = teams;
+          if (mode) prefs.teamMode[id] = mode;
+          followsChanged();
+        });
       };
       c.append(open, drop);
-      chips.appendChild(c);
+      heaps[sportOf(id)].appendChild(c);
     });
-    comps.appendChild(chips);
-    if (compOpen && prefs.leagues.includes(compOpen)) comps.appendChild(filterPanel(compOpen));
+    const both = heaps.football.childElementCount && heaps.cricket.childElementCount;
+    [['football', 'Football'], ['cricket', 'Cricket']].forEach(([k, name]) => {
+      if (!heaps[k].childElementCount) return;
+      if (both) comps.appendChild(el('h3', null, name));
+      comps.appendChild(heaps[k]);
+    });
+    if (compOpen && prefs.leagues.includes(compOpen)) placeFilter(comps, filterPanel(compOpen));
   }
 
-  // catalogue
+  // Nothing followed yet means this is what you came for, so it starts open.
+  if (!prefs.leagues.length) $('#addComps').open = true;
+  drawCatalogue();
+}
+
+const sportOf = league => (String(league).startsWith('cricket') ? 'cricket' : 'football');
+/* Football and cricket number their teams separately, so an id on its own can
+   be two different teams. Names saved before this carried the bare id. */
+const metaOf = (sport, id) => teamNames[sport + ':' + id] || teamNames[id] || {};
+function followsChanged() { savePrefs(); renderFollow(); syncHeaderSub(); loadBoard(); }
+
+/**
+ * Opens under the row its tournament is on. It used to go below every chip,
+ * so tapping Premier League at the top changed something off the screen.
+ */
+function placeFilter(comps, panel) {
+  const chip = comps.querySelector('.chip.open');
+  let last = chip;
+  while (last.nextElementSibling && last.nextElementSibling.offsetTop === chip.offsetTop) last = last.nextElementSibling;
+  last.after(panel);
+}
+
+function drawCatalogue() {
+
   const cat = $('#catalogue');
+  const q = fold($('#compSearch').value);
+  // The same competition is on ESPN's list of what is running and in our own
+  // catalogue, sometimes under two ids and usually under two names, so
+  // anything offered above is not offered again below.
+  const seen = new Set(prefs.leagues.map(id => fold(compLabel(id))));
+  const take = list => list.filter(l => {
+    const key = fold(l.label);
+    if (prefs.leagues.includes(l.id) || seen.has(key) || seen.has(l.id)) return false;
+    seen.add(key); seen.add(l.id);
+    return !q || key.includes(q);
+  });
+  // Seventy competitions are running on an ordinary day. The first few of
+  // each sport, live ones first, and the box above finds any of the rest.
+  const few = list => q ? list : ['cricket', 'football'].flatMap(sp =>
+    list.filter(l => sportOf(l.id) === sp && !prefs.leagues.includes(l.id)).sort((a, b) => (b.live || 0) - (a.live || 0)).slice(0, 6));
+  // Ours where we have one: "LaLiga", not "Spanish LALIGA".
+  const ours = new Map(catalog.map(l => [l.id, l.label]));
+  const running = (seriesCache || []).map(l => ({ ...l, label: ours.get(l.id) || l.label }));
+  const groups = [
+    ['On now', take(few(running))],
+    ...[...new Set(catalog.map(l => l.group))].map(g => [g === 'Series' ? 'Others' : g, take(catalog.filter(l => l.group === g))]),
+  ].filter(g => g[1].length);
   cat.innerHTML = '';
-  [...new Set(catalog.map(l => l.group))].forEach(group => {
-    const rest = catalog.filter(l => l.group === group && !prefs.leagues.includes(l.id));
-    if (!rest.length) return;
-    const wrap = el('div');
-    wrap.style.marginBottom = '14px';
-    wrap.appendChild(el('div', null, '<h3>' + esc(group) + '</h3>'));
+  groups.forEach(([name, list]) => {
     const chips = el('div', 'chips');
-    rest.forEach(l => {
-      const c = el('button', 'chip', esc(l.label));
-      c.onclick = () => addComp(l.id);
+    list.forEach(l => {
+      const c = el('button', 'chip', esc(l.label) + (l.live ? ' <span class="live-n">' + l.live + ' live</span>' : ''));
+      c.setAttribute('aria-label', 'Follow ' + l.label);
+      c.onclick = () => addComp(l.id, l.label);
       chips.appendChild(c);
     });
-    wrap.appendChild(chips);
-    cat.appendChild(wrap);
+    cat.append(el('h3', null, esc(name)), chips);
   });
-  if (!cat.childElementCount) cat.appendChild(el('p', 'note', 'Everything in the catalogue is followed.'));
+  if (!groups.length) {
+    cat.appendChild(el('p', 'note', q ? 'No tournament by that name in the next two weeks.'
+      : seriesCache ? 'You follow everything on the list.' : 'Loading…'));
+  }
 }
+/** For comparing names: no accents, no capitals. */
+const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
 function addComp(id, label) {
   if (!prefs.leagues.includes(id)) prefs.leagues.push(id);
   if (label && !catalog.some(l => l.id === id)) catalog.push({ id, label, group: 'Series' });
-  savePrefs(); renderFollow(); loadSeries(true); syncHeaderSub(); loadBoard();
+  if (label && !compLabels[id]) compLabels[id] = label;
+  $('#compSearch').value = '';
+  followsChanged();
+  toast('Following <b>' + esc(label || compLabel(id)) + '</b>');
 }
 
 let seriesCache = null;
-async function loadSeries(redraw) {
-  const host = $('#seriesNow');
-  if (seriesCache && !redraw) { drawSeries(); return; }
-  if (seriesCache && redraw) { drawSeries(); return; }
-  try {
-    const out = [];
-    for (const sport of ['cricket', 'football']) {
-      try { (await api('/sports/series?sport=' + sport)).series.slice(0, 12).forEach(s => out.push(s)); } catch (_) {}
-    }
-    seriesCache = out;
-    drawSeries();
-  } catch (e) {
-    host.innerHTML = '<p class="note bad">Could not load: ' + esc(e.message) + '</p>';
-  }
-}
-function drawSeries() {
-  const host = $('#seriesNow');
-  const rest = (seriesCache || []).filter(s => !prefs.leagues.includes(s.id));
-  host.innerHTML = '';
-  if (!rest.length) { host.appendChild(el('p', 'note', 'Nothing else running in the next two weeks.')); return; }
-  const chips = el('div', 'chips');
-  rest.forEach(s => {
-    const c = el('button', 'chip', esc(s.label) + (s.live ? ' <span class="live-n">' + s.live + ' live</span>' : ''));
-    c.onclick = () => addComp(s.id, s.label);
-    chips.appendChild(c);
-  });
-  host.appendChild(chips);
+async function loadSeries() {
+  if (seriesCache) { drawCatalogue(); return; }
+  const got = await Promise.all(['cricket', 'football'].map(sport =>
+    api('/sports/series?sport=' + sport).then(d => d.series || []).catch(() => null)));
+  // Neither answering is not the same as nothing being on: leave it unset and
+  // the next visit asks again.
+  if (got.some(Boolean)) seriesCache = got.flatMap(l => l || []);
+  drawCatalogue();
 }
 
-let searchSport = 'football', searchTimer = null;
-function drawSearchSeg() {
-  buildSeg($('#searchSeg'), $('#searchThumb'),
-    [['football', 'Football'], ['cricket', 'Cricket']], searchSport, k => {
-      searchSport = k;
-      drawSearchSeg();
-      if ($('#teamSearch').value.trim()) runSearch();
-    });
-}
+let searchTimer = null, searchToken = 0;
 async function runSearch() {
   const q = $('#teamSearch').value.trim();
   const host = $('#teamResults');
+  const token = ++searchToken;
   if (q.length < 2) { host.hidden = true; host.innerHTML = ''; return; }
   host.hidden = false;
-  host.innerHTML = '<p class="note" style="padding:12px 6px">Searching…</p>';
+  if (!host.querySelector('.res')) host.innerHTML = '<p class="note">Searching…</p>';
   try {
-    const { teams } = await api('/sports/search-teams?sport=' + searchSport + '&q=' + encodeURIComponent(q));
+    const { teams } = await api('/sports/search-teams?sport=all&limit=25&q=' + encodeURIComponent(q));
+    // Answers can come back out of order; only the last question counts.
+    if (token !== searchToken) return;
     if (!teams.length) {
-      host.innerHTML = '<p class="note" style="padding:12px 6px">No match. A team appears here once it has a fixture in the next two weeks.</p>';
+      host.innerHTML = '<p class="note">No team by that name has a match in the next two weeks.</p>';
       return;
     }
     host.innerHTML = '';
-    teams.slice(0, 25).forEach(t => {
-      const already = (prefs.follow[searchSport] || []).includes(t.id);
+    teams.forEach(t => {
+      const already = (prefs.follow[t.sport] || []).includes(t.id);
+      const kind = [t.sport === 'cricket' ? 'Cricket' : 'Football', t.women ? 'Women' : ''].filter(Boolean).join(' \u00b7 ');
       const b = el('button', 'res',
-        (t.logo ? '<img src="' + esc(t.logo) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span style="flex:0 0 26px"></span>') +
-        '<span class="t">' + esc(t.name) + (t.national ? '<span class="flag">national</span>' : '') + '</span>' +
+        (t.logo ? '<img src="' + esc(art(t.logo)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<i class="tpd"></i>') +
+        '<span class="t">' + esc(t.name) + '<small>' + kind + '</small></span>' +
         '<span class="plus">' + (already ? '✓' : '＋') + '</span>');
+      b.setAttribute('aria-label', (already ? 'Following ' : 'Follow ') + t.name + ', ' + kind);
       b.onclick = () => {
-        teamNames[t.id] = { name: t.name, logo: t.logo };
-        const list = prefs.follow[searchSport] || (prefs.follow[searchSport] = []);
+        teamNames[t.sport + ':' + t.id] = { name: t.name, logo: t.logo };
+        const list = prefs.follow[t.sport] || (prefs.follow[t.sport] = []);
         if (!list.includes(t.id)) list.push(t.id);
         try { localStorage.setItem(NAMES_KEY, JSON.stringify(teamNames)); } catch (_) {}
         $('#teamSearch').value = ''; host.hidden = true; host.innerHTML = '';
-        savePrefs(); renderFollow(); syncHeaderSub(); loadBoard();
+        followsChanged();
         toast('Following <b>' + esc(t.name) + '</b>');
       };
       host.appendChild(b);
     });
   } catch (e) {
-    host.innerHTML = '<p class="note bad" style="padding:12px 6px">Search failed: ' + esc(e.message) + '</p>';
+    if (token !== searchToken) return;
+    host.innerHTML = '<p class="note bad">Search failed: ' + esc(e.message) + '</p>';
   }
 }
 
@@ -3867,6 +4028,7 @@ $('#teamSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setT
 $('#digest').onchange = e => { prefs.digestMinutes = Number(e.target.value); savePrefs(); };
 $('#enableBtn').onclick = enablePush;
 $('#clearLog').onclick = clearAlertLog;
+$('#compSearch').oninput = drawCatalogue;
 
 $('#testBtn').onclick = async () => {
   const b = $('#testBtn'); b.disabled = true; b.textContent = 'Sending…';
@@ -3962,6 +4124,7 @@ function applyTheme(t) {
   // as they are drawn, so the rows have to be drawn again. Everything else
   // on the page is in CSS and changes on its own.
   if (typeof events !== 'undefined' && events.length) drawBoard();
+  redressCrests();
 }
 
 // "Automatic" means the phone decides, and the phone changes its mind at
@@ -3976,7 +4139,6 @@ if (window.matchMedia) {
 (async function init() {
   applyTheme(localStorage.getItem(THEME_KEY) || 'dark');   // dark unless you say otherwise
   readTextSize();
-  drawSearchSeg();
   if (isIOS && !standalone) $('#iosBanner').hidden = false;
 
   try {
@@ -4006,6 +4168,11 @@ if (window.matchMedia) {
   } catch (_) {}
 
   setView('scores');
+  // Nothing drew until the first answer came back, so the app opened on an
+  // empty page -- for as long as a sleeping server takes to wake -- even with
+  // a board from last time sitting in storage. That goes up at once, and with
+  // nothing stored the loading rows do.
+  drawBoard();
 
   // The worker is what lets the app open with no signal, so register it whether
   // or not notifications are on: push needs permission, caching does not. It is
