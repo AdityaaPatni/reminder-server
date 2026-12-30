@@ -52,7 +52,11 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
 
     const shelf = await page.evaluate(async () =>
       (await (await caches.open('sports-shell-v1')).keys()).map(r => new URL(r.url).pathname).sort());
-    assert.deepEqual(shelf, ['/scores-180.png', '/scores-192.png', '/sports-manifest.json', '/sports.html']);
+    // The typefaces are part of the shell on purpose: without them a cold
+    // start with no signal falls back to the system font, and the scoreboard
+    // stops looking like itself exactly when it has least else to offer.
+    assert.deepEqual(shelf, ['/fonts/archivo-var.woff2', '/fonts/bebas.woff2',
+      '/scores-180.png', '/scores-192.png', '/sports-manifest.json', '/sports.html']);
 
     await ctx.setOffline(true);
     await page.goto(site.base + '/sports.html', { waitUntil: 'load', timeout: 25000 });
@@ -1311,26 +1315,43 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
-  test('the score is heavier than the name beside it', async () => {
+  test('the score dominates the name beside it, and its digits do not jiggle', async () => {
     const { ctx, page, errors } = await open();
     await seed(page, { leagues: ['soccer/eng.1'] }, null);
     board = { events: [match({ id: '401', clock: "67'" })], at: new Date().toISOString() };
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForSelector('.mrow .sc');
-    // On a scoreboard the number is what the page is for. If it is set at
-    // the same weight and size as the club name, the eye has to read the
-    // row to find it instead of landing on it.
+    await page.evaluate(() => document.fonts.ready);
+    /* On a scoreboard the number is what the page is for: the eye should land
+       on it rather than read the row to find it. This used to be asserted as
+       a font-weight, which only held while the score was set in the system
+       font at 800. It is now set in a single-weight condensed face, so it
+       wins on size and shape instead -- the claim is about what the eye
+       gets, so it is measured on the rendered glyphs, not on a CSS number. */
     const got = await page.evaluate(() => {
       const row = document.querySelector('.mrow');
-      const n = getComputedStyle(row.querySelector('.nm'));
-      const s = getComputedStyle(row.querySelector('.sc'));
-      return { nw: Number(n.fontWeight), sw: Number(s.fontWeight),
+      const nm = row.querySelector('.nm'), sc = row.querySelector('.sc');
+      const n = getComputedStyle(nm), s = getComputedStyle(sc);
+      // Do the same digits always take the same room? A proportional face
+      // makes "11" narrower than "00", and the score shifts as a goal lands.
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + s.font;
+      document.body.append(probe);
+      const width = t => { probe.textContent = t; return probe.getBoundingClientRect().width; };
+      const widths = ['00', '11', '78', '45'].map(width);
+      probe.remove();
+      return {
         nsz: parseFloat(n.fontSize), ssz: parseFloat(s.fontSize),
-        tab: s.fontVariantNumeric };
+        nh: nm.getBoundingClientRect().height, sh: sc.getBoundingClientRect().height,
+        spread: Math.max(...widths) - Math.min(...widths),
+      };
     });
-    assert.ok(got.sw >= got.nw + 150, 'the score carries real weight, got ' + got.sw + ' v ' + got.nw);
-    assert.ok(got.ssz >= got.nsz + 4, 'and real size, got ' + got.ssz + ' v ' + got.nsz);
-    assert.match(got.tab, /tabular-nums/, 'figures line up down the card');
+    assert.ok(got.ssz >= got.nsz * 1.6,
+      'the score is set far larger, got ' + got.ssz + ' v ' + got.nsz);
+    assert.ok(got.sh > got.nh,
+      'and stands taller on the row, got ' + got.sh + ' v ' + got.nh);
+    assert.ok(got.spread < 0.5,
+      'every pair of digits takes the same width, spread ' + got.spread.toFixed(2) + 'px');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

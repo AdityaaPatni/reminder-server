@@ -32,11 +32,16 @@ ${items.map(i => `<item>
 </item>`).join('\n')}
 </channel></rss>`;
 
-const nowIst = () => {
-  // The paper's day is Indore's day; a fixture dated "now" has to land on it.
-  const d = new Date(Date.now() + 330 * 60000);
-  return d.toUTCString().replace('GMT', '+0000');
-};
+/* A fixture dated "now", in the form a paper writes a date.
+
+   This used to add Indore's offset by hand before formatting. The edition
+   already converts to Indore time to decide which day a story belongs to, so
+   the offset went on twice and a fixture written at, say, seven in the
+   evening was filed as tomorrow's news and dropped from today's paper. The
+   tests passed every morning and failed every evening. The instant is now
+   passed through as it is, and the conversion is left to the one place that
+   should be doing it. */
+const nowIst = () => new Date().toUTCString().replace('GMT', '+0000');
 
 before(async () => {
   const app = express();

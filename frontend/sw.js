@@ -15,7 +15,11 @@ const LOG_MAX = 50;          // a few days of a busy weekend, not a database
 
 /* Enough to render the app with nothing but the radio off. Scores come from
    localStorage, which the page writes on every successful poll. */
-const PRECACHE = ['/sports.html', '/sports-manifest.json', '/scores-180.png', '/scores-192.png'];
+/* The two typefaces are part of the shell: without them a cold start with no
+   signal falls back to the system font, and the scoreboard stops looking
+   like itself at exactly the moment it has least else to offer. 51 KB, once. */
+const PRECACHE = ['/sports.html', '/sports-manifest.json', '/scores-180.png', '/scores-192.png',
+  '/fonts/archivo-var.woff2', '/fonts/bebas.woff2'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
