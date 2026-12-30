@@ -202,6 +202,9 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       await page.click('.mrow');
       await page.waitForSelector('.tlr');
 
+      // The moments first; every line of it is one tap further.
+      assert.equal(await page.locator('.tlr').count(), 1, 'the goal, and nothing in its way');
+      await page.click('.pick[data-pick="all"]');
       assert.equal(await page.locator('.tlr').count(), 3, 'every line of the match');
       assert.equal(await page.locator('.tlr.said').count(), 2, 'two of them ordinary');
       const rows = await page.$$eval('.tlr', rs =>
@@ -623,6 +626,9 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.waitForSelector('.mrow');
     await page.click('.tabbar button[data-view="alerts"]');
+    // Folded away: it is a page of instructions for something done once.
+    assert.equal(await page.locator('#copyWidget').isVisible(), false);
+    await page.locator('.fold summary').filter({ hasText: 'Home Screen widget' }).click();
     await page.waitForSelector('#copyWidget');
 
     // The code the widget needs is this phone's own id, shown without asking.
@@ -1810,6 +1816,135 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       assert.deepEqual(errors, []);
       await ctx.close();
     }
+  });
+
+  test('two substitutions in a minute are two substitutions', async () => {
+    // Matched on the clock alone, both were drawn as the second of them; and
+    // "Lacey, Rashford / Substitution" did not say who had come on.
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const crest = n => 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" id="' + n + '" width="9" height="9"/>';
+    const ev = match();
+    ev.teams = ev.teams.map(t => ({ ...t, logo: crest(t.abbr) }));
+    const sub = (on, off) => ({ kind: 'sub', clock: "88'", typeText: 'Substitution', teamId: '359', players: [on, off] });
+    const said = s => ({ kind: 'sub', clock: s.clock, text: 'Substitution, Arsenal.', teamName: 'Arsenal', players: s.players });
+    const subs = [sub('Nwaneri', 'Saka'), sub('Trossard', 'Martinelli')];
+    await openSheet(page, ev, { timeline: subs, commentary: [...subs.map(said),
+      // ESPN files this under the side that fouled him.
+      { kind: null, clock: "80'", text: 'Rice (Arsenal) wins a free kick.', teamName: 'Chelsea', players: [] }] });
+    const names = () => page.$$eval('.tlr:not(.said) .tlt', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ')));
+    const want = ['Nwaneri On for Saka', 'Trossard On for Martinelli'];
+    assert.deepEqual(await names(), want);
+    await page.click('.pick[data-pick="all"]');
+    assert.deepEqual(await names(), want, 'in the full commentary too');
+    assert.match(await page.getAttribute('.tlr.said img', 'src'), /ARS/, 'and the free kick is Arsenal\'s');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a scorecard shows one innings, and lets you have the others', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const inn = (n, abbr, name, runs, wickets, who, current) => ({ innings: n, abbr, name, runs, wickets, overs: '20', current, runRate: 8,
+      batting: { rows: [{ name: who, out: 'caught', runs: '9', balls: '9', fours: '0', sixes: '0', sr: '100' }] } });
+    await openSheet(page, cricketMatch(), { card: { allotted: 20, innings: [
+      inn(1, 'AS', 'Adelaide Strikers', 223, 10, 'Opener', false), inn(2, 'ST', 'Sydney Thunder', 205, 8, 'Chaser', true)] } });
+    const bat = () => page.$$eval('#sheetBody .bn', ns => ns.map(n => n.textContent));
+    assert.deepEqual(await bat(), ['Chaser'], 'the one being played');
+    // "223/10" is not a score anybody writes.
+    assert.deepEqual(await page.$$eval('.pick', ns => ns.map(n => n.textContent)), ['AS 223', 'ST 205/8']);
+    // In a column that shrinks to fit, a row that scrolls sideways can shrink
+    // to nothing, and be there but impossible to touch.
+    assert.ok((await page.locator('.pick').first().boundingBox()).height >= 34);
+    await page.locator('.pick').first().click();
+    assert.deepEqual(await bat(), ['Opener']);
+    // The next poll must not put it back.
+    await page.evaluate(() => drawSheet(openEvent, openDetail));
+    assert.deepEqual(await bat(), ['Opener']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('ball by ball is told an over at a time', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const ball = (over, runs, score, more = {}) => ({ over, runs, score, wicket: false, text: 'A to B', innings: '1st', ...more });
+    await openSheet(page, cricketMatch(), { balls: [ // newest first
+      ball(4.1, 4, '24/1'), ball(3.2, 0, '20/1', { wicket: true }), ball(3.1, 1, '20/0', { text: 'A to B, 1 wide' }), ball(2.6, 2, '19/0')] });
+    await page.locator('#sheetSeg button').filter({ hasText: 'Commentary' }).click();
+    await page.waitForSelector('.over-h');
+    assert.deepEqual(await page.$$eval('.over-h', ns => ns.map(n => n.innerText.replace(/\s+/g, ' '))),
+      ['Over 5 4 runs 24/1', 'Over 4 1 run, 1 wicket 20/1',
+        // Joined part way through: what it cost is not known, so not said.
+        'Over 3 19/0']);
+    assert.deepEqual(await page.$$eval('.balls', ns => ns.map(n => n.innerText.replace(/\s+/g, ' '))), ['4', 'wd W', '2']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the header folds to the score as you read, and comes back', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const many = n => Array.from({ length: n }, (_, i) => ({ kind: 'yellow', clock: i + "'", typeText: 'Yellow Card', teamId: '359', players: ['P' + i] }));
+    const tight = () => page.evaluate(() => document.querySelector('#sheet').classList.contains('tight'));
+    const roll = async y => { await page.evaluate(v => { document.querySelector('#sheetBody').scrollTop = v; }, y); await page.waitForTimeout(450); };
+    await openSheet(page, match(), { timeline: many(40) });
+    const h = () => page.evaluate(() => document.querySelector('#sheetHero').getBoundingClientRect().height);
+    const full = await h();
+    await roll(300);
+    assert.equal(await tight(), true);
+    assert.ok(await h() < full - 30, 'it gives the room back');
+    assert.equal(await page.locator('#sheetHero .v').isVisible(), true, 'and keeps the score');
+    await roll(0);
+    assert.equal(await tight(), false);
+    // Folding a header over a list that then has nothing left to scroll sends
+    // it back to the top, which unfolds the header, and round again.
+    const room = await page.evaluate(() => document.querySelector('.hfold').offsetHeight);
+    await page.evaluate(r => {
+      const b = document.querySelector('#sheetBody');
+      b.innerHTML = '<div style="flex:0 0 auto;height:' + (b.clientHeight + r - 10) + 'px"></div>';
+    }, room);
+    await roll(9999);
+    assert.equal(await tight(), false, 'a short list is left alone');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the biggest text on the smallest phone still fits', async () => {
+    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 700 } });
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const row = { name: 'Matthew Gilkes', out: 'c †Bartlett-Fraser b Venkataraghavan-Smith', runs: '129', balls: '104', fours: '10', sixes: '14', sr: '165.0' };
+    await openSheet(page, cricketMatch(), { card: { allotted: 20, innings: [
+      { innings: 1, abbr: 'ST', name: 'Sydney Thunder', runs: 205, wickets: 8, overs: '20', runRate: 10, batting: { rows: [row] } }] } });
+    await page.evaluate(() => document.documentElement.style.setProperty('--ts', '1.35'));
+    await page.waitForTimeout(200);
+    const out = await page.evaluate(() => {
+      const past = (sel, box) => [...document.querySelectorAll(sel)].filter(n =>
+        n.getBoundingClientRect().right > document.querySelector(box).getBoundingClientRect().right + 0.5).map(n => n.textContent);
+      // Words are drawn past a button's own edge, so the text is measured.
+      const spill = [...document.querySelectorAll('#sheetSeg button')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent);
+      return [...past('#sheetBody td, #sheetBody th', '#sheetBody .panel'), ...past('#sheetSeg button', '#sheetSeg'), ...spill];
+    });
+    assert.deepEqual(out, []);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a closed setting says what it is set to', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['soccer/eng.1'] });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.tabbar');
+    await page.click('.tabbar button[data-view="alerts"]');
+    assert.equal(await page.locator('.fold[open]').count(), 0);
+    const before = await page.textContent('#atFootball');
+    await page.locator('.fold summary').filter({ hasText: 'Football alerts' }).click();
+    await page.locator('#swFootball .sw').first().click();
+    assert.notEqual(await page.textContent('#atFootball'), before, 'and keeps up as it changes');
+    assert.equal(await page.textContent('#atQuiet'), 'Off');
+    assert.equal(await page.textContent('#atTheme'), 'Dark');
+    assert.deepEqual(errors, []);
+    await ctx.close();
   });
 
   test('a four and a six are told apart', async () => {

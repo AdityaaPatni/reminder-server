@@ -181,7 +181,9 @@ header.shrunk .hbar{opacity:1;visibility:visible}
    sets them on the element, and an element rule beats an inherited value --
    so the control's lettering has to be stated here, not on .seg. */
 .seg button{position:relative;z-index:1;padding:8px 4px;border-radius:7px;color:var(--label-3);
-  font-size:calc(11px * var(--ts));font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  /* Four words have to share the width, so they stop growing where it runs
+     out: at the largest text size "Table" used to be off the screen. */
+  font-size:min(calc(11px * var(--ts)),3vw);font-weight:700;letter-spacing:min(.1em,.3vw);text-transform:uppercase;
   transition:color .2s;white-space:nowrap}
 /* iOS draws a segmented control 32pt tall and so does this one; what it owes
    a thumb is 44pt of reach, which costs nothing to look at. The segments sit
@@ -382,6 +384,26 @@ h3:first-child{margin-top:0}
 #catalogue h3{margin:16px 0 8px}
 .btnrow + textarea.code{margin-top:var(--gap)}
 .note{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.5}
+/* A setting closed to its name and what it is set to. Sixteen switches and
+   two sets of instructions were three screens of scrolling to reach any one
+   of them; shut, the lot is a list you can read. */
+.folds{padding-top:0;padding-bottom:0}
+.fold + .fold{border-top:1px solid var(--sep)}
+.fold > summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary h2,.fold > summary h3{flex:1 1 auto;min-width:0;margin:0;font-family:var(--font);font-size:calc(16px * var(--ts));font-weight:600;letter-spacing:-.01em;color:var(--label)}
+.fold > summary .at{flex:0 0 auto;font-size:calc(13px * var(--ts));color:var(--label-2)}
+.fold > summary::after{content:"";flex:0 0 7px;height:7px;margin:0 4px 0 0;border:solid var(--label-3);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}
+.fold[open] > summary::after{transform:rotate(45deg)}
+.fold > .in{padding-bottom:16px}
+.fold[open] > .in{animation:turn .24s cubic-bezier(.32,.72,0,1)}
+/* A small choice inside a tab: which innings, how much of the timeline. */
+.picks{flex:0 0 auto;display:flex;gap:8px;margin-bottom:var(--gap);overflow-x:auto;scrollbar-width:none}
+.picks::-webkit-scrollbar{display:none}
+.pick{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:999px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--sep);color:var(--label-2);
+  font:inherit;font-size:calc(13px * var(--ts));font-weight:600;position:relative;cursor:pointer;white-space:nowrap}
+.pick::after{content:"";position:absolute;inset:-4px 0}
+.pick[aria-pressed="true"]{background:var(--lift);color:var(--label);box-shadow:var(--shadow)}
 .note.bad{color:var(--crit)}
 .note.ok{color:var(--live)}
 
@@ -570,15 +592,20 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .bigscore .v{font-family:var(--font-s);font-size:calc(64px * var(--ts));line-height:1.1;letter-spacing:.01em;text-align:center;min-width:0}
 .bigscore .v.at{font-size:calc(46px * var(--ts))}
 .bigscore .v .to{color:var(--label-3);margin:0 8px}
+/* The part of the header worth reading once. It folds away as the tab under
+   it is scrolled, and leaves the score. */
+.hfold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .26s cubic-bezier(.32,.72,0,1),opacity .2s}
+.hfold > div{overflow:hidden;min-height:0}
+.sheet.tight .hfold{grid-template-rows:0fr;opacity:0}
 .hstate{display:flex;align-items:center;justify-content:center;gap:6px;font-size:calc(12px * var(--ts));font-weight:600;color:var(--label-2)}
 .hstate.live{color:var(--live)}
 /* Cricket: a line a side, because "252 & 38/1" will not share one. */
 .crow{display:flex;align-items:center;gap:12px;padding:2px 0}
 .crow .logo,.crow .logo-ph{width:40px;height:40px;flex:0 0 40px}
 /* Not clamped to two lines like a row's name: the overs are the third. */
-.crow .nm{font-size:calc(17px * var(--ts));display:block;overflow:visible}
+.crow .nm{font-size:min(calc(17px * var(--ts)),4.8vw);display:block;overflow:visible}
 .crow .cv{margin-left:auto;flex:0 0 auto;display:flex;align-items:baseline;gap:8px;white-space:nowrap;
-  font-family:var(--font-s);font-size:calc(42px * var(--ts));line-height:1.1}
+  font-family:var(--font-s);font-size:min(calc(42px * var(--ts)),12vw);line-height:1.1}
 .crow .cv .yet{font-family:var(--font);font-style:normal;font-size:calc(13px * var(--ts));font-weight:500;color:var(--label-3)}
 .crow .nm small{display:block;font-size:calc(12px * var(--ts));font-weight:500;color:var(--label-2);letter-spacing:0}
 .hsay{text-align:center;font-size:calc(15px * var(--ts));font-weight:600;line-height:1.35;padding:8px 0 4px;text-wrap:balance}
@@ -607,10 +634,12 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tlr.said .tlm{font-size:11px}
 .tlr.said .tli{opacity:.3}
 .tli{display:grid;place-items:center;padding-top:2px}
+.tlb{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:calc(12px * var(--ts));font-weight:600;color:var(--label-2)}
+.tlb::before,.tlb::after{content:"";flex:1;height:1px;background:var(--sep)}
 .tlt b{font-weight:600}
 .tlt small{display:block;color:var(--label-2);font-size:12.5px;margin-top:2px;line-height:1.4}
 
-.balls{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 4px}
+.balls{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0}
 .ball{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--fill);color:var(--label-2);font-variant-numeric:tabular-nums}
 .ball.r4{background:color-mix(in srgb,var(--accent) 17%,transparent);color:var(--accent)}
 /* Four is tinted and six is lit: the accent and the live colour are now the
@@ -618,9 +647,12 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .ball.r6{background:var(--accent);color:var(--on-accent)}
 .ball.w{background:var(--crit);color:var(--on-accent)}
 .comm{display:flex;flex-direction:column}
-.comm div{padding:8px 0;border-bottom:1px solid var(--sep);font-size:calc(13.5px * var(--ts));color:var(--label-2);line-height:1.45}
-.comm div:last-child{border-bottom:0}
-.comm b{color:var(--label);font-weight:600;font-variant-numeric:tabular-nums}
+.comm div{display:flex;gap:12px;padding:4px 0;font-size:calc(13.5px * var(--ts));color:var(--label-2);line-height:1.45}
+.comm i{flex:0 0 32px;font-style:normal;color:var(--label-3);font-variant-numeric:tabular-nums}
+.comm .big{color:var(--label);font-weight:600}
+.over-h{display:flex;align-items:baseline;gap:8px;font-size:calc(15px * var(--ts));font-weight:600}
+.over-h span{font-size:calc(13px * var(--ts));font-weight:500;color:var(--label-2)}
+.over-h b{margin-left:auto;font-family:var(--font-s);font-weight:400;font-size:calc(22px * var(--ts));line-height:1.2}
 
 
 /* ---------- sheet: tabs, line-ups, stats, tables, scorecard ---------- */
@@ -679,11 +711,12 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .stbars{display:flex;gap:4px;margin-top:6px}
 .stbars>div{flex:1;height:5px;border-radius:3px;background:var(--fill);display:flex;overflow:hidden}
 .stbars .bl{justify-content:flex-end}
-.stbars i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .55s cubic-bezier(.32,.72,0,1)}
-.stbars .br i{background:var(--label-3)}
+.stbars i{display:block;height:100%;border-radius:3px;background:var(--label-3);transition:width .55s cubic-bezier(.32,.72,0,1)}
+.stbars .up i{background:var(--accent)}
+.sthead b.dn{font-weight:500;color:var(--label-2)}
 
 /* tables */
-.tbl{width:100%;border-collapse:collapse;font-size:calc(13.5px * var(--ts));font-variant-numeric:tabular-nums}
+.tbl{width:100%;border-collapse:collapse;font-size:min(calc(13.5px * var(--ts)),3.7vw);font-variant-numeric:tabular-nums}
 .tbl th{font-size:11px;font-weight:600;color:var(--label-3);text-transform:uppercase;letter-spacing:.04em;padding:0 0 8px 8px;text-align:right}
 .tbl th:nth-child(2),.tbl td:nth-child(2){text-align:left}
 .tbl td{padding:8px 0 8px 8px;border-top:1px solid var(--sep);text-align:right}
@@ -696,6 +729,8 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tbl tr.me td:first-child{color:var(--accent)}
 .tbl td.pts{font-weight:700}
 .tbl.names th:first-child,.tbl.names td:first-child{width:100%;text-align:left;color:inherit;padding-right:8px}
+/* However the batter got out, the column is as wide as the room there is. */
+.tbl.names td:first-child{max-width:0}
 .tbl.names th:first-child{color:var(--label-3)}
 .tbl.names td:nth-child(2),.tbl.names th:nth-child(2){text-align:right;width:auto}
 @media (max-width:400px){.tbl .wdl{display:none}}
@@ -737,8 +772,9 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 /* over-by-over momentum */
 .worm{display:flex;align-items:flex-end;gap:6px;height:88px;padding-top:2px}
 .wcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
-.wcol i{display:block;width:100%;max-width:30px;border-radius:5px 5px 2px 2px;background:var(--accent);opacity:.88}
-.wcol.wk i{background:var(--crit)}
+/* The bar is runs and the dots are wickets. A bar that also turned red for a
+   wicket made a collapse five identical red bars. */
+.wcol i{display:block;width:100%;max-width:30px;border-radius:5px 5px 2px 2px;background:var(--label-3)}
 .wv{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 .wo{font-size:10px;color:var(--label-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wo em{color:var(--crit);font-style:normal;letter-spacing:-1px;margin-left:2px}
@@ -807,11 +843,12 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <h3>On now</h3>
         <div id="seriesNow"><p class="note">Loading…</p></div>
         <div id="catalogue"></div>
-        <h3>Other ESPN competition</h3>
+        <details class="fold"><summary><h3>Add one by its ESPN id</h3></summary><div class="in">
         <p class="note" style="margin-bottom:9px">Paste the id from an ESPN scoreboard URL, for example <b>cricket/8082</b> or <b>soccer/bra.1</b>.</p>
         <input type="text" id="customId" placeholder="cricket/8082" autocapitalize="none" autocorrect="off" spellcheck="false">
         <div class="btnrow"><button class="btn sec" id="customAdd">Check and add</button></div>
         <p class="note" id="customMsg" style="margin-top:8px"></p>
+        </div></details>
       </div>
     </div>
 
@@ -844,20 +881,16 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         </div>
       </div>
 
-      <div class="panel" data-alerts="football" hidden>
-        <h2>Football</h2>
-        <p class="sub">Each one is its own notification.</p>
+      <div class="panel folds">
+      <details class="fold" data-alerts="football" hidden><summary><h2>Football alerts</h2><span class="at" id="atFootball"></span></summary><div class="in">
         <div id="swFootball"></div>
-      </div>
+      </div></details>
 
-      <div class="panel" data-alerts="cricket" hidden>
-        <h2>Cricket</h2>
-        <p class="sub">Each one is its own notification.</p>
+      <details class="fold" data-alerts="cricket" hidden><summary><h2>Cricket alerts</h2><span class="at" id="atCricket"></span></summary><div class="in">
         <div id="swCricket"></div>
-      </div>
+      </div></details>
 
-      <div class="panel">
-        <h2>Score summary</h2>
+      <details class="fold"><summary><h2>Score summary</h2><span class="at" id="atDigest"></span></summary><div class="in">
         <p class="sub">A repeating score line while anything you follow is live.</p>
         <select id="digest">
           <option value="0">Off</option>
@@ -867,10 +900,9 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
           <option value="30">Every 30 minutes</option>
           <option value="60">Every hour</option>
         </select>
-      </div>
+      </div></details>
 
-      <div class="panel">
-        <h2>Quiet hours</h2>
+      <details class="fold"><summary><h2>Quiet hours</h2><span class="at" id="atQuiet"></span></summary><div class="in">
         <p class="sub">Nothing arrives overnight. Anything that happens while it is quiet is simply skipped, not saved up.</p>
         <div id="quietRow"></div>
         <div class="btnrow" id="quietTimes" hidden style="margin-top:10px">
@@ -878,17 +910,18 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
           <span class="note" style="align-self:center">to</span>
           <select id="quietTo" aria-label="Quiet until"></select>
         </div>
+      </div></details>
+
       </div>
 
-      <div class="panel">
-        <h2>Appearance</h2>
+      <div class="panel folds">
+      <details class="fold"><summary><h2>Appearance</h2><span class="at" id="atTheme"></span></summary><div class="in">
         <p class="sub">Dark by default. Automatic follows your phone.</p>
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
         <div id="spoilRow" style="margin-top:6px"></div>
-      </div>
+      </div></details>
 
-      <div class="panel">
-        <h2>Home Screen widget</h2>
+      <details class="fold"><summary><h2>Home Screen widget</h2><span class="at"></span></summary><div class="in">
         <p class="sub">Scores on the Home Screen, without opening anything. iOS only draws
           widgets from native apps, so this one runs in Scriptable — free on the App Store.</p>
         <ol class="steps">
@@ -905,10 +938,9 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <textarea id="widgetCode" class="code" rows="1" readonly spellcheck="false"
           aria-label="Your widget code"></textarea>
         <p class="note" id="widgetNote" style="margin-top:8px"></p>
-      </div>
+      </div></details>
 
-      <div class="panel">
-        <h2>Move to a new install</h2>
+      <details class="fold"><summary><h2>Move to a new phone</h2><span class="at"></span></summary><div class="in">
         <p class="sub">Deleting the Home Screen icon wipes this app's storage with it. Copy this
           first and your teams, tournaments, switches and quiet hours come back on the other side.</p>
         <textarea id="setupCode" class="code" rows="3" readonly spellcheck="false" aria-label="Your setup code"></textarea>
@@ -922,6 +954,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
           <button class="btn alt" id="applySetup">Restore from code</button>
         </div>
         <p class="note" id="setupNote" style="margin-top:8px"></p>
+      </div></details>
       </div>
     </div>
 
@@ -1151,6 +1184,7 @@ let saveTimer = null;
  */
 function savePrefs() {
   cachePrefs();
+  syncFolds();
   unsent.set(true);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushPrefs, 450);
@@ -2370,7 +2404,30 @@ function flipInto(from) {
   };
 }
 
+/* Read on, and the header gives its room to what you are reading. Only when
+   there is more left to scroll than folding it hands over: otherwise the tab
+   stops being scrollable, springs back to the top, unfolds the header, and
+   starts again. */
+$('#sheetBody').addEventListener('scroll', () => {
+  const body = $('#sheetBody'), sheet = $('#sheet'), fold = $('.hfold', sheet);
+  if (!fold) return;
+  if (sheet.classList.contains('tight')) {
+    if (body.scrollTop < 8) sheet.classList.remove('tight');
+  } else if (body.scrollTop > 40 && body.scrollHeight - body.clientHeight > fold.offsetHeight + 80) {
+    sheet.classList.add('tight');
+  }
+}, { passive: true });
+$('#sheetBody').addEventListener('click', ev => {
+  const b = ev.target.closest('.pick');
+  if (!b) return;
+  if (sheetTab === 'timeline') tlAll = b.dataset.pick === 'all'; else inningsAt = b.dataset.pick;
+  drawSheet(openEvent, openDetail);
+  $('#sheetBody').scrollTop = 0;
+});
+
 function openMatch(e, pre, from) {
+  tlAll = false; inningsAt = null;
+  $('#sheet').classList.remove('tight');
   const land = flipInto(from);
   openEvent = pre ? { ...e, ...pre.event } : e;
   openDetail = pre || null;
@@ -2457,7 +2514,7 @@ function heroHtml(e) {
   const live = e.state === 'in', pre = e.state === 'pre';
   const state = '<div class="hstate' + (live ? ' live' : '') + '">' + (live ? '<span class="pulse"></span>' : '') +
     esc(pre ? dayTitle(e.date) : (e.clock || e.detail || '')) + '</div>';
-  let top;
+  let top, say = '';
   if (e.sport === 'cricket' && !pre) {
     // The score alone at full size. The innings before it and the overs go
     // under the name, or "Western Province" is broken in two to fit them.
@@ -2470,18 +2527,20 @@ function heroHtml(e) {
       (t.batting && live ? '<span class="bat" title="batting"></span>' : '') +
       '<span class="cv">' + (now ? esc(now) : live ? '<i class="yet">Yet to bat</i>' : '') + '</span></div>';
     };
-    top = row(a) + row(b) + (e.summary ? '<div class="hsay">' + esc(e.summary) + '</div>' : '') + state;
+    top = row(a) + row(b) + state;
+    say = e.summary ? '<div class="hsay">' + esc(e.summary) + '</div>' : '';
   } else {
     top = '<div class="bigscore">' + logoOf(a) + (pre
       ? '<div class="v at"><span class="ko" style="justify-content:center;font-size:inherit">' + kickoffHtml(e) + '</span></div>'
       : '<div class="v">' + esc(a.score || '0') + '<span class="to">–</span>' + esc(b.score || '0') + '</div>') +
-      logoOf(b) + '</div>' + state + '<div id="heroGoals"></div>';
+      logoOf(b) + '</div>' + state;
+    say = '<div id="heroGoals"></div>';
   }
   const wash = [['--ca', teamTint(a)], ['--cb', teamTint(b)]].filter(x => x[1]).map(x => x.join(':')).join(';');
-  return '<div class="panel hero" style="' + wash + '">' + top +
+  return '<div class="panel hero" style="' + wash + '">' + top + '<div class="hfold"><div>' + say +
     '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div>' +
     (e.venue ? '<div class="centre" style="padding-top:4px;color:var(--label-3)">' +
-      PIN + ' ' + esc(e.venue) + '</div>' : '') + '</div>';
+      PIN + ' ' + esc(e.venue) + '</div>' : '') + '</div></div></div>';
 }
 
 /**
@@ -2537,6 +2596,13 @@ function tabPreview(e, d) {
 }
 
 /* --------------------------------------------------------- timeline ---- */
+// How much of the timeline is showing, and which innings. Both belong to the
+// match that is open, and start afresh with the next one.
+let tlAll = false, inningsAt = null;
+const picks = (label, items) => '<div class="picks" role="group" aria-label="' + esc(label) + '">' +
+  items.map(([k, text, on]) => '<button class="pick" data-pick="' + esc(k) + '" aria-pressed="' + !!on + '">' +
+    esc(text) + '</button>').join('') + '</div>';
+
 /* One feed, not two lists.
    A timeline of goals and cards is a summary of a match; the commentary is an
    account of one. They are the same feed at two grains, so they are shown as
@@ -2552,18 +2618,28 @@ function tabTimeline(e, d) {
       ? 'No timeline for this match yet.' : 'Nothing has happened yet.');
   }
   const crests = {};
-  const byName = {};
-  (e.teams || []).forEach(t => {
-    if (t.id) crests[String(t.id)] = t.logo || '';
-    if (t.name) byName[t.name.toLowerCase()] = t.logo || '';
-  });
-  const iconFor = kind => ICON[kind]
-    || (kind === 'final' || kind === 'break' || kind === 'start' ? ICON.whistle : ICON.sub);
+  (e.teams || []).forEach(t => { if (t.id) crests[String(t.id)] = t.logo || ''; });
+  const iconFor = kind => ICON[kind] || ICON.sub;
 
+  // Kick-off, half-time and full time are where the match divides, so they are
+  // drawn as dividers and not as things a player did.
+  const breakRow = k => {
+    const [a, b] = orderSides(e);
+    const at = k.kind === 'final' && e.state === 'post' ? ['', a.score || '0', b.score || '0']
+      : String(k.text || '').match(/ (\d+), .* (\d+)\.?$/);
+    const what = k.kind === 'start' ? 'Kick-off' : k.kind === 'final' ? 'Full time'
+      : /^half/i.test(k.typeText) ? 'Half-time' : k.typeText;
+    return '<div class="tlb">' + esc(what + (at && k.kind !== 'start' ? ' ' + at[1] + ' – ' + at[2] : '')) + '</div>';
+  };
   const bigRow = k => {
-    const who = (k.players || []).join(', ');
+    if (/^(start|break|final)$/.test(k.kind)) return breakRow(k);
+    const [who, other] = k.players || [];
     const main = who || k.typeText;
-    const sub = who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
+    // Two names and the word "Substitution" left you to guess which of them
+    // had come on. ESPN sends the arrival first, and the assist second.
+    const sub = k.kind === 'sub' && other ? 'On for ' + other
+      : k.kind === 'goal' && other && !/own goal/i.test(k.typeText) ? k.typeText + ' · Assist ' + other
+      : who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
     return '<div class="tlr' + (k.kind === 'goal' ? ' goal' : '') + '"><span class="tlm">' + esc(k.clock || '') + '</span>' +
       '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' +
       iconFor(k.kind) + '</span>' +
@@ -2571,31 +2647,41 @@ function tabTimeline(e, d) {
       (crests[String(k.teamId)] ? crestImg(crests[String(k.teamId)], 'crest') : '<span></span>') + '</div>';
   };
 
-  // Without commentary, the tab is what it has always been.
-  if (!said.length) return '<div class="panel"><div class="tl">' + key.map(bigRow).join('') + '</div></div>';
+  // Ninety lines of "wins a free kick" is where a goal goes to be missed. So
+  // the moments first, and all of it for whoever asks. A match with only one
+  // of the two has nothing to choose between.
+  const choose = key.length && said.length ? picks('Timeline', [
+    ['key', 'Key moments', !tlAll], ['all', 'Full commentary', tlAll]]) : '';
+  if (key.length && !(tlAll && said.length)) {
+    // "Start 2nd Half" straight after half-time is the same line twice.
+    const rows = key.filter(k => !(k.kind === 'break' && /^start/i.test(k.typeText)));
+    return choose + '<div class="panel"><div class="tl">' + rows.map(bigRow).join('') + '</div></div>';
+  }
 
-  // With it, the commentary is the spine: it is complete and in order, and it
-  // names each line's kind, so a goal inside it is drawn as a goal. The key
-  // events are only consulted for the crest and the players, which the
-  // commentary gives by name rather than by id.
+  // The commentary is complete and in order, and names each line's kind, so a
+  // goal inside it is drawn as a goal. The key events are consulted for the
+  // crest. Matched on the player as well as the minute: two substitutions at
+  // 88' were both drawn as the second of them.
   const named = {};
-  key.forEach(k => { if (k.clock) named[k.clock + '|' + (k.kind || '')] = k; });
+  const keyOf = x => (x.clock || '') + '|' + (x.kind || '') + '|' + ((x.players || [])[0] || '');
+  key.forEach(k => { named[keyOf(k)] = k; });
+  // Whose line it is: the side named first in it. ESPN files "Mainoo
+  // (Manchester United) wins a free kick" under the side that fouled him.
+  const crestFor = c => {
+    const at = (e.teams || []).map(t => [String(c.text || '').indexOf(t.name), t])
+      .filter(x => x[1].name && x[0] >= 0).sort((x, y) => x[0] - y[0])[0];
+    const t = at ? at[1] : (e.teams || []).find(x => x.name && x.name === c.teamName);
+    return (t && t.logo) || '';
+  };
   const rows = said.map(c => {
-    const match = named[(c.clock || '') + '|' + (c.kind || '')];
-    if (c.kind && match) return bigRow({ ...match, clock: c.clock });
-    if (c.kind) {
-      return bigRow({
-        kind: c.kind, clock: c.clock, typeText: c.text,
-        players: c.players, teamId: '',
-      });
-    }
-    const crest = byName[(c.teamName || '').toLowerCase()];
+    if (c.kind) return bigRow(named[keyOf(c)] || { kind: c.kind, clock: c.clock, typeText: c.text, players: c.players, teamId: '' });
+    const crest = /^(match|first half|second half)\b.*\b(ends|begins)/i.test(c.text) ? '' : crestFor(c);
     return '<div class="tlr said"><span class="tlm">' + esc(c.clock || '') + '</span>' +
       '<span class="tli">' + ICON.dot + '</span>' +
       '<span class="tlt">' + esc(c.text) + '</span>' +
       (crest ? crestImg(crest, 'crest') : '<span></span>') + '</div>';
   });
-  return '<div class="panel"><div class="tl">' + rows.join('') + '</div></div>';
+  return choose + '<div class="panel"><div class="tl">' + rows.join('') + '</div></div>';
 }
 
 /* ---------------------------------------------------------- line-ups --- */
@@ -2653,17 +2739,20 @@ function tabStats(e, d) {
   if (!d) return skel();
   const s = d.stats;
   if (!s || !(s.rows || []).length) return formPanel(d) || note('No match stats published for this one.');
+  // Nought each is not a statistic, and the lit bar is whoever has more.
+  const rows = s.rows.filter(r => r.homeNum || r.awayNum);
   let h = '<div class="panel">' +
     '<div class="fmt spread">' +
     '<span class="fteam">' + crestImg(s.home.logo, 'fcrest') + esc(s.home.abbr || s.home.name) + '</span>' +
     '<span class="fteam">' + esc(s.away.abbr || s.away.name) + crestImg(s.away.logo, 'fcrest') + '</span></div>' +
-    s.rows.map(r => {
+    rows.map(r => {
+      const h1 = r.homeNum > r.awayNum, a1 = r.awayNum > r.homeNum;
       const tot = r.homeNum + r.awayNum;
       const hp = tot ? Math.round(r.homeNum * 100 / tot) : 0;
-      return '<div class="strow"><div class="sthead"><b>' + esc(r.home + r.unit) + '</b>' +
-        '<span>' + esc(r.label) + '</span><b>' + esc(r.away + r.unit) + '</b></div>' +
-        '<div class="stbars"><div class="bl"><i style="width:' + (tot ? hp : 0) + '%"></i></div>' +
-        '<div class="br"><i style="width:' + (tot ? 100 - hp : 0) + '%"></i></div></div></div>';
+      return '<div class="strow"><div class="sthead"><b' + (a1 ? ' class="dn"' : '') + '>' + esc(r.home + r.unit) + '</b>' +
+        '<span>' + esc(r.label) + '</span><b' + (h1 ? ' class="dn"' : '') + '>' + esc(r.away + r.unit) + '</b></div>' +
+        '<div class="stbars"><div class="bl' + (h1 ? ' up' : '') + '"><i style="width:' + (tot ? hp : 0) + '%"></i></div>' +
+        '<div class="br' + (a1 ? ' up' : '') + '"><i style="width:' + (tot ? 100 - hp : 0) + '%"></i></div></div></div>';
     }).join('') + '</div>';
   return h + formPanel(d);
 }
@@ -2752,13 +2841,21 @@ function tabCard(e, d) {
   if (!d) return skel();
   const c = d.card;
   if (!c || !(c.innings || []).length) return note('No scorecard for this match yet.');
-  return c.innings.slice().reverse().map(i => {
+  // One innings at a time. All of them stacked is five screens for a T20 and
+  // ten for a Test, with the one being played wherever it happened to fall.
+  const all = c.innings;
+  const now = all.find(i => i.current) || all[all.length - 1];
+  const shown = all.find(i => String(i.innings) === inningsAt) || now;
+  const total = i => i.wickets >= 10 ? String(i.runs) : i.runs + '/' + i.wickets;
+  const choose = all.length < 2 ? '' : picks('Innings', all.map(i =>
+    [i.innings, (i.abbr || i.name || 'Innings ' + i.innings) + ' ' + total(i), i === shown]));
+  return choose + [shown].map(i => {
     const bits = [];
     if (i.overs) bits.push(i.overs + (c.allotted ? '/' + c.allotted : '') + ' ov');
     if (i.runRate) bits.push('RR ' + i.runRate.toFixed(2));
     if (i.note) bits.push(i.note);
     let h = '<div class="panel scz"><h4>' + crestImg(i.logo, '') + esc(i.name || (i.batting || {}).team || ('Innings ' + i.innings)) +
-      '<b>' + i.runs + '/' + i.wickets + '</b></h4>' +
+      '<b>' + total(i) + '</b></h4>' +
       (bits.length ? '<div class="meta">' + esc(bits.join(' · ')) + '</div>' : '');
     if (i.current && i.target) {
       const need = i.target - i.runs;
@@ -2776,52 +2873,68 @@ function tabCard(e, d) {
 }
 // Runs per over, read off the running total rather than off each delivery, so
 // byes and wides are counted the way the scoreboard counts them.
-function momentum(balls) {
-  const chrono = balls.slice().reverse();
+// Newest first in, oldest first out, and each over keeps its own deliveries.
+function oversOf(balls) {
   const total = b => {
     const m = String(b.score || '').match(/^(\d+)/);
     return m ? Number(m[1]) : null;
   };
   const overs = [];
   let open = null, before = null;
-  for (const b of chrono) {
+  for (const b of balls.slice().reverse()) {
     const ov = String(b.over || '').split('.')[0];
     if (!ov) continue;
-    if (!open || open.over !== ov) {
-      if (open) overs.push(open);
-      open = { over: ov, wkts: 0, start: before, end: null };
+    const key = (b.innings || '') + '|' + ov;
+    if (!open || open.key !== key) {
+      // A new innings starts from nothing, not from the last one's total.
+      if (open && open.innings !== (b.innings || '')) before = 0;
+      // 16.3 is a ball of the seventeenth over.
+      open = { key, innings: b.innings || '', n: Number(ov) + 1, wkts: 0, start: before, end: null, score: '', balls: [] };
+      overs.push(open);
     }
+    open.balls.push(b);
     if (b.wicket) open.wkts += 1;
+    if (b.score) open.score = b.score;
     const t = total(b);
     if (t !== null) { open.end = t; before = t; }
   }
-  if (open) overs.push(open);
-  // The oldest over in the window began before the window did, so its runs
-  // cannot be known: drop it rather than guess.
-  const shown = overs.filter(o => o.start !== null && o.end !== null)
-    .map(o => ({ over: o.over, wkts: o.wkts, runs: Math.max(0, o.end - o.start) }));
+  // The oldest over began before the window did, so its runs cannot be known:
+  // it says nothing rather than guess.
+  overs.forEach(o => { o.runs = o.start === null || o.end === null ? null : Math.max(0, o.end - o.start); });
+  return overs;
+}
+function momentum(overs) {
+  const shown = overs.filter(o => o.runs !== null);
   if (shown.length < 2) return '';
   const top = Math.max(6, ...shown.map(o => o.runs));
   return '<div class="panel"><h3>Last ' + shown.length + ' overs</h3><div class="worm">' +
     shown.map(o => '<div class="wcol' + (o.wkts ? ' wk' : '') + '">' +
       '<span class="wv">' + o.runs + '</span>' +
       '<i style="height:' + Math.max(4, Math.round(o.runs / top * 56)) + 'px"></i>' +
-      '<span class="wo">' + esc(o.over) + (o.wkts ? '<em>' + '•'.repeat(Math.min(3, o.wkts)) + '</em>' : '') + '</span>' +
+      '<span class="wo">' + o.n + (o.wkts ? '<em>' + '•'.repeat(Math.min(3, o.wkts)) + '</em>' : '') + '</span>' +
       '</div>').join('') + '</div></div>';
 }
 
 function tabComm(e, d) {
   if (!d) return skel();
   if (!d.balls || !d.balls.length) return note(d.balls === null ? 'Ball-by-ball is not available for this match.' : 'No balls bowled yet.');
-  return momentum(d.balls) + '<div class="panel"><div class="balls">' +
-    d.balls.slice(0, 9).reverse().map(bl => {
-      const lbl = bl.wicket ? 'W' : (bl.runs === null ? '·' : String(bl.runs));
-      const cls = bl.wicket ? ' w' : bl.runs === 4 ? ' r4' : bl.runs === 6 ? ' r6' : '';
-      return '<span class="ball' + cls + '">' + esc(lbl) + '</span>';
-    }).join('') + '</div>' +
-    '<div class="comm" style="margin-top:12px">' +
-    d.balls.map(bl => '<div><b>' + esc(bl.over || '') + '</b> ' + esc(bl.text || '') +
-      (bl.score ? ' <b>' + esc(bl.score) + '</b>' : '') + '</div>').join('') + '</div></div>';
+  const overs = oversOf(d.balls);
+  const chip = bl => {
+    const extra = /\bwide/i.test(bl.text) ? 'wd' : /\bno.?ball/i.test(bl.text) ? 'nb' : '';
+    const lbl = bl.wicket ? 'W' : extra || (bl.runs === null || bl.runs === 0 ? '·' : String(bl.runs));
+    const cls = bl.wicket ? ' w' : extra ? '' : bl.runs === 4 ? ' r4' : bl.runs === 6 ? ' r6' : '';
+    return '<span class="ball' + cls + '">' + esc(lbl) + '</span>';
+  };
+  const many = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+  return momentum(overs) + overs.reverse().map(o => {
+    const said = [o.runs === null ? '' : many(o.runs, 'run'), o.wkts ? many(o.wkts, 'wicket') : ''].filter(Boolean).join(', ');
+    return '<div class="panel"><div class="over-h">Over ' + o.n + (said ? '<span>' + said + '</span>' : '') +
+      '<b>' + esc(o.score.replace(/\/10$/, '')) + '</b></div>' +
+      '<div class="balls">' + o.balls.map(chip).join('') + '</div>' +
+      '<div class="comm">' + o.balls.slice().reverse().map(bl => '<div' +
+        (bl.wicket || bl.runs === 4 || bl.runs === 6 ? ' class="big"' : '') + '><i>' + esc(bl.over || '') + '</i><span>' +
+        esc(bl.text || '') + '</span></div>').join('') + '</div></div>';
+  }).join('');
 }
 
 /* ------------------------------------------------- one-match alerts ---- */
@@ -3134,6 +3247,19 @@ function fillSw(host, sport, defs) {
   host.innerHTML = '';
   defs.forEach(([k, label, hint]) => host.appendChild(swRow(sport, k, label, hint)));
 }
+/** What each closed setting is set to, said on its lid. */
+function syncFolds() {
+  const count = (id, sport, list) => {
+    const on = list.filter(([k]) => (prefs[sport] || {})[k] !== false).length;
+    $(id).textContent = on === list.length ? 'All on' : on ? on + ' of ' + list.length + ' on' : 'All off';
+  };
+  count('#atFootball', 'football', FOOTBALL_SW);
+  count('#atCricket', 'cricket', CRICKET_SW);
+  const m = Number(prefs.digestMinutes || 0), q = prefs.quiet || {};
+  $('#atDigest').textContent = !m ? 'Off' : m === 60 ? 'Every hour' : 'Every ' + m + ' min';
+  const hour = h => (HOURS[h] || ['', ''])[1];
+  $('#atQuiet').textContent = q.on ? hour(q.from) + ' to ' + hour(q.to) : 'Off';
+}
 function renderAlerts() {
   renderAlertLog();
   // Following nothing is the one state where every switch on this page is
@@ -3157,6 +3283,7 @@ function renderAlerts() {
   ));
   renderQuiet();
   renderSetup();
+  syncFolds();
   syncHeaderSub();
 }
 
@@ -3828,7 +3955,9 @@ function applyTheme(t) {
   $('#themeColor').setAttribute('content', dark ? '#000000' : '#F2F2F7');
   document.documentElement.style.background = dark ? '#000' : '#f2f2f7';
   try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
-  buildSeg($('#themeSeg'), $('#themeThumb'), [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], t, applyTheme);
+  const themes = [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
+  buildSeg($('#themeSeg'), $('#themeThumb'), themes, t, applyTheme);
+  $('#atTheme').textContent = (themes.find(x => x[0] === t) || themes[0])[1];
   // Club colours are worked out against the theme and written into the rows
   // as they are drawn, so the rows have to be drawn again. Everything else
   // on the page is in CSS and changes on its own.
