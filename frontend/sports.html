@@ -224,6 +224,21 @@ main{padding-top:var(--gutter)}
 .card.c-post .card-h{color:var(--label-3)}
 .card-h{display:flex;align-items:center;gap:8px;padding:12px var(--pad) 6px;font-size:calc(10px * var(--ts));
   color:var(--label-3);font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+button.card-h{position:relative;width:100%;border-radius:0;text-align:left}
+button.card-h::after{content:"";position:absolute;inset:0 0 -12px}
+button.card-h .chev{flex:0 0 auto;margin-left:auto;color:var(--label-3)}
+button.card-h:active .lg{opacity:.55}
+.you{display:inline-block;width:11px;height:11px;vertical-align:0;color:var(--accent)}
+/* What a later day holds besides your own teams, in one line. */
+.dayfold{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px var(--pad);
+  text-align:left;border-radius:var(--r);background:color-mix(in srgb,var(--surface) 62%,var(--bg))}
+.dayfold span{flex:1 1 auto;min-width:0}
+.dayfold b{display:block;font-size:calc(14px * var(--ts));font-weight:600;color:var(--label-2)}
+.dayfold small{display:block;margin-top:2px;font-size:calc(12px * var(--ts));color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dayfold::after{content:"";flex:0 0 7px;height:7px;margin:-4px 4px 0 0;border:solid var(--label-3);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.dayfold.open{min-height:44px}
+.dayfold.open::after{margin-top:4px;transform:rotate(225deg)}
+.dayfold:active{opacity:.6}
 .card-h .lg{font-weight:600;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .mrow{position:relative;display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);border-radius:0;transition:background .15s}
@@ -294,11 +309,14 @@ main{padding-top:var(--gutter)}
    number worth reading, so it stands where the score will. */
 .mrow.pre{display:flex;align-items:center;gap:12px;padding:8px var(--pad)}
 .psides{flex:1 1 auto;min-width:0}
-.pwhen{flex:0 0 auto;max-width:42%;display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+.pwhen{flex:0 0 auto;max-width:37%;display:flex;flex-direction:column;align-items:flex-end;gap:2px;
   font-size:calc(11px * var(--ts));color:var(--label-3)}
 .pwhen > span{max-width:100%}
 .pwhen .mnote{color:var(--label-2)}
-.ko{display:flex;align-items:baseline;gap:4px;font-family:var(--font-s);font-size:calc(26px * var(--ts));line-height:1.2;color:var(--label);white-space:nowrap}
+.pwhen .soon{color:var(--accent);font-weight:600}
+.sheet-b .sect:first-child{margin-top:4px}
+.sheet-b .card > .mrow:first-child{border-top:0;padding-top:12px}
+.ko{display:flex;align-items:baseline;gap:4px;font-family:var(--font-s);font-size:min(calc(26px * var(--ts)),7vw);line-height:1.2;color:var(--label);white-space:nowrap}
 .ko small{font-family:var(--font);font-size:calc(11px * var(--ts));font-weight:600;color:var(--label-2)}
 .ko .belled,.ko .muted-b{align-self:center}
 /* A goal is the one thing this app exists to tell you, and it was arriving as
@@ -688,13 +706,17 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .sheet-h .bell{margin-left:auto;color:var(--label-2)}
 .sheet-h .bell.on{color:var(--accent)}
 .sheet-h .bell.on svg{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
-.sheet-h .bell+.close{margin-left:0}
+.sheet-h .bell:not([hidden])+.close{margin-left:0}
 .sheet-hero{padding:0 var(--gutter);flex:0 0 auto}
 .sheet-seg{margin:0 var(--gutter) var(--gap);flex:0 0 auto}
 .sheet-b h3{margin-bottom:8px}
 
 /* form */
 .frow{display:flex;align-items:center;gap:8px;padding:8px 0}
+.frow + .frow{border-top:1px solid var(--sep)}
+.fg{display:flex;flex-direction:column;align-items:center;min-width:30px}
+.fg b{margin-top:4px;font-size:min(calc(11px * var(--ts)),3.4vw);font-weight:600;color:var(--label)}
+.fg small{font-size:min(calc(10px * var(--ts)),3vw);color:var(--label-3)}
 .fcrest{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
 .fteam{font-size:calc(14px * var(--ts));font-weight:600;display:flex;align-items:center;gap:8px;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -750,18 +772,24 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tbl th:nth-child(2),.tbl td:nth-child(2){text-align:left}
 .tbl td{padding:8px 0 8px 8px;border-top:1px solid var(--sep);text-align:right}
 .tbl th:first-child,.tbl td:first-child{width:22px;text-align:center;color:var(--label-2);padding-left:0}
-.tbl td:nth-child(2){width:100%;padding-right:8px}
+.tbl td:nth-child(2){width:100%;max-width:0;padding-right:8px}
 .tbl .tm{display:flex;align-items:center;gap:8px;min-width:0}
 .tbl .tm img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
 .tbl .tm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl tr.me td{font-weight:700}
 .tbl tr.me td:first-child{color:var(--accent)}
 .tbl td.pts{font-weight:700}
+.z1{--z:var(--accent)}.z2{--z:#4f9cf0}.z3{--z:var(--warn)}.zr{--z:var(--crit)}
+.tbl tr[class*="z"] td:first-child{box-shadow:inset 2px 0 0 var(--z)}
+.tbl:has(tr[class*="z"]) td:first-child,.tbl:has(tr[class*="z"]) th:first-child{width:28px;padding-left:8px}
+.zkey{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:calc(12px * var(--ts));color:var(--label-2)}
+.zkey span{display:flex;align-items:center;gap:6px}
+.zkey span::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--z)}
 .tbl.names th:first-child,.tbl.names td:first-child{width:100%;text-align:left;color:inherit;padding-right:8px}
 /* However the batter got out, the column is as wide as the room there is. */
 .tbl.names td:first-child{max-width:0}
 .tbl.names th:first-child{color:var(--label-3)}
-.tbl.names td:nth-child(2),.tbl.names th:nth-child(2){text-align:right;width:auto}
+.tbl.names td:nth-child(2),.tbl.names th:nth-child(2){text-align:right;width:auto;max-width:none}
 @media (max-width:400px){.tbl .wdl{display:none}}
 
 /* scorecard */
@@ -1538,6 +1566,11 @@ function crestGone(img) {
   img.replaceWith(s);
 }
 
+/** The last hour before a match is about when, not where. */
+function soonText(e) {
+  const min = Math.ceil((Date.parse(e.date || '') - Date.now()) / 60000);
+  return min > 0 && min <= 60 ? 'in ' + min + ' min' : min <= 0 && min > -15 ? 'any moment' : '';
+}
 function matchRow(e) {
   const row = el('button', 'mrow');
   row.dataset.id = e.id;
@@ -1553,8 +1586,7 @@ function matchRow(e) {
     '<span class="msay">' +
       (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
       venueLine(e) +
-    '</span>' +
-    '<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg></div>';
+    '</span></div>';
 
   inner += sideRow(e, a) + sideRow(e, b);
   if (e.state === 'pre') {
@@ -1563,7 +1595,8 @@ function matchRow(e) {
     const round = /^\d+(st|nd|rd|th) match$/i.test(note) ? '' : note;
     inner = '<div class="psides">' + sideRow(e, a) + sideRow(e, b) + '</div>' +
       '<div class="pwhen"><span class="ko">' + bell + kickoffHtml(e) + '</span>' +
-      (round ? '<span class="mnote">' + esc(round) + '</span>' : '') + venueLine(e) + '</div>';
+      (soonText(e) ? '<span class="soon">' + soonText(e) + '</span>'
+        : (round ? '<span class="mnote">' + esc(round) + '</span>' : '') + venueLine(e)) + '</div>';
   }
   row.innerHTML = inner;
   row.onclick = () => {
@@ -1641,6 +1674,8 @@ function scoreText(e, t) {
   return e.state === 'pre' ? '' : String(t.score || '0');
 }
 
+// The same star as the Following tab, because it means the same thing.
+const STAR = '\u00a0<svg class="you" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="you follow them"><path d="m12 2.6 2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9Z"/></svg>';
 function sideRow(e, t) {
   if (!t || !t.name) return '';
   const other = (e.teams || []).find(x => x !== t) || {};
@@ -1652,7 +1687,7 @@ function sideRow(e, t) {
   // finished match kept a live green dot beside the side that lost.
   const batting = t.batting && e.state === 'in';
   return '<div class="side' + (losing ? ' dim' : '') + '">' + logoOf(t) +
-    '<span class="nm">' + esc(t.name) + '</span>' +
+    '<span class="nm">' + esc(t.name) + (isYours(e, t) ? STAR : '') + '</span>' +
     (batting ? '<span class="bat" title="batting"></span>' : '') + score + '</div>';
 }
 
@@ -1859,12 +1894,14 @@ function drawLiveStrip() {
   // mistake.
   host.innerHTML = '';
   const rail = el('div', 'lstrip');
-  const tiles = show.map(e => { const x = liveTile(e); rail.appendChild(x); return x; });
+  const tiles = yoursFirst(show).map(e => { const x = liveTile(e); rail.appendChild(x); return x; });
   host.appendChild(rail);
   // On the page, so the browser can say what fits.
   tiles.forEach(fitTileNames);
 }
 
+const openDays = new Set();          // folded days you have opened, until the app closes
+const CHEV = '<svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg>';
 function drawBoard() {
   const host = $('#board');
   syncSportSeg();
@@ -1936,16 +1973,19 @@ function drawBoard() {
   // opens the match. Hiding the row left a live match reachable only through
   // a tile the width of a thumb. The strip is a summary of the board, not a
   // replacement for part of it.
-  if (live.length) sections.push({ title: 'Live now', n: live.length + ' match' + (live.length > 1 ? 'es' : ''), rows: live });
-  groupByDay(soon).forEach(rows => sections.push({
-    title: rows[0].date ? dayTitle(rows[0].date) : 'Scheduled',
-    n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
+  if (live.length) sections.push({ title: 'Live now', rows: live });
+  // Eighteen tournaments put forty matches on this page, and yours were five
+  // screens deep among them. Today and tomorrow are listed in full; after
+  // that a day shows your own teams' matches and says how many others it has.
+  groupByDay(soon).forEach((rows, i) => sections.push({
+    title: rows[0].date ? dayTitle(rows[0].date) : 'Scheduled', rows,
+    fold: i > 0 && !/^To(day|morrow)$/.test(dayLabel(rows[0].date)) && 'pre' + dayKey(rows[0].date),
   }));
   // Results get a day heading of their own too, newest first, so a board that
   // spans a weekend does not read as one undated pile.
-  groupByDay(done).forEach(rows => sections.push({
-    title: rows[0].date ? 'Results · ' + dayTitle(rows[0].date) : 'Results',
-    n: rows.length + ' match' + (rows.length > 1 ? 'es' : ''), rows,
+  groupByDay(done).forEach((rows, i) => sections.push({
+    title: rows[0].date ? 'Results · ' + dayTitle(rows[0].date) : 'Results', rows,
+    fold: i > 0 && 'post' + dayKey(rows[0].date),
   }));
 
   host.innerHTML = '';
@@ -1957,16 +1997,31 @@ function drawBoard() {
     sec.appendChild(el('div', 'sect-h', '<span class="sect-t">' + esc(s.title) + '</span>'));
     const stack = el('div', 'stack');
     const byComp = new Map();
-    s.rows.forEach(e => { const k = e.leagueLabel || e.league; if (!byComp.has(k)) byComp.set(k, []); byComp.get(k).push(e); });
+    const rest = s.fold ? s.rows.filter(e => !yours(e)) : [];
+    // Two rows behind a button that is itself a row saves nobody anything.
+    const folds = rest.length > 2, shut = folds && !openDays.has(s.fold);
+    yoursFirst(shut ? s.rows.filter(yours) : s.rows).forEach(e => { const k = e.leagueLabel || e.league; if (!byComp.has(k)) byComp.set(k, []); byComp.get(k).push(e); });
     byComp.forEach((rows, label) => {
       // Every row in a section shares its state, so the card can wear it.
       const card = el('div', 'card c-' + (rows[0].state || 'pre'));
       // No sport tag. "PREMIER LEAGUE ... FOOTBALL" told you nothing the
       // competition's own name had not, in capitals, on every card.
-      card.appendChild(el('div', 'card-h', '<span class="lg">' + esc(label) + '</span>'));
+      const head = el('button', 'card-h', '<span class="lg">' + esc(label) + '</span>' + CHEV);
+      head.setAttribute('aria-label', label + ', table and matches');
+      head.onclick = () => openLeague(rows[0].league, label);
+      card.appendChild(head);
       rows.forEach(e => card.appendChild(matchRow(e)));
       stack.appendChild(card);
     });
+    if (folds) {
+      const names = [...new Set(rest.map(e => e.leagueLabel || e.league))].join(', ');
+      const n = rest.length + (s.rows.length > rest.length ? ' more' : '') + ' matches';
+      const b = el('button', 'dayfold' + (shut ? '' : ' open'),
+        '<span><b>' + (shut ? n : 'Show fewer') + '</b>' + (shut ? '<small>' + esc(names) + '</small>' : '') + '</span>');
+      b.setAttribute('aria-expanded', String(!shut));
+      b.onclick = () => { if (shut) openDays.add(s.fold); else openDays.delete(s.fold); drawBoard(); };
+      stack.appendChild(b);
+    }
     sec.appendChild(stack);
     host.appendChild(sec);
   });
@@ -2335,21 +2390,35 @@ const skel = () => '<div class="sk"><i></i><i></i><i></i></div>';
 const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
 const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(art(src)) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
 
-function tabsFor(e) {
-  if (e.sport === 'cricket') return e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'table'];
-  return e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'lineups', 'stats', 'table'];
+function tabsFor(e, d) {
+  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'table'])
+    : e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'lineups', 'stats', 'table'];
+  // Once the match has answered, a tab that would only open on an apology is
+  // not offered. The first one always is: it is where the apology goes. So is
+  // the one being read, or a feed that skips a beat turns the page for you.
+  const t = tables[e.league];
+  const bare = {
+    lineups: d && !d.error && !(d.lineups || []).length,
+    comm: d && !d.error && !(d.balls || []).length,
+    table: t && !t.loading && !t.error && !((t.table || {}).groups || []).length,
+  };
+  return all.filter((k, i) => !i || k === sheetTab || !bare[k]);
 }
 
 async function loadTable(league) {
-  if (tables[league]) return;
-  tables[league] = { loading: true };
+  // Kept for ten minutes. It used to be kept until the app was closed, which
+  // on a phone can be a week of matches ago.
+  const had = tables[league];
+  if (had && (had.loading || (!had.error && Date.now() - had.at < 600000))) return;
+  tables[league] = had && had.table ? { ...had, at: Date.now() } : { loading: true };
   try {
     const d = await api('/sports/standings?league=' + encodeURIComponent(league));
-    tables[league] = { table: d.table };
+    tables[league] = { table: d.table, at: Date.now() };
   } catch (err) {
-    tables[league] = { error: err.message };
+    if (!(had && had.table)) tables[league] = { error: err.message };
   }
   if (openEvent) drawSheet(openEvent, openDetail);
+  else if (leagueOpen && leagueOpen.id === league) drawLeague();
 }
 
 function showSheet(on) {
@@ -2359,7 +2428,7 @@ function showSheet(on) {
   document.body.style.overflow = on ? 'hidden' : '';
   if (on) $('#sheetClose').focus();
   else {
-    openEvent = null; openDetail = null;
+    openEvent = null; openDetail = null; leagueOpen = null;
     clearInterval(sheetTimer); sheetTimer = null;
     dropWire();
   }
@@ -2432,6 +2501,7 @@ document.addEventListener('visibilitychange', () => {
 // you are looking at changes with the one behind it, instead of waiting for
 // the sheet's own slower poll.
 function syncSheet(fresh) {
+  if (leagueOpen && leagueOpen.tab === 'matches') drawLeague();
   if (!openEvent) return;
   const now = (fresh || []).find(x => String(x.id) === String(openEvent.id));
   if (!now) return;
@@ -2537,18 +2607,80 @@ $('#sheetBody').addEventListener('click', ev => {
   $('#sheetBody').scrollTop = 0;
 });
 
+/* ------------------------------------------------ a league, on its own ----
+   A table could only be reached through a match, and a match only if there
+   was one on. The league's name on any card opens this: its table, and every
+   match of its that the board is holding, folded days included. */
+let leagueOpen = null;                // { id, label, tab }
+function openLeague(id, label) {
+  openEvent = null; openDetail = null; armSheet();
+  leagueOpen = { id, label, tab: '' };
+  $('#sheet').classList.remove('tight');
+  $('#sheetHero').innerHTML = ''; heroShown = '';
+  $('#sheetBell').hidden = true;
+  $('#sheetTitle').textContent = label;
+  loadTable(id);
+  drawLeague();
+  $('#sheetBody').scrollTop = 0;
+  showSheet(true);
+}
+function drawLeague() {
+  const { id, label } = leagueOpen, body = $('#sheetBody'), t = tables[id];
+  const rows = events.filter(e => e.league === id && !stale(e));
+  const waiting = !t || t.loading;
+  const has = !waiting && t.table && (t.table.groups || []).length;
+  // A tour or a cup has no table, so it is not offered one.
+  const tabs = [(waiting || has) && 'table', rows.length && 'matches'].filter(Boolean);
+  if (!tabs.includes(leagueOpen.tab)) leagueOpen.tab = tabs[0] || '';
+  const seg = $('#sheetSeg');
+  seg.hidden = tabs.length < 2;
+  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), tabs.map(k => [k, k === 'table' ? 'Table' : 'Matches']), leagueOpen.tab, k => {
+    leagueOpen.tab = k; drawLeague(); body.scrollTop = 0;
+  });
+  const keep = body.scrollTop;
+  body.innerHTML = '';
+  if (!tabs.length) { body.innerHTML = note('Nothing on in the ' + label + ' in the next two weeks.'); return; }
+  if (leagueOpen.tab === 'table') {
+    const mine = new Set((t && t.table ? t.table.groups.flatMap(g => g.rows || []) : [])
+      .filter(r => isYours({ league: id, sport: sportOf(id) }, r)).map(r => String(r.id)));
+    body.innerHTML = waiting ? skel() : tableGroups(t.table, mine);
+  } else {
+    const when = e => String(e.date || '');
+    const live = rows.filter(e => e.state === 'in');
+    const soon = rows.filter(e => e.state === 'pre').sort((a, b) => when(a).localeCompare(when(b)));
+    const done = rows.filter(e => e.state === 'post').sort((a, b) => when(b).localeCompare(when(a)));
+    const days = new Map();
+    [...live, ...soon, ...done].forEach(e => {
+      const k = e.state === 'in' ? 'Live now' : (e.state === 'post' ? 'Results · ' : '') + (e.date ? dayTitle(e.date) : 'Scheduled');
+      if (!days.has(k)) days.set(k, []);
+      days.get(k).push(e);
+    });
+    days.forEach((list, name) => {
+      const sec = el('section', 'sect');
+      const card = el('div', 'card c-' + list[0].state);
+      yoursFirst(list).forEach(e => card.appendChild(matchRow(e)));
+      sec.append(el('div', 'sect-h', '<span class="sect-t">' + esc(name) + '</span>'), card);
+      body.appendChild(sec);
+    });
+  }
+  body.scrollTop = keep;
+}
+
 function openMatch(e, pre, from) {
+  leagueOpen = null;
   tlAll = false; inningsAt = null;
   $('#sheet').classList.remove('tight');
   const land = flipInto(from);
   openEvent = pre ? { ...e, ...pre.event } : e;
   openDetail = pre || null;
+  sheetTab = '';                     // the last match's tab is not this one's
   sheetTab = tabsFor(openEvent)[0];
   setSheetTitle(e);
   $('#sheetBody').innerHTML = pre ? '' : skel();
   showSheet(true);
   drawSheet(openEvent, openDetail);
   land();
+  loadTable(e.league);
   if (!pre) loadDetail(e);
   armSheet();
 }
@@ -2581,7 +2713,7 @@ function drawSheet(e, d) {
   drawGoals(e, d);
   syncBell(e);
 
-  const tabs = tabsFor(e);
+  const tabs = tabsFor(e, d);
   if (!tabs.includes(sheetTab)) sheetTab = tabs[0];
   seg.hidden = tabs.length < 2;
   if (!seg.hidden) {
@@ -2682,6 +2814,22 @@ function drawGoals(e, d) {
 }
 
 /* ---------------------------------------------------------- preview ---- */
+const WDL = { W: 'Won', D: 'Drew', L: 'Lost' };
+/** ESPN writes the winner's goals first, so a 1-0 defeat read like a win. */
+function ownFirst(g) {
+  const [x, y] = String(g.score || '').split('-').map(Number);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return g.score || '';
+  return (g.result === 'L' ? [Math.min(x, y), Math.max(x, y)] : [Math.max(x, y), Math.min(x, y)]).join('–');
+}
+/** Where the two sides stand, without the eighteen in between. */
+function standPanel(e) {
+  const t = tables[e.league];
+  if (!t) loadTable(e.league);
+  const ids = (e.teams || []).map(x => String(x.id));
+  const all = ((t && t.table && t.table.groups) || []).flatMap(g => g.rows || []);
+  const rows = all.filter(r => ids.includes(String(r.id)));
+  return rows.length === 2 ? '<div class="panel"><h3>In the table</h3>' + tableHtml({ rows: rows.map(x => ({ ...x, note: '' })) }, new Set(), 'Team') + '</div>' : '';
+}
 function formPanel(d) {
   const f = d && d.form;
   if (!f || !(f.form || []).length) return '';
@@ -2690,16 +2838,19 @@ function formPanel(d) {
     return '<div class="frow">' + crestImg(s.logo, 'fcrest') +
       '<span class="fteam">' + esc(s.short || s.abbr || s.name) + '</span>' +
       '<span class="fchips">' + games.map(g =>
-        '<i class="fc ' + esc((g.result || '').toLowerCase()) + '" title="' +
-        esc((g.home ? 'v ' : 'at ') + (g.opponentAbbr || g.opponent) + ' ' + g.score) + '">' + esc(g.result) + '</i>').join('') +
+        '<span class="fg" role="img" aria-label="' + esc((WDL[g.result] || g.result) + ' ' + ownFirst(g) + (g.home ? ' at home to ' : ' away to ') + g.opponent) + '">' +
+        '<i class="fc ' + esc((g.result || '').toLowerCase()) + '">' + esc(g.result) + '</i>' +
+        '<b>' + esc(ownFirst(g)) + '</b><small>' + esc(g.opponentAbbr || '') + '</small></span>').join('') +
       '</span></div>';
   }).join('') +
-    (f.head && f.head.summary ? '<p class="note" style="margin-top:12px">' + esc(f.head.summary) + '</p>' : '') + '</div>';
+    (f.head && f.head.summary ? '<p class="note" style="margin-top:12px">Head to head: ' +
+      esc(f.head.summary.replace(/^series tied/i, 'level').replace(/ series\b/i, '')) + '</p>' : '') + '</div>';
 }
 function tabPreview(e, d) {
   if (!d) return skel();
-  const h = formPanel(d);
-  if (h) return h;
+  const h = standPanel(e) + formPanel(d);
+  if (h) return h + (e.sport === 'football' && !(d.lineups || []).length
+    ? '<p class="note" style="text-align:center">Line-ups come out about an hour before kick-off.</p>' : '');
   if (e.sport === 'cricket') {
     return note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
       '. The scorecard opens with the first ball.');
@@ -2871,7 +3022,7 @@ function tabStats(e, d) {
 
 /* ------------------------------------------------------------ table ---- */
 function tableHtml(g, mine, title) {
-  const rows = g.rows || [];
+  const rows = g.rows || [], zones = zonesIn(rows);
   const has = k => rows.some(r => r[k] !== '' && r[k] !== undefined);
   const wdl = has('win') || has('draw') || has('loss');
   const played = has('played');
@@ -2881,7 +3032,7 @@ function tableHtml(g, mine, title) {
     (played ? '<th>P</th>' : '') +
     (wdl ? '<th class="wdl">W</th><th class="wdl">D</th><th class="wdl">L</th>' : '') +
     (diff ? '<th>GD</th>' : '') + (nrr ? '<th>NRR</th>' : '') + '<th>Pts</th></tr>';
-  const body = rows.map(r => '<tr' + (mine.has(String(r.id)) ? ' class="me"' : '') + '>' +
+  const body = rows.map(r => '<tr class="' + [mine.has(String(r.id)) && 'me', zoneOf(r.note, zones)].filter(Boolean).join(' ') + '">' +
     '<td>' + r.rank + '</td>' +
     '<td><span class="tm">' + crestImg(r.logo, '') + '<span>' + esc(r.name) + '</span></span></td>' +
     (played ? '<td>' + esc(r.played) + '</td>' : '') +
@@ -2897,10 +3048,18 @@ function tabTable(e) {
   if (t.error) return note('Table unavailable: ' + t.error);
   if (!t.table || !(t.table.groups || []).length) return note('No table for this competition.');
   const mine = new Set((e.teams || []).map(x => String(x.id)));
-  return t.table.groups.map(g => '<div class="panel">' +
-    (g.name ? '<h3>' + esc(g.name) + '</h3>' : '') +
-    tableHtml(g, mine, 'Team') +
-    '</div>').join('');
+  return tableGroups(t.table, mine);
+}
+const tableGroups = (table, mine) => table.groups.map(g => '<div class="panel">' +
+  (g.name ? '<h3>' + esc(g.name) + '</h3>' : '') + tableHtml(g, mine, 'Team') + zoneKey(g.rows || []) + '</div>').join('');
+
+/* What a position is worth -- the Champions League, a play-off, the drop --
+   comes with the table and was being thrown away. */
+const zoneOf = (n, all) => (!n ? '' : /releg/i.test(n) ? (/play/i.test(n) ? 'z3' : 'zr') : 'z' + Math.min(3, all.filter(x => !/releg/i.test(x)).indexOf(n) + 1));
+const zonesIn = rows => [...new Set(rows.map(r => r.note).filter(Boolean))];
+function zoneKey(rows) {
+  const all = zonesIn(rows);
+  return all.length ? '<p class="zkey">' + all.map(n => '<span class="' + zoneOf(n, all) + '">' + esc(n) + '</span>').join('') + '</p>' : '';
 }
 
 /* -------------------------------------------------------- scorecard ---- */
@@ -2952,7 +3111,7 @@ function pshipTable(list) {
 function tabCard(e, d) {
   if (!d) return skel();
   const c = d.card;
-  if (!c || !(c.innings || []).length) return note('No scorecard for this match yet.');
+  if (!c || !(c.innings || []).length) return note('ESPN has the score for this match, but no scorecard.');
   // One innings at a time. All of them stacked is five screens for a T20 and
   // ten for a Test, with the one being played wherever it happened to fall.
   const all = c.innings;
@@ -3099,6 +3258,17 @@ function willAlert(e) {
   const hit = (e.teams || []).some(t => picked.includes(String(t.id)));
   return (prefs.teamMode || {})[e.league] === 'except' ? !hit : hit;
 }
+
+/** A side you chose by name: followed outright, or picked inside a tournament. */
+function isYours(e, t) {
+  const id = String((t || {}).id || '');
+  if (!id) return false;
+  if (((prefs.follow || {})[e.sport] || []).map(String).includes(id)) return true;
+  return (prefs.teamMode || {})[e.league] === 'only' && ((prefs.teams || {})[e.league] || []).map(String).includes(id);
+}
+const yours = e => matchFollowed(e) || (e.teams || []).some(t => isYours(e, t));
+/** Yours to the front, everything else in the order it came. */
+const yoursFirst = rows => [...rows.filter(yours), ...rows.filter(e => !yours(e))];
 
 // Which tournament's alert filter is showing, if any.
 let compOpen = null;

@@ -2315,4 +2315,92 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  /* ---- a long board, and what is yours on it ---- */
+  const inDays = (n, h = 15) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  const pre = (id, day, home, away, over = {}) => match({ id, state: 'pre', clock: '', detail: '', date: inDays(day),
+    teams: [home, away].map((t, i) => ({ id: t, name: 'Team ' + t, short: 'Team ' + t, abbr: 'T' + t, score: '', home: !i, logo: '' })), ...over });
+  const TABLE = { table: { name: 'PL', groups: [{ name: 'Premier League', rows: [
+    { rank: 1, id: '359', name: 'Arsenal', played: '17', diff: '+14', points: '38', note: 'Champions League' },
+    { rank: 2, id: '20', name: 'Team 20', played: '17', diff: '+3', points: '25', note: '' },
+    { rank: 3, id: '21', name: 'Team 21', played: '17', diff: '-12', points: '13', note: 'Relegation' }] }] } };
+  const boardOf = async (prefs, evs, routes = {}) => {
+    const o = await open({ serviceWorkers: 'block' });
+    for (const [path, json] of Object.entries(routes)) await o.ctx.route('**' + path + '*', r => r.fulfill({ json }));
+    board = { at: new Date().toISOString(), events: evs };
+    await seed(o.page, prefs);
+    await o.page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await o.page.waitForSelector('.mrow');
+    return o;
+  };
+
+  test('your teams lead each day, and later days fold up everything else', async () => {
+    const later = ['10', '11', '12', '13'].map((t, i) => pre('l' + i, 5, t, t + '0'));
+    const { ctx, page, errors } = await boardOf({ follow: { football: ['359'], cricket: [] } },
+      [pre('a', 1, '1', '2'), pre('b', 1, '359', '3'), ...later, pre('mine', 5, '4', '359')]);
+    const ids = () => page.$$eval('.mrow', rs => rs.map(r => r.dataset.id));
+    assert.deepEqual(await ids(), ['b', 'a', 'mine'], 'tomorrow whole with yours on top, then only yours');
+    assert.deepEqual(await page.$$eval('.side:has(.you) .nm', ns => ns.map(n => n.textContent.trim())), ['Team 359', 'Team 359']);
+    assert.match(await page.locator('.dayfold').innerText(), /4 more matches/);
+    await page.click('.dayfold');
+    assert.equal((await ids()).length, 7);
+    await page.evaluate(() => loadBoard());
+    await page.waitForTimeout(300);
+    assert.equal((await ids()).length, 7, 'and a refresh does not shut it again');
+    await page.click('.dayfold');
+    assert.equal((await ids()).length, 3);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a league’s name opens its table and all of its matches', async () => {
+    const { ctx, page, errors } = await boardOf({ follow: { football: ['359'], cricket: [] } },
+      [match({ id: '401' }), ...['10', '11', '12'].map((t, i) => pre('l' + i, 5, t, t + '0')), cricketMatch({ id: '9001' })],
+      { '/sports/standings': TABLE });
+    await page.locator('.card-h').first().click();
+    await page.waitForSelector('#sheet.open .tbl');
+    assert.equal(await page.locator('#sheetTitle').innerText(), 'Premier League');
+    assert.equal(await page.locator('.tbl tr.me').innerText().then(t => /Arsenal/.test(t)), true);
+    assert.deepEqual(await page.$$eval('.zkey span', z => z.map(x => x.textContent)), ['Champions League', 'Relegation']);
+    const right = await page.evaluate(() => innerWidth - document.querySelector('#sheetClose').getBoundingClientRect().right);
+    assert.ok(right < 30, 'the cross is in its corner, got ' + right);
+    await page.locator('#sheetSeg button').nth(1).click();
+    assert.equal(await page.locator('#sheetBody .mrow').count(), 4, 'folded days included, cricket not');
+    await page.locator('#sheetBody .mrow').first().click();
+    await page.waitForSelector('#sheetHero .hero');
+    assert.match(await page.locator('#sheetTitle').innerText(), /Arsenal/);
+    await page.click('#sheetClose');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a preview says where both sides stand and what they did, and offers no empty tab', async () => {
+    const g = (result, score, opponent) => ({ result, score, opponent, opponentAbbr: opponent.slice(0, 3).toUpperCase(), home: true, date: inDays(-3) });
+    const ev = pre('p', 1, '20', '21');
+    const { ctx, page, errors } = await boardOf({}, [ev], { '/sports/standings': TABLE, '/sports/match': { event: ev, lineups: null, stats: null,
+      form: { form: [{ id: '20', name: 'Team 20', short: 'T20', games: [g('L', '1-0', 'Everton')] }, { id: '21', name: 'Team 21', short: 'T21', games: [g('W', '2-1', 'Fulham')] }],
+        head: { summary: 'T20 leads series 3-1-1' } } } });
+    await page.click('.mrow');
+    await page.waitForSelector('.fg');
+    await page.waitForSelector('#sheetBody .tbl');
+    assert.equal(await page.locator('#sheetBody .tbl tbody tr').count(), 2);
+    assert.deepEqual(await page.$$eval('.fg b', b => b.map(x => x.textContent)), ['0–1', '2–1'], 'a defeat reads as one');
+    assert.match(await page.locator('#sheetBody').innerText(), /Head to head: T20 leads 3-1-1/);
+    const tabs = () => page.locator('#sheetSeg button').allTextContents();
+    assert.deepEqual(await tabs(), ['Preview', 'Table']);
+    // The one you are reading stays, even if its data goes missing.
+    await page.evaluate(() => { sheetTab = 'lineups'; drawSheet(openEvent, openDetail); });
+    assert.deepEqual(await tabs(), ['Preview', 'Line-ups', 'Table']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the last hour before kick-off counts down', async () => {
+    const at = m => ({ date: new Date(Date.now() + m * 60000 - 5000).toISOString() });
+    const { ctx, page, errors } = await boardOf({}, [pre('s', 0, '1', '2', at(25)), pre('t', 0, '3', '4', at(300))]);
+    assert.match(await page.locator('.mrow[data-id="s"] .soon').innerText(), /^in 25 min$/);
+    assert.equal(await page.locator('.soon').count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
 });
