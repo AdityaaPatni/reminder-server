@@ -113,6 +113,13 @@ app.get('/health', (_, res) => res.json({
   // 'env' or 'seed' survive a redeploy; 'disk' and 'generated' do not, and
   // every phone has to reopen the app once to re-subscribe.
   vapidKeys: vapidSource,
+  // Running out ends the process with status 134, days after the cause. These
+  // three say whether it is on its way there.
+  memory: {
+    heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
+    limitMb: Math.round(require('v8').getHeapStatistics().heap_size_limit / 1048576),
+    upHours: Math.round(process.uptime() / 360) / 10,
+  },
 }));
 app.get('/vapid-public-key', (_, res) => res.json({ key: vapid.publicKey }));
 

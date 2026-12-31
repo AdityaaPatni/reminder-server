@@ -508,6 +508,29 @@ function feedTrouble(leagueId, why, outcome) {
   diag.note('feed', leagueId, why || 'unreadable', outcome);
 }
 
+/**
+ * A cache that forgets: `max` entries, and the one untouched longest goes.
+ *
+ * For anything big that is keyed by what somebody happened to open. A plain
+ * Map never lets go, and one cricket match is five or six megabytes of balls.
+ */
+function keepFew(max) {
+  const kept = new Map();
+  return {
+    get(key) {
+      const hit = kept.get(key);
+      if (hit) { kept.delete(key); kept.set(key, hit); }
+      return hit;
+    },
+    set(key, value) {
+      kept.delete(key);
+      kept.set(key, value);
+      while (kept.size > max) kept.delete(kept.keys().next().value);
+    },
+    get size() { return kept.size; },
+  };
+}
+
 const liveCache = new Map();
 
 /* How long a board that can no longer be refreshed is still worth showing.
@@ -2111,7 +2134,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     // One match in full: the scoreboard entry plus whatever detail its sport has.
     // A full innings is twenty-odd pages of ball-by-ball, so it is cached:
     // briefly while the match is live, longer once it cannot change again.
-    const ballCache = new Map();
+    const ballCache = keepFew(4);
     async function ballsFor(league, id, live) {
       const key = league + '|' + id;
       const hit = ballCache.get(key);
@@ -2302,6 +2325,6 @@ module.exports = {
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
-  mirrorUrl, readScoreboard, diag, __fetchLeagueFrom: fetchLeague, __lastFull: lastFull, __liveCache: liveCache,
+  keepFew, mirrorUrl, readScoreboard, diag, __fetchLeagueFrom: fetchLeague, __lastFull: lastFull, __liveCache: liveCache,
   width, oneLine, fit, alertLine, competition, titleLine, plain, requirement, minuteFirst,
 };

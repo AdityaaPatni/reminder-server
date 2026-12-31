@@ -332,6 +332,17 @@ function parseGoogle(xml) {
 const CACHE_MS = 4 * 60 * 1000;
 const cache = new Map();          // source key -> { at, items, error }
 
+/**
+ * The same stories, no longer attached to the feed they were cut from.
+ *
+ * V8 does not copy a piece cut out of a long string, it points into it. So one
+ * headline filed in the archive kept its whole feed in memory for as long as
+ * the archive kept the headline: under a megabyte of stories held tens of
+ * megabytes a day, and days after a deploy the server ran out and died with
+ * status 134. Writing them out and reading them back gives them their own text.
+ */
+const detach = items => JSON.parse(JSON.stringify(items));
+
 async function sourceItems(key, maxAgeMs = CACHE_MS) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < maxAgeMs && hit.items.length) return hit.items;
@@ -349,6 +360,7 @@ async function sourceItems(key, maxAgeMs = CACHE_MS) {
       if (!src) return [];
       items = parseItems(await fetchText(src.url || BE(src.id)), src);
     }
+    items = detach(items);
     cache.set(key, { at: Date.now(), items, error: null });
     return items;
   } catch (e) {
