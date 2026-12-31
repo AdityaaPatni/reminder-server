@@ -66,14 +66,14 @@ test('two environment variables are the whole of the configuration', () => {
 });
 
 test('a subscriber saved before a deploy is there after it', async () => {
-  const before = { sportsSubs: { u1: phone('1') }, subs: {}, reminders: [], newsSubs: {},
+  const before = { sportsSubs: { u1: phone('1') }, subs: {}, reminders: [],
                    sportsLabels: { 'cricket/24286': 'Test series' },
                    sportsSnap: { scratch: 1 } };
   assert.equal(await remote.flush(before), 'written');
   assert.ok(held, 'something was stored');
 
   // The disk is gone and the process is new. This is all it comes back with.
-  const after = { sportsSubs: {}, subs: {}, reminders: [], newsSubs: {}, sportsLabels: {},
+  const after = { sportsSubs: {}, subs: {}, reminders: [], sportsLabels: {},
                   sportsSnap: {} };
   const blob = await remote.load();
   assert.ok(blob, 'the copy was read back');
@@ -87,7 +87,7 @@ test('a subscriber saved before a deploy is there after it', async () => {
 });
 
 test('saving the same thing twice costs one write', async () => {
-  const store = { sportsSubs: { u2: phone('2') }, subs: {}, reminders: [], newsSubs: {}, sportsLabels: {} };
+  const store = { sportsSubs: { u2: phone('2') }, subs: {}, reminders: [], sportsLabels: {} };
   assert.equal(await remote.flush(store), 'written');
   assert.equal(await remote.flush(store), 'unchanged', 'nothing changed, nothing sent');
   store.sportsSubs.u3 = phone('3');
@@ -95,13 +95,25 @@ test('saving the same thing twice costs one write', async () => {
 });
 
 test('a store that cannot be reached is reported, not shrugged off', async () => {
-  const store = { sportsSubs: { u4: phone('4') }, subs: {}, reminders: [], newsSubs: {}, sportsLabels: {} };
+  const store = { sportsSubs: { u4: phone('4') }, subs: {}, reminders: [], sportsLabels: {} };
   fail = 1;
   assert.equal(await remote.flush(store), 'failed');
   assert.match(remote.describe().lastError || '', /500/);
   // And the failure is not remembered as a success: the next attempt sends the
   // same state rather than deciding it is already up there.
   assert.equal(await remote.flush(store), 'written');
+});
+
+test('what a removed app left behind is wiped, and nobody else is', async () => {
+  held = JSON.stringify({ savedAt: 5, sportsSubs: { u5: phone('5') }, subs: {}, reminders: [],
+                          newsSubs: { old: phone('old') } });
+  const store = { sportsSubs: {}, subs: {}, reminders: [] };
+  remote.restoreInto(store, await remote.load());
+  assert.equal(await remote.flush(store), 'written', 'without waiting for something else to change');
+  assert.equal(JSON.parse(held).newsSubs, undefined);
+  assert.deepEqual(JSON.parse(held).sportsSubs, { u5: phone('5') }, 'the scores phone is untouched');
+  await remote.load();
+  assert.equal(await remote.flush(store), 'unchanged', 'once, not on every boot');
 });
 
 test('what the wire actually carried', () => {

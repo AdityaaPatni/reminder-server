@@ -13,9 +13,6 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
   let site, browser;
   // Set by a test that needs a board of its own; cleared after each.
   let board = null;
-  // The two newsrooms. A picture is never a real URL here: the point of these
-  // is the page the stories are laid out on, not whether a photograph loads,
-  // and a request that leaves the machine makes a test that fails on a train.
   afterEach(() => {
     board = null;
   });

@@ -18,7 +18,7 @@
  * behaves exactly as it did before, file only.
  *
  * Only the durable keys go up. The poll baselines (`sportsSnap`,
- * `sportsDetail`, `newsSeen`) are deliberately left behind: they are rebuilt on the first
+ * `sportsDetail`) are deliberately left behind: they are rebuilt on the first
  * cycle after a restart, and re-uploading them every 20 seconds would spend the
  * whole free quota keeping a scratchpad warm.
  */
@@ -30,7 +30,7 @@
 // sportsDiag is the fault list and sportsWatch is who has been told about an
 // outage. Both are written sparingly by sports.js: whatever is named here is
 // uploaded each time it changes, so neither may change on every poll.
-const DURABLE = ['subs', 'reminders', 'sportsSubs', 'newsSubs', 'sportsLabels',
+const DURABLE = ['subs', 'reminders', 'sportsSubs', 'sportsLabels',
   'sportsDiag', 'sportsWatch'];
 
 const URL_ENV = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
@@ -87,7 +87,10 @@ async function load() {
     const raw = body && body.result;
     if (!raw) { state.restored = 'empty'; return null; }
     const blob = JSON.parse(raw);
-    lastSent = fingerprint(blob);
+    // Something up there that is no longer kept, such as the sign-ups of an app
+    // since removed, is a difference: the first save writes it away.
+    const known = Object.keys(blob).every(k => k === 'savedAt' || DURABLE.includes(k));
+    lastSent = known ? fingerprint(blob) : null;
     state.restored = 'ok';
     return blob;
   } catch (e) {
@@ -115,7 +118,7 @@ async function mergeMissing(store) {
   state.restored = raw ? 'ok (late)' : 'empty (late)';
   if (!raw) return;
   const blob = JSON.parse(raw);
-  for (const k of ['subs', 'sportsSubs', 'newsSubs']) {
+  for (const k of ['subs', 'sportsSubs']) {
     for (const [id, v] of Object.entries(blob[k] || {})) {
       store[k] = store[k] || {};
       if (store[k][id] === undefined) store[k][id] = v;

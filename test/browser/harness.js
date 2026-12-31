@@ -43,7 +43,7 @@ function serve(routes = {}) {
       });
       return;
     }
-    if (url.pathname.startsWith('/sports/') || url.pathname.startsWith('/news')) {
+    if (url.pathname.startsWith('/sports/')) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       return res.end('{"error":"not stubbed"}');
     }

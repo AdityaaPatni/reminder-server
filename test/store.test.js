@@ -14,7 +14,7 @@ test('with nothing configured it reports itself off rather than pretending', () 
 
 test('only durable things are carried, not caches', () => {
   // Subscriptions and reminders, for every app the server hosts. Anything
-  // rebuildable from ESPN or the wires stays on the disk that gets wiped.
+  // rebuildable from ESPN stays on the disk that gets wiped.
   //
   // sportsLabels is the one judgement call. What a competition outside the
   // built-in list is called *is* rebuildable — but only from an answer that
@@ -26,7 +26,7 @@ test('only durable things are carried, not caches', () => {
   // told. A deploy is when that record is most wanted, and forgetting who was
   // told would repeat the news. resilience.test.js checks they change rarely.
   assert.deepEqual([...remote.DURABLE].sort(),
-    ['newsSubs', 'reminders', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
+    ['reminders', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
 });
 
 test('a copy from off-box is merged into the live store in place', () => {

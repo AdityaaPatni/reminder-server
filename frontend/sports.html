@@ -3684,20 +3684,6 @@ async function liveSubscription(r) {
  * and is how every quiet failure gets repaired: keys rotated, record wiped, or
  * a first registration that failed while offline.
  */
-/* The news tabs were taken out, but a phone that registered with the
-   newsroom while they existed is still on its list and would go on being
-   sent headlines. Nothing in the app can reach that record any more, so it
-   is cancelled once, here, and the flag it left behind is cleared. */
-function dropOldNewsAlerts() {
-  let had = null;
-  try { had = localStorage.getItem('newsAlertPrefs'); } catch (_) { return; }
-  if (had === null) return;
-  post('/news-api/unsubscribe', { userId: uid })
-    .catch(() => {})
-    .then(() => { try { localStorage.removeItem('newsAlertPrefs'); } catch (_) {} });
-}
-dropOldNewsAlerts();
-
 async function registerPush() {
   if (!('serviceWorker' in navigator)) return false;
   if (Notification.permission !== 'granted') return false;

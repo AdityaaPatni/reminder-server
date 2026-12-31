@@ -1,7 +1,7 @@
 {
   "name": "reminder-server-tests",
   "private": true,
-  "description": "Test suite for the sports and news PWAs. The server itself lives in backend/ and is deployed from there (see render.yaml rootDir).",
+  "description": "Test suite for the Live Scores PWA. The server itself lives in backend/ and is deployed from there (see render.yaml rootDir).",
   "scripts": {
     "pretest": "npm install --prefix backend --no-audit --no-fund --silent",
     "test": "node --test test/*.test.js",
