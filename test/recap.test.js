@@ -122,6 +122,14 @@ test('the AI puts the points into words once, and what it gets wrong is told pla
   }
 });
 
+test('a sentence that is wrong goes, and the rest of the part stays', async () => {
+  const notes = [], ai = { on: true, recap: async () => ({ ahead: 'Arsenal go to Brentford. Arsenal drew 4–4 there last year.', week: 'Arsenal are top, 3 points clear of Liverpool. Liverpool are unbeaten in 40.' }) };
+  const got = await make(ai, { season, note: w => notes.push(w) }).recap(PREFS, { user: 'u', tz: IST, now: NOW });
+  const week = got.parts.find(p => p.id === 'week');
+  assert.deepEqual([week.by, week.text], ['ai', 'Arsenal are top, 3 points clear of Liverpool.']);
+  assert.deepEqual(notes, ['the AI said more than it was given: says #40 unbeaten'], 'and why is kept, without who');
+});
+
 test('a slow AI does not hold the page up', async () => {
   let done;
   const ai = { on: true, recap: () => new Promise(r => { done = r; }) }, r = make(ai, { season });

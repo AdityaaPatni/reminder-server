@@ -67,7 +67,10 @@ function moved(s, i, now, before, comp) {
     const top = was && was !== 1 ? `went top of ${the(comp)}` : `are top of ${the(comp)}`;
     return say(gap > 0 ? `${top}, ${points(gap)} clear of ${s.teams[second].name}` : top, gap > 0 && s.teams[second].name);
   }
-  if (was && was !== me.place) return say(`went ${me.place < was ? 'up' : 'down'} from ${ORD(was)} to ${ORD(me.place)} in ${the(comp)}`);
+  if (was && was !== me.place) {
+    const text = `went ${me.place < was ? 'up' : 'down'} from ${ORD(was)} to ${ORD(me.place)} in ${the(comp)}`, n = now.length;
+    return { who: [name], text: `${name} ${text}.`, claims: [{ who: name, text: `${text} ${Math.abs(was - me.place)} places ${was === n || me.place === n ? 'bottom' : ''}` }] };
+  }
   const next = at(now, me.place - 1), gap = next < 0 ? 0 : now[next].pts - me.pts;
   const text = `stay ${ORD(me.place)} in ${the(comp)}` + (gap > 0 ? `, ${points(gap)} behind ${s.teams[next].name}` : '');
   return was ? say(text, gap > 0 && s.teams[next].name) : null;
@@ -81,7 +84,7 @@ function atStake(s, i, now, comp) {
   // only where goals decide it and they already are.
   const win = me.pts + (s.sport === 'cricket' ? 2 : 3), goals = BY_GOALS.has(s.league);
   const over = now.filter((r, j) => j !== i && (r.pts > win || (r.pts === win && !(goals && me.gd + 1 > r.gd)))).length + 1;
-  const say = text => ({ who: [name], text: `As the table stands, a win would ${text}.`, claims: [{ who: name, text: 'a win would ' + text }] });
+  const say = text => ({ who: [name], text: `As the table stands, a win would ${text}.`, claims: [{ who: name, text: 'a win would move up ' + text }] });
   if (me.place === 1) {
     const best = Math.max(...now.filter((r, j) => j !== i).map(r => r.pts));
     return win - best >= 2 ? say(`put ${name} ${points(win - best)} clear at the top of ${the(comp)}`) : null;
@@ -106,7 +109,7 @@ function rival(s, i, j, now, story, comp) {
   if (!place || form.length < 3) return null;
   const last = streak(name, form, comp), more = last && / in a row|unbeaten|without/.test(last.claims[0].text) ? last.claims[0].text.replace(/ in the .*$/, '').replace(new RegExp(` ${comp} matches$`), ' matches') : '';
   const text = `are ${ORD(place)} in ${the(comp)}`;
-  return { who: [name], text: `${us}’s opponents ${name} ${text}${more ? ' and ' + more : ''}.`, claims: [{ who: name, text }, ...(more ? [{ who: name, text: more }] : []), { who: us, text: '' }] };
+  return { who: [name], text: `${us}’s opponents ${name} ${text}${more ? ' and ' + more : ''}.`, claims: [{ who: name, text: text + (place === now.length ? ' bottom' : '') }, ...(more ? [{ who: name, text: more }] : []), { who: us, text: '' }] };
 }
 
 /* A series of matches between two countries says where it stands itself. */
@@ -192,55 +195,75 @@ function pointsOf(part, all, seasons, span, said) {
 }
 
 /* ------------------------------------------------ holding the AI to them -- */
-const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
-  second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th', bottom: 'bottom' };
-const MEANT = [['won', /\b(won|wins?|winning|beat\w*|victor\w+)\b/i], ['lost', /\b(lost|los(?:e|es|ing|s)|defeats?|defeated|beaten)\b/i], ['clear', /\b(clear|ahead|lead)\b/i], ['behind', /\b(behind|adrift|off)\b/i],
-  ['unbeaten', /\bunbeaten\b/i], ['row', /\b(in a row|straight|consecutive|successive)\b/i], ['without', /\b(without a win|winless)\b/i], ['top', /\b(top|summit|leaders?|1st)\b/i], ['up', /\b(up|climb\w*|r[io]se\w*|above)\b/i],
-  ['down', /\b(down|drop\w*|f[ae]ll\w*|slip\w*|below)\b/i], ['would', /\b(would|could|can|will)\b/i], ['drew', /\b(drew|draw\w*|level)\b/i], ['stay', /\b(stay\w*|remain\w*)\b/i], ['series', /\bseries\b/i], ['surprise', /\b(surpris\w*|upset|shock\w*)\b/i],
-  ['bad', /\b(relegat\w*|title|champions?|qualif\w*|record|best|worst|crisis|injur\w*|sacked)\b/i]];
+const WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th' };
+const PLACE = `\\d+(?:st|nd|rd|th)|${Object.keys(WORDS).filter(w => typeof WORDS[w] === 'string').join('|')}|bottom`;
+const MEANT = [['won', /\b(won|wins?|winning|beat\w*|victor\w+)\b/i], ['lost', /\b(lost|los(?:e|es|ing|s)|defeats?|defeated|beaten)\b/i], ['clear', /\b(clear|ahead|lead|leads|leading)\b/i], ['behind', /\b(behind|adrift|points? off)\b/i],
+  ['unbeaten', /\bunbeaten\b/i], ['row', /\b(in a row|straight|consecutive|successive)\b/i], ['without', /\b(without a win|winless)\b/i], ['top', /\b(top|summit|leaders?|1st)\b/i], ['bottom', /\bbottom\b/i], ['up', /\b(up|climb\w*|r[io]se\w*|above|lift\w*)\b/i],
+  ['down', /\b(down|drop\w*|f[ae]ll\w*|slip\w*|below)\b/i], ['drew', /\b(drew|draw\w*|level)\b/i], ['series', /\bseries\b/i], ['surprise', /\b(surpris\w*|upset|shock\w*)\b/i],
+  ['bad', /\b(relegat\w*|title|champions?\b(?! League)|qualif\w*|record|best|worst|crisis|injur\w*|sacked|favourites?)\b/i]];
+/** Other ways of saying the same, and small words that are no claim at all. */
+const plain = text => text.replace(/[‒–—−]/g, '-').replace(/[’]/g, "'")
+  .replace(/\b(?:(?:have|has|had)(?: not|n't) (?:yet )?(?:lost|been beaten)|without (?:defeat|losing|a (?:defeat|loss)))\b/gi, 'are unbeaten').replace(/\b(?:(?:have|has|had)(?: not|n't) (?:yet )?won|without winning|(?:are |still )?yet to win)\b/gi, 'are without a win')
+  .replace(/\b(next up|up next|first up|up against|up for|(?:the|these|those) two|(?:last|past|next) (?:7|seven) days)\b/gi, 'then');
 /** The things a stretch of words claims: its numbers, and which way they point. */
 function tokens(text) {
-  const t = text.replace(/[‒–—−]/g, '-').replace(/\bfirst\b(?= (?:win|defeat|loss|time))/gi, 'FIRSTTIME').replace(/\bfirst\b/gi, '1st').replace(/\b[a-z]+\b/gi, w => (WORDS[w.toLowerCase()] === undefined ? w : String(WORDS[w.toLowerCase()])));
-  const out = new Set([...(t.match(/\d+(?:-\d+|:\d+)?(?:st|nd|rd|th)?/g) || []).map(x => '#' + x)]);
+  const t = text.replace(/\bfirst\b(?= (?:win|defeat|loss|time))/gi, 'FIRSTTIME').replace(/\b[a-z]+\b/gi, w => (WORDS[w.toLowerCase()] === undefined ? w : String(WORDS[w.toLowerCase()])));
+  const out = new Set((t.match(/\d+(?:-\d+|:\d+)?(?:st|nd|rd|th)?/g) || []).map(x => '#' + x));
   if (/FIRSTTIME/.test(t)) out.add('firsttime');
-  if (/\bbottom\b/.test(t)) out.add('bottom');
   for (const [k, re] of MEANT) if (re.test(t)) out.add(k);
   out.delete('#1st');
   return out;
 }
-/** Words that say less than what they stand on, so they need not be there. */
-const FREE = new Set(['stay']);
+const literal = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const IF = /\b(would|could|can|will|if|should|with (?:a|another) (?:win|victory))\b/i;
 
 /**
- * Whether each thing said of a side is a thing known of it. Every clause is
- * taken by itself, belongs to the side named before its first claim, and has
- * to be covered by what one point says of that side.
+ * Each sentence, and whether every thing it says of a side is known of it:
+ * [{ text, ok, names, why }]. A clause belongs to the side named before its
+ * first claim, or the one the sentence is about, and has to be covered by what
+ * one point says of that side.
  */
-function keepsTo(text, points, listed = []) {
-  const claims = [...points.flatMap(p => p.claims), ...listed.map(c => ({ ...c, listed: true }))].map(c => ({ ...c, has: tokens(c.text) }));
+function check(text, points, listed = []) {
+  const claims = [...points.flatMap(p => p.claims), ...listed.map(c => ({ ...c, listed: true }))].map(c => { const t = plain(c.text); return { ...c, has: tokens(t), maybe: /\bwould\b/.test(t) }; });
   const names = [...new Set(claims.map(c => c.who))].sort((a, b) => b.length - a.length);
-  let about = null;
-  for (const s of text.split(/(?<=[.;!?])\s+/)) {
-    let first = true;
-    for (const clause of s.split(/,\s+|;\s+|\s+(?:and|but|while|after|with|as|though|who|which)\s+|\s+[–—]\s+/)) {
-      const spots = [];
-      let rest = clause;
-      for (const n of names) for (let k; (k = rest.indexOf(n)) >= 0;) { spots.push([k, n]); rest = rest.slice(0, k) + '~'.repeat(n.length) + rest.slice(k + n.length); }
-      spots.sort((a, b) => a[0] - b[0]);
-      const real = [...tokens(rest)].filter(t => !FREE.has(t));
-      // The side named last before the first thing said is who it is said of.
-      const near = spots.filter(([k]) => ![...tokens(rest.slice(0, k))].some(t => !FREE.has(t))).pop()
-        // "A win would put Arsenal clear" names it after. "And are clear of Chelsea" is still the side before.
-        || (first || /^(a|another|one more) (win|victory)\b/i.test(clause.trim()) || !about ? spots[0] : null);
-      first = false;
-      const who = near ? near[1] : about, own = claims.filter(c => c.who === who);
+  // Each name becomes a mark, so that nothing in it is read as a claim: "Six", "Town".
+  const mark = i => `\u0001${String.fromCharCode(0x4e00 + i)}\u0001`, firsts = names.map(n => n.split(' ')[0]);
+  const marked = s => names.reduce((t, n, i) => t.replace(new RegExp(literal(n), 'g'), mark(i)), s);
+  // "Brighton" is Brighton & Hove Albion, where nobody else here begins with it.
+  const shorter = s => names.reduce((t, n, i) => (n.includes(' ') && firsts[i].length > 4 && firsts.filter(f => f === firsts[i]).length === 1 ? t.replace(new RegExp(`\\b${literal(firsts[i])}\\b`, 'g'), mark(i)) : t), s);
+  const named = s => [...s.matchAll(/\u0001(.)\u0001/g)].map(m => [m.index, names[m[1].charCodeAt(0) - 0x4e00]]);
+  let about = null, last = null, subject = null, lost = false;
+  return text.split(/(?<=[.;!?])\s+/).map(raw => {
+    let s = shorter(marked(plain(raw)));
+    // "Third-placed Brighton" and "Brighton (3rd)" are Brighton being third.
+    s = s.replace(new RegExp(`\\b(${PLACE})(?:[- ]placed)?(?: side| club)? (\u0001.\u0001)`, 'gi'), '$2, who are $1,').replace(/\s*\(([^)]*)\)/g, ', who are $1,');
+    const maybe = IF.test(s), here = named(s).map(x => x[1]);
+    let first = true, why = '';
+    // What follows a side that was not let through may be about that side.
+    if (here.length) subject = here[0];
+    if (lost && !here.length) why = 'after one that failed';
+    for (const clause of s.split(/[,;]\s+(?:(?:and|but|while|as|though)\s+)?|\s+(?:and|but|while|after|as|though)\s+|\s+(?=(?:with|who|which|when)\s)|\s+-+\s+/)) {
+      const spots = named(clause), real = [...tokens(clause)];
+      const near = spots.filter(([k]) => !tokens(clause.slice(0, k)).size).pop()
+        // "A win would put Arsenal clear" names it after. "With a win over Chelsea" is still the side before.
+        || (first || /^(a|another|one more) (win|victory)\b[^,]*\b(would|could)\b/i.test(clause.trim()) || !about ? spots[0] : null);
+      const who = near ? near[1] : /^(who|which)\b/.test(clause.trim()) && last ? last
+        // "And a win would lift them" is the side the sentence began with.
+        : /^(a|another|one more) (win|victory)\b/i.test(clause.trim()) && subject ? subject : about, own = claims.filter(c => c.who === who);
       // "Beat Fulham to go six clear" is a result and a point in one. A run is not made up that way.
       const added = real.some(t => ['row', 'without', 'unbeaten', 'firsttime'].includes(t)) ? [null] : [null, ...own.filter(c => c.listed)];
-      if (real.length && !own.some(c => added.some(x => real.every(t => c.has.has(t) || (x && x.has.has(t)))))) return false;
-      if (near) about = near[1];
+      // What a win would do is not what has happened.
+      const fits = own.some(c => (maybe || !c.maybe) && added.some(x => real.every(t => c.has.has(t) || (x && x.has.has(t)))));
+      if (real.length && !fits && !why) why = 'says ' + real.join(' ');
+      if (who) about = who;
+      if (spots.length) last = spots[spots.length - 1][1];
+      first = false;
     }
-  }
-  return true;
+    lost = !!why;
+    return { text: raw, ok: !why, why, names: here };
+  });
 }
+const keepsTo = (...a) => check(...a).every(x => x.ok);
 
-module.exports = { pointsOf, keepsTo, tableFrom, streak, tokens, storyOf };
+module.exports = { pointsOf, check, keepsTo, tableFrom, streak, tokens, storyOf };

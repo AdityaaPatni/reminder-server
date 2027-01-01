@@ -91,3 +91,35 @@ test('what it says itself would pass its own test', () => {
   const a = ev('1', 3, 2, 'post', '2026-12-28T15:00Z'), b = ev('9', 0, 3, 'pre', '2027-01-01T15:00Z'), s = season(STORY);
   for (const t of [0, 2, 3]) for (const [e, kind] of [[a, 'done'], [b, 'next']]) for (const p of points([fact(e, t, kind, { when: 'at 8:30 pm' })].filter(f => f.ev.teams.some(x => x.id === String(t))), [a, b], s)) assert.equal(keepsTo(p.text, [p]), true, p.text);
 });
+
+test('the ways a newsreader would put it all pass, and their wrong twins do not', () => {
+  const pts = [
+    { claims: [{ who: 'Manchester United', text: 'a win would move up take Manchester United from 15th to 13th' }] },
+    { claims: [{ who: 'Brighton & Hove Albion', text: 'are 3rd in the Premier League' }, { who: 'Brighton & Hove Albion', text: 'are unbeaten in 6 matches' }] },
+    { claims: [{ who: 'Arsenal', text: 'a win would move up put Arsenal 9 points clear at the top' }] },
+    { claims: [{ who: 'Ipswich Town', text: 'are 20th in the Premier League bottom' }, { who: 'Ipswich Town', text: 'are without a win in 12 matches' }] },
+    { claims: [{ who: 'Brentford', text: 'drew 1–1 when they met in December' }, { who: 'Arsenal', text: 'drew 1–1 when they met in December' }] },
+    { claims: [{ who: 'India', text: 'won the 3-match T20I series 3–0' }] },
+  ];
+  const listed = ['Manchester United', 'Brighton & Hove Albion'].map(who => ({ who, text: 'at 6 pm' }));
+  for (const ok of [
+    'Manchester United could climb from 15th to 13th with a win over Brighton & Hove Albion, who are 3rd and unbeaten in six.',
+    'Manchester United visit third-placed Brighton at 6 pm, and a win would lift them to 13th.',
+    'Victory would take Manchester United from 15th to 13th.',
+    'Arsenal would go nine points clear at the top by beating Ipswich Town, who are bottom and without a win in 12.',
+    'Arsenal can move nine points clear against bottom side Ipswich Town.',
+    'Ipswich Town (20th) have not won in 12 matches.',
+    'Brighton & Hove Albion have not lost in six.',
+    'Arsenal and Brentford drew 1–1 when they met in December.',
+    'India swept the three-match T20I series 3–0.']) assert.equal(keepsTo(ok, pts, listed), true, ok);
+  for (const no of [
+    'Manchester United climbed from 15th to 13th.',
+    'Manchester United, who are 3rd, visit Brighton & Hove Albion.',
+    'Manchester United could climb to 3rd with a win over Brighton & Hove Albion.',
+    'Third-placed Manchester United visit Brighton.',
+    'Arsenal are nine points clear at the top.',
+    'Arsenal would go nine points clear by beating Ipswich Town, who are unbeaten in 12.',
+    'Ipswich Town have not lost in 12 matches.',
+    'Brentford drew 2–2 with Arsenal in December.',
+    'India lost the series 3–0.']) assert.equal(keepsTo(no, pts, listed), false, no);
+});

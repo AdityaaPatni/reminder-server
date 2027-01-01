@@ -11,7 +11,7 @@
  * to them, and a part that fails is told in the points' own sentences.
  */
 const { cricketSaid, winnerOf } = require('./series.js');
-const { pointsOf, keepsTo } = require('./meaning.js');
+const { pointsOf, check } = require('./meaning.js');
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 /** A match at half past one in the morning belongs to the evening before it. */
@@ -126,7 +126,9 @@ const LOST = '(?:have |had |has |also |then )?(?:lost|lose|loses|fell|slipped)\\
  * followed by "beat", nor one with no defeat by "lost"; and "A beat B" has to
  * be a match A did win against B.
  */
-function rightWayRound(text, facts) {
+function rightWayRound(text, facts, scores = true) {
+  // "If Arsenal win" is not that they did.
+  text = text.replace(/\b(if|should|an?) ((?:[\p{Lu}&][\p{L}'’.&-]*\s+)+)w[io]n\w*/gu, '$1 $2');
   const rs = facts.map(f => f.r).filter(r => r && r.won), names = new Set(rs.flatMap(r => [r.won, r.lost]));
   const teams = new Set([...names, ...facts.filter(f => f.r && !f.r.won).flatMap(f => f.text.split(/ and | drew | v |: /).slice(0, 2))]);
   for (const t of teams) {
@@ -136,6 +138,7 @@ function rightWayRound(text, facts) {
       if (u !== t && new RegExp(escape(t) + '\\s+(?:beat|defeated|edged|thrashed|overcame|saw off)\\s+' + escape(u), 'i').test(text) && !rs.some(r => r.won === t && r.lost === u)) return false;
     }
   }
+  if (!scores) return true;
   // A scoreline is said beside a side that was in that match.
   const flat = s => s.replace(/[‒–—−]/g, '-');
   for (const s of flat(text).split(/(?<=[.;!?])\s+/)) {
@@ -268,8 +271,14 @@ function createRecap({ dayFeed, live = () => [], onBoard, keenly, labelFor, unpl
     const got = await ai.recap(due.map(p => ({ id: p.id, title: p.title, facts: factsText(p) }))).catch(() => null);
     for (const p of due) {
       const text = got && got[p.id];
-      if (text && keepsTo(text, p.points, listedIn(p)) && rightWayRound(text, [...p.facts.map(f => ({ ...f, text: noScore(f.text) })), ...p.points.filter(x => x.r)]) && namesKnown(text, factsText(p) + ' ' + p.title)) written.set(p.key, text);
-      else if (text) note('the recap did not keep to the facts');
+      if (!text) continue;
+      const known = factsText(p) + ' ' + p.title, met = [...p.facts.map(f => ({ ...f, text: noScore(f.text) })), ...p.points.filter(x => x.r)];
+      const all = check(text, p.points, listedIn(p)).map(x => ({ ...x, why: x.why || (!rightWayRound(x.text, met, false) ? 'who won' : !namesKnown(x.text, known) ? 'a name' : '') }));
+      // A sentence that says too much goes, and the points for the sides it was
+      // about are told in their own words after the rest.
+      const kept = all.filter(x => !x.why), told = new Set(kept.flatMap(x => x.names));
+      for (const x of all) if (x.why) note('the AI said more than it was given: ' + x.why);
+      if (kept.length) written.set(p.key, [...kept.map(x => x.text), plainly(pointed(p).filter(x => !x.who.some(n => told.has(n))))].filter(Boolean).join(' '));
     }
   }
 
