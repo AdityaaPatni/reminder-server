@@ -239,6 +239,9 @@ button.card-h:active .lg{opacity:.55}
 .dayfold.open{min-height:44px}
 .dayfold.open::after{margin-top:4px;transform:rotate(225deg)}
 .dayfold:active{opacity:.6}
+.cardmore{display:block;width:100%;min-height:44px;padding:8px var(--pad);border-top:1px solid var(--sep);border-radius:0;
+  text-align:left;font-size:calc(13px * var(--ts));font-weight:600;color:var(--accent)}
+.cardmore:active{opacity:.6}
 .card-h .lg{font-weight:600;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .mrow{position:relative;display:block;width:100%;text-align:left;padding:4px var(--pad) 12px;border-top:1px solid var(--sep);border-radius:0;transition:background .15s}
@@ -348,6 +351,28 @@ button.card-h:active .lg{opacity:.55}
    pixel once the bell has taken its 32 out of the bottom line. */
 .ltile{position:relative;flex:0 0 158px;height:158px;scroll-snap-align:start;
   background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
+/* Your teams: a badge each, what the last match came to, and when the next
+   one is. They come before the day's list because on a busy day the list has
+   eleven other matches ahead of yours. */
+#teamrail{margin-bottom:20px}
+.trail{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  margin:0 calc(var(--gutter) * -1);padding:4px calc(var(--gutter) - 4px)}
+.trail::-webkit-scrollbar{display:none}
+.tbadge{flex:0 0 auto;width:calc(72px * var(--ts));text-align:center;border-radius:12px}
+.tbadge:active{opacity:.6}
+.tb-c{position:relative;display:grid;place-items:center;width:56px;height:56px;margin:0 auto 6px;
+  border-radius:50%;background:var(--surface);box-shadow:var(--shadow)}
+.tb-c .logo,.tb-c .logo-ph{width:34px;height:34px;flex:0 0 34px}
+.tbadge.live .tb-c{box-shadow:0 0 0 2px var(--live)}
+/* On a plate of its own: the letter's tint is see-through, and it sits half
+   over a crest. */
+.tb-r{position:absolute;right:-4px;bottom:-2px;border-radius:8px;background:var(--bg);padding:2px}
+.tb-r .fc{width:18px;height:18px;font-size:10px}
+.tb-n,.tb-w{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-n{font-size:calc(12px * var(--ts));font-weight:600}
+.tb-w{font-size:calc(11px * var(--ts));color:var(--label-2);font-variant-numeric:tabular-nums}
+.tbadge.live .tb-w{color:var(--live);font-weight:700}
+
 /* The whole tile opens the match; the cross and the bell sit on top of it,
    which is why they are siblings rather than children — a button inside a
    button is not a thing a browser will render. */
@@ -620,6 +645,8 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .sheet-h{display:flex;align-items:center;gap:12px;padding:12px var(--gutter) 8px}
 .sheet-h h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .close{position:relative;margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--label-2);flex:0 0 auto}
+.back{width:30px;height:30px;margin:0 0 0 -4px;flex:0 0 auto;color:var(--label)}
+.back[hidden]{display:none}
 /* The sheet is one height whatever the tab holds, so a tab with one line in
    it had that line at the top and two thirds of the screen empty under it.
    A column lets the lone card take the room and say its piece in the middle
@@ -717,6 +744,35 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .fg{display:flex;flex-direction:column;align-items:center;min-width:30px}
 .fg b{margin-top:4px;font-size:min(calc(11px * var(--ts)),3.4vw);font-weight:600;color:var(--label)}
 .fg small{font-size:min(calc(10px * var(--ts)),3vw);color:var(--label-3)}
+.hcrest{position:relative;display:grid;place-items:center;border-radius:12px;flex:0 0 auto}
+.hcrest:active{opacity:.6}
+.crow .hcrest::after{content:"";position:absolute;inset:-8px}
+/* A team's own page. */
+.thero{display:flex;align-items:center;gap:12px}
+.thero .logo,.thero .logo-ph{width:52px;height:52px;flex:0 0 52px}
+.thero .logo-ph{font-size:14px}
+.thero > div{flex:1 1 auto;min-width:0}
+.thero b{display:block;font-size:calc(14px * var(--ts));font-weight:600;line-height:1.3}
+.thero .run{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.thero .run:first-child{margin-top:0}
+.fol{position:relative;flex:0 0 auto;min-height:36px;padding:8px 16px;border-radius:999px;background:var(--accent);color:var(--on-accent);
+  font-size:calc(14px * var(--ts));font-weight:600}
+.fol::after{content:"";position:absolute;inset:-4px 0}
+.fol.on{background:var(--fill);color:var(--label)}
+.fol:active{opacity:.7}
+.trow{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px var(--pad);border-top:1px solid var(--sep);border-radius:0;text-align:left}
+.trow:first-child{border-top:0}
+@media (max-width:360px){.trow,.thero{gap:8px}}
+.trow:active{background:var(--fill)}
+.td{flex:0 0 min(calc(44px * var(--ts)),14vw);font-size:min(calc(13px * var(--ts)),4.1vw);font-weight:600;line-height:1.3;white-space:nowrap}
+.td small{display:block;font-size:calc(11px * var(--ts));font-weight:500;color:var(--label-2)}
+.td.live{color:var(--live)}
+.tn{flex:1 1 auto;min-width:0}
+.tn b,.tn small{display:block;overflow-wrap:break-word}
+.tn b{font-size:min(calc(15px * var(--ts)),4.8vw);line-height:1.25;font-weight:600;letter-spacing:-.01em}
+.tn small{margin-top:2px;font-size:min(calc(12px * var(--ts)),3.9vw);color:var(--label-2)}
+.tv{flex:0 0 auto;display:flex;align-items:center;gap:8px;font-family:var(--font-s);font-size:min(calc(24px * var(--ts)),6.6vw);line-height:1.2}
+.tv .ko{font-size:inherit}
 .fcrest{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
 .fteam{font-size:calc(14px * var(--ts));font-weight:600;display:flex;align-items:center;gap:8px;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -775,6 +831,9 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tbl td:nth-child(2){width:100%;max-width:0;padding-right:8px}
 .tbl .tm{display:flex;align-items:center;gap:8px;min-width:0}
 .tbl .tm img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}
+.tbl button.tm{position:relative;width:100%;text-align:left;font-weight:inherit;border-radius:0}
+.tbl button.tm::after{content:"";position:absolute;inset:-13px 0}
+.tbl button.tm:active{opacity:.55}
 .tbl .tm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl tr.me td{font-weight:700}
 .tbl tr.me td:first-child{color:var(--accent)}
@@ -876,6 +935,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
       <div id="trouble" class="banner" hidden></div>
       <div id="away" hidden></div>
       <div id="livestrip" hidden></div>
+      <div id="teamrail" role="group" aria-label="Your teams" hidden></div>
       <div id="board"></div>
     </div>
 
@@ -1044,6 +1104,9 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
   <div class="grip"></div>
   <div class="sheet-h">
+    <button class="iconbtn back" id="sheetBack" aria-label="Back" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
+    </button>
     <h2 id="sheetTitle">Match</h2>
     <button class="iconbtn bell" id="sheetBell" aria-pressed="false" aria-label="Alert me about this match" hidden>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -1699,7 +1762,9 @@ function sideRow(e, t) {
  * word of the full name says more and costs nothing: Melbourne Stars are the
  * Stars, Adelaide Strikers the Strikers. A one-word name is that word.
  */
-function teamWord(t) {
+function teamWord(t, sport) {
+  // Football's short names are never mere initials: QPR are not "Rangers".
+  if (sport === 'football') return t.short || t.name || t.abbr || '';
   const short = String((t || {}).short || (t || {}).abbr || '').trim();
   const full = String((t || {}).name || '').trim();
   if (short.length > 3 || !full) return short || full;
@@ -1724,7 +1789,7 @@ function setSheetTitle(e) {
   const h = $('#sheetTitle');
   const teams = e.teams || [];
   const join = f => teams.map(f).filter(Boolean).join(' v ');
-  const words = teams.map(teamWord);
+  const words = teams.map(t => teamWord(t, e.sport));
   const tries = [
     join(t => t.name || t.abbr),
     new Set(words).size === words.length ? words.join(' v ') : '',
@@ -1803,7 +1868,7 @@ function tileSide(e, t) {
   const score = cricket ? innings(cricketScore(e, t)[0])[1] : (t.score || '0');
   return '<div class="lt-s">' + logoOf(t) +
     '<span class="lt-n" data-abbr="' + esc(t.abbr || t.short || '') + '">' +
-      esc(teamWord(t)) + '</span>' +
+      esc(teamWord(t, e.sport)) + '</span>' +
     (t.batting && e.state === 'in' ? '<span class="bat"></span>' : '') +
     '<span class="sc lt-sc' + (cricket ? ' small' : '') + '"><span class="scv">' +
       esc(score || '\u2014') + '</span></span></div>';
@@ -1906,6 +1971,7 @@ function drawBoard() {
   const host = $('#board');
   syncSportSeg();
   drawLiveStrip();
+  drawRail();
 
   if (loadingBoard && !events.length) {
     if (host.querySelector('.sk')) return;            // already up, and mid-shimmer
@@ -1982,11 +2048,17 @@ function drawBoard() {
     fold: i > 0 && !/^To(day|morrow)$/.test(dayLabel(rows[0].date)) && 'pre' + dayKey(rows[0].date),
   }));
   // Results get a day heading of their own too, newest first, so a board that
-  // spans a weekend does not read as one undated pile.
-  groupByDay(done).forEach((rows, i) => sections.push({
+  // spans a weekend does not read as one undated pile. Last night's are what
+  // the app is opened for in the morning, so they go in ahead of tomorrow and
+  // not below a week and a half of fixtures; anything older waits at the end.
+  const recent = d => /^(Today|Yesterday)$/.test(dayLabel(d));
+  const over = groupByDay(done).map((rows, i) => ({
     title: rows[0].date ? 'Results · ' + dayTitle(rows[0].date) : 'Results', rows,
     fold: i > 0 && 'post' + dayKey(rows[0].date),
   }));
+  const ahead = sections.findIndex(s => s.rows[0].state === 'pre' && !(s.rows[0].date && dayLabel(s.rows[0].date) === 'Today'));
+  sections.splice(ahead < 0 ? sections.length : ahead, 0, ...over.filter(s => s.rows[0].date && recent(s.rows[0].date)));
+  sections.push(...over.filter(s => !(s.rows[0].date && recent(s.rows[0].date))));
 
   host.innerHTML = '';
   if (pc) host.appendChild(pc);
@@ -2010,7 +2082,19 @@ function drawBoard() {
       head.setAttribute('aria-label', label + ', table and matches');
       head.onclick = () => openLeague(rows[0].league, label);
       card.appendChild(head);
-      rows.forEach(e => card.appendChild(matchRow(e)));
+      // A full round of one league is a screen and a half of a competition you
+      // may follow for one side in it. Yours and the first few; the rest are
+      // one tap away. Never while they are being played.
+      const k = s.title + '|' + label, long = rows[0].state !== 'in' && rows.length > 5 && !openDays.has(k);
+      const mine = rows.filter(yours);
+      const show = long ? [...mine, ...rows.filter(e => !yours(e)).slice(0, Math.max(0, 3 - mine.length))] : rows;
+      show.forEach(e => card.appendChild(matchRow(e)));
+      if (show.length < rows.length) {
+        const more = el('button', 'cardmore', (rows.length - show.length) + ' more matches');
+        more.setAttribute('aria-label', (rows.length - show.length) + ' more matches in the ' + label);
+        more.onclick = () => { openDays.add(k); drawBoard(); };
+        card.appendChild(more);
+      }
       stack.appendChild(card);
     });
     if (folds) {
@@ -2100,7 +2184,7 @@ async function loadBoard(manual) {
     boardErr = null; offline = false; loadingBoard = false;
     drawTrouble();
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
-    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh);
+    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh); loadRail();
     setBadge(fresh.filter(e => e.state === 'in').length);
   } catch (e) {
     if (token !== boardToken) return;
@@ -2419,6 +2503,7 @@ async function loadTable(league) {
   }
   if (openEvent) drawSheet(openEvent, openDetail);
   else if (leagueOpen && leagueOpen.id === league) drawLeague();
+  else if (teamOpen && ((teamInfo[teamOpen.key] || {}).team || {}).league === league) drawTeam();
 }
 
 function showSheet(on) {
@@ -2428,7 +2513,7 @@ function showSheet(on) {
   document.body.style.overflow = on ? 'hidden' : '';
   if (on) $('#sheetClose').focus();
   else {
-    openEvent = null; openDetail = null; leagueOpen = null;
+    openEvent = null; openDetail = null; leagueOpen = null; teamOpen = null; trail = [];
     clearInterval(sheetTimer); sheetTimer = null;
     dropWire();
   }
@@ -2502,6 +2587,7 @@ document.addEventListener('visibilitychange', () => {
 // the sheet's own slower poll.
 function syncSheet(fresh) {
   if (leagueOpen && leagueOpen.tab === 'matches') drawLeague();
+  if (teamOpen && teamOpen.tab === 'matches') drawTeam();
   if (!openEvent) return;
   const now = (fresh || []).find(x => String(x.id) === String(openEvent.id));
   if (!now) return;
@@ -2613,6 +2699,7 @@ $('#sheetBody').addEventListener('click', ev => {
    match of its that the board is holding, folded days included. */
 let leagueOpen = null;                // { id, label, tab }
 function openLeague(id, label) {
+  stepIn();
   openEvent = null; openDetail = null; armSheet();
   leagueOpen = { id, label, tab: '' };
   $('#sheet').classList.remove('tight');
@@ -2643,7 +2730,7 @@ function drawLeague() {
   if (leagueOpen.tab === 'table') {
     const mine = new Set((t && t.table ? t.table.groups.flatMap(g => g.rows || []) : [])
       .filter(r => isYours({ league: id, sport: sportOf(id) }, r)).map(r => String(r.id)));
-    body.innerHTML = waiting ? skel() : tableGroups(t.table, mine);
+    body.innerHTML = waiting ? skel() : tableGroups(t.table, mine, sportOf(id));
   } else {
     const when = e => String(e.date || '');
     const live = rows.filter(e => e.state === 'in');
@@ -2666,7 +2753,255 @@ function drawLeague() {
   body.scrollTop = keep;
 }
 
+/* --------------------------------------------------------- your teams ---- */
+const RAIL_KEY = 'sportsTeamInfo', RAIL_MS = 600000;
+let teamInfo = {};                   // 'football:359' -> { team, last, next, at, full }
+try { teamInfo = JSON.parse(localStorage.getItem(RAIL_KEY) || '{}') || {}; } catch (_) {}
+const teamKeys = () => ['cricket', 'football'].flatMap(s => (prefs.follow[s] || []).map(id => s + ':' + id));
+const splitKey = k => { const at = k.indexOf(':'); return [k.slice(0, at), k.slice(at + 1)]; };
+const isTeam = (e, sport, id) => e.sport === sport && (e.teams || []).some(t => String(t.id) === id);
+
+/** Won, drawn or lost, from one side. '' when it cannot be told, which is left unsaid. */
+function resultOf(e, id) {
+  if (e.state !== 'post') return '';
+  if (e.res) return e.res;
+  const us = (e.teams || []).find(t => String(t.id) === id), them = (e.teams || []).find(t => t !== us);
+  if (!us || !them) return '';
+  if (e.sport === 'cricket') {
+    const s = String(e.summary || '').toLowerCase(), [, winner] = /(?:^|\()([^()]+?) won\b/.exec(s) || [];
+    if (!winner) return /\b(tied|drawn)\b/.test(s) ? 'D' : '';
+    return winner === String(us.name || '').toLowerCase() ? 'W' : 'L';
+  }
+  const d = Number(us.score || 0) - Number(them.score || 0);
+  return d > 0 ? 'W' : d < 0 ? 'L' : 'D';
+}
+/** A team's matches, with the board's own copy of any it has: the board is seconds old. */
+function teamMatches(key) {
+  const [sport, id] = splitKey(key), info = teamInfo[key] || {};
+  const all = new Map([...(info.last || []), ...(info.next || [])].map(e => [String(e.id), e]));
+  events.filter(e => isTeam(e, sport, id)).forEach(e => all.set(String(e.id), { ...all.get(String(e.id)), ...e }));
+  const list = [...all.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return {
+    live: list.filter(e => e.state === 'in'),
+    last: list.filter(e => e.state === 'post').reverse(),
+    // A list kept since yesterday still has yesterday's match down as to come.
+    next: list.filter(e => e.state === 'pre' && !(Date.parse(e.date) < Date.now() - 3 * 3600000)),
+  };
+}
+/** "Sat 6 pm", and today needs no day. Past a week, the date. */
+function whenShort(d) {
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  const at = kickoff(d).replace(':00', '');
+  return days === 0 ? at : days < 7 ? new Date(d).toLocaleDateString(undefined, { weekday: 'short' }) + ' ' + at
+    : new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+function teamFace(key) {
+  const [sport, id] = splitKey(key), t = (teamInfo[key] || {}).team || {}, m = metaOf(sport, id);
+  const onBoard = events.filter(e => isTeam(e, sport, id)).flatMap(e => e.teams).find(x => String(x.id) === id) || {};
+  const name = t.name || onBoard.name || m.name || '';
+  const short = t.short || onBoard.short || name;
+  return { id, sport, name, abbr: t.abbr || onBoard.abbr || name.slice(0, 3).toUpperCase(),
+    logo: t.logo || onBoard.logo || m.logo || '', colour: t.colour || onBoard.colour || '', colour2: onBoard.colour2 || '',
+    short: short.length > 11 && t.abbr ? t.abbr : short };
+}
+function drawRail() {
+  const host = $('#teamrail');
+  const keys = teamKeys().filter(k => sportFilter === 'all' || splitKey(k)[0] === sportFilter);
+  // Nothing to call a team by yet is a team that has only just been added.
+  const tiles = keys.map(k => ({ k, face: teamFace(k), ...teamMatches(k) })).filter(t => t.face.name);
+  host.hidden = !tiles.length;
+  if (!tiles.length) { host.innerHTML = ''; return; }
+  const when = t => (t.live.length ? '' : t.next.length ? String(t.next[0].date) : '~');
+  tiles.sort((a, b) => when(a).localeCompare(when(b)));
+  const was = host.firstChild ? host.firstChild.scrollLeft : 0;
+  host.innerHTML = '';
+  const rail = el('div', 'trail');
+  tiles.forEach(({ k, face, live, last, next }) => {
+    const on = live[0], done = last[0], soon = next[0];
+    const us = on && on.teams.find(t => String(t.id) === face.id), them = on && on.teams.find(t => t !== us);
+    const res = done && !spoiled(done) && Date.now() - Date.parse(done.date) < 15 * 86400000 ? resultOf(done, face.id) : '';
+    const line = on ? (spoiled(on) ? 'Live' : on.sport === 'cricket' ? scoreText(on, us) || 'Live' : (us.score || 0) + '\u2013' + ((them || {}).score || 0))
+      : soon ? whenShort(soon.date) : '\u00a0';
+    const b = el('button', 'tbadge' + (on ? ' live' : ''),
+      '<span class="tb-c">' + logoOf(face) + (res && !on ? '<span class="tb-r"><i class="fc ' + res.toLowerCase() + '">' + res + '</i></span>' : '') + '</span>' +
+      '<span class="tb-n">' + esc(face.short) + '</span><span class="tb-w">' + esc(line) + '</span>');
+    b.dataset.team = k;
+    b.setAttribute('aria-label', face.name + (on ? ', playing now, ' + line : (res ? ', ' + WDL[res].toLowerCase() + ' their last match' : '') +
+      (soon ? ', next ' + dayLabel(soon.date) + ' at ' + kickoff(soon.date) : '')));
+    b.onclick = () => openTeam(k);
+    rail.appendChild(b);
+  });
+  host.appendChild(rail);
+  rail.scrollLeft = was;
+}
+let railAsk = 0;
+async function loadRail() {
+  const keys = teamKeys(), old = k => !teamInfo[k] || !(Date.now() - teamInfo[k].at < RAIL_MS);
+  // A minute between tries, or a server that cannot answer is asked with every board.
+  if (!keys.some(old) || (keys.every(k => teamInfo[k]) && Date.now() - railAsk < 60000)) return;
+  railAsk = Date.now();
+  try {
+    const got = (await api('/sports/my-teams?ids=' + encodeURIComponent(keys.join(',')))).teams || [];
+    let named = false;
+    got.forEach(x => {
+      const k = x.team.sport + ':' + x.team.id, had = teamInfo[k];
+      // The page for a team holds more than the badge does. Do not trade it for less.
+      teamInfo[k] = had && had.full ? { ...had, team: x.team, at: Date.now(),
+        last: merged(x.last, had.last), next: merged(x.next, had.next) } : { ...x, at: Date.now() };
+      // A phone set up from a code knows its teams by number only.
+      if (x.team.name && !metaOf(x.team.sport, x.team.id).name) { teamNames[k] = { name: x.team.name, logo: x.team.logo }; named = true; }
+    });
+    saveRail();
+    if (named) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(teamNames)); } catch (_) {} if (view === 'follow') renderFollow(); }
+    drawRail();
+  } catch (_) { /* the badges keep what they had */ }
+}
+const merged = (fresh, had) => [...fresh, ...(had || []).filter(h => !fresh.some(f => f.id === h.id))];
+function saveRail() {
+  const keep = {};
+  teamKeys().forEach(k => { const t = teamInfo[k]; if (t) keep[k] = { team: t.team, at: t.at, last: t.last.slice(0, 1), next: t.next.slice(0, 1) }; });
+  try { localStorage.setItem(RAIL_KEY, JSON.stringify(keep)); } catch (_) {}
+}
+
+/* A page for any team, yours or not: what it did, what is next, its table. */
+let teamOpen = null;                 // { key, tab, err }
+function openTeam(key, face) {
+  stepIn();
+  openEvent = null; openDetail = null; leagueOpen = null; armSheet();
+  teamOpen = { key, tab: '', face: face || {} };
+  $('#sheet').classList.remove('tight');
+  $('#sheetBell').hidden = true;
+  drawTeam();
+  $('#sheetBody').scrollTop = 0;
+  showSheet(true);
+  loadTeam(key);
+}
+async function loadTeam(key) {
+  const had = teamInfo[key];
+  if (had && had.full && Date.now() - had.at < RAIL_MS) return;
+  const open = () => teamOpen && teamOpen.key === key;
+  if (open()) teamOpen.err = false;
+  try {
+    teamInfo[key] = { ...(await api('/sports/team?id=' + encodeURIComponent(key))), at: Date.now(), full: true };
+  } catch (_) { if (open()) teamOpen.err = true; }
+  if (open()) drawTeam();
+  drawRail();
+}
+/** One line of a team's list: when, who against, and how it went. */
+function teamRow(e, id) {
+  const us = e.teams.find(t => String(t.id) === id) || {}, them = e.teams.find(t => t !== us) || {};
+  const hid = spoiled(e), res = hid ? '' : resultOf(e, id), d = new Date(e.date), cricket = e.sport === 'cricket';
+  const day = e.state === 'in' ? '<span class="td live">Live</span>'
+    : '<span class="td">' + esc(d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) +
+      '<small>' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</small></span>';
+  const about = cricket ? [hid || e.state === 'pre' ? '' : e.summary, e.title, e.leagueLabel].filter(Boolean)[0]
+    : [e.leagueLabel, us.home ? 'Home' : 'Away'].filter(Boolean).join(' \u00b7 ');
+  const score = e.state === 'pre' ? '<span class="ko">' + kickoffHtml(e) + '</span>'
+    : hid ? '<small class="note">Hidden</small>'
+    : (cricket ? (e.state === 'in' ? esc(scoreText(e, us)) : '') : esc((us.score || 0) + '\u2013' + (them.score || 0))) +
+      (res ? '<i class="fc ' + res.toLowerCase() + '" style="font-family:var(--font)">' + res + '</i>' : '');
+  const b = el('button', 'trow', day + logoOf(them) + '<span class="tn"><b>' + esc(them.name || them.abbr || 'To be decided') + '</b><small>' + esc(about || '') + '</small></span>' +
+    '<span class="tv">' + score + '</span>');
+  b.setAttribute('aria-label', shortDay(e.date) + ', ' + (them.name || '') + ', ' + (about || '') + ', ' +
+    (e.state === 'pre' ? kickoff(e.date) : hid ? 'score hidden' : [res && WDL[res], cricket ? '' : (us.score || 0) + ' ' + (them.score || 0)].filter(Boolean).join(' ')));
+  b.onclick = () => openMatch(e);
+  return b;
+}
+function drawTeam() {
+  const { key, tab, err } = teamOpen, [sport, id] = splitKey(key), info = teamInfo[key] || {};
+  const known = teamFace(key), face = known.name ? known : { ...known, ...teamOpen.face, id, sport };
+  const { live, last, next } = teamMatches(key), body = $('#sheetBody');
+  const waiting = !info.full && !err;
+  $('#sheetTitle').textContent = face.name || 'Team';
+
+  const following = (prefs.follow[sport] || []).includes(id);
+  const run = last.slice(0, 5).filter(e => !spoiled(e)).map(e => resultOf(e, id)).filter(Boolean).reverse();
+  const tint = teamTint(face);
+  const hero = '<div class="panel hero" style="' + (tint ? '--ca:' + tint : '') + '"><div class="thero">' + logoOf(face) + '<div>' +
+    ((info.team || {}).standing ? '<b>' + esc(info.team.standing) + '</b>' : '') +
+    (run.length > 1 ? '<span class="run" role="img" aria-label="Last ' + run.length + ': ' + run.map(x => WDL[x].toLowerCase()).join(', ') + '">' +
+      run.map(x => '<i class="fc ' + x.toLowerCase() + '">' + x + '</i>').join('') + '</span>' : '') + '</div>' +
+    '<button class="fol' + (following ? ' on' : '') + '" aria-pressed="' + following + '">' + (following ? 'Following' : 'Follow') + '</button></div></div>';
+  if (hero !== heroShown) { $('#sheetHero').innerHTML = hero; heroShown = hero; }
+  $('#sheetHero .fol').onclick = () => {
+    const list = prefs.follow[sport] || (prefs.follow[sport] = []);
+    if (list.includes(id)) prefs.follow[sport] = list.filter(x => x !== id);
+    else {
+      list.push(id);
+      teamNames[key] = { name: face.name, logo: face.logo };
+      try { localStorage.setItem(NAMES_KEY, JSON.stringify(teamNames)); } catch (_) {}
+    }
+    followsChanged(); drawRail(); drawTeam();
+  };
+
+  const league = (info.team || {}).league, t = league && tables[league];
+  if (league && !t) loadTable(league);
+  const has = t && t.table && (t.table.groups || []).length;
+  const tabs = ['matches', has && 'table'].filter(Boolean);
+  if (!tabs.includes(tab)) teamOpen.tab = 'matches';
+  const seg = $('#sheetSeg');
+  seg.hidden = tabs.length < 2;
+  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), [['matches', 'Matches'], ['table', 'Table']], teamOpen.tab, k => {
+    teamOpen.tab = k; drawTeam(); body.scrollTop = 0;
+  });
+  const keep = body.scrollTop;
+  body.innerHTML = '';
+  if (teamOpen.tab === 'table') body.innerHTML = tableGroups(t.table, new Set([id]), sport);
+  else {
+    const part = (name, rows) => {
+      if (!rows.length) return;
+      const sec = el('section', 'sect'), card = el('div', 'card');
+      rows.forEach(e => card.appendChild(teamRow(e, id)));
+      sec.append(el('div', 'sect-h', '<span class="sect-t">' + esc(name) + '</span>'), card);
+      body.appendChild(sec);
+    };
+    part('Live now', live);
+    part('Last match', last.slice(0, 1));
+    part('Next', next);
+    part('Earlier', last.slice(1));
+    if (waiting) body.appendChild(el('div', null, skel()));
+    else if (!live.length && !last.length && !next.length) {
+      body.innerHTML = err ? '<div class="panel"><p class="note">The matches could not be loaded.</p><button class="btn sec" id="teamRetry" style="margin-top:12px">Try again</button></div>'
+        : note('No matches in the last or the next two weeks.');
+      if (err) $('#teamRetry').onclick = () => { teamOpen.err = false; drawTeam(); loadTeam(key); };
+    }
+  }
+  body.scrollTop = keep;
+}
+
+/* A match opens from a team, a team from a table, a table from a match. The
+   cross closes the lot; this is the way back to the one before. */
+let trail = [], goingBack = false;
+function stepIn() {
+  if (!goingBack && $('#sheet').classList.contains('open')) {
+    const at = $('#sheetBody').scrollTop, e = openEvent, d = openDetail, l = leagueOpen, t = teamOpen, tab = sheetTab;
+    const scroll = () => { $('#sheetBody').scrollTop = at; };
+    if (e) trail.push(() => { openMatch(e); if (d) openDetail = d; if (tabsFor(openEvent, openDetail).includes(tab)) sheetTab = tab; drawSheet(openEvent, openDetail); scroll(); });
+    else if (l) trail.push(() => { openLeague(l.id, l.label); leagueOpen.tab = l.tab; drawLeague(); scroll(); });
+    else if (t) trail.push(() => { openTeam(t.key, t.face); teamOpen.tab = t.tab; drawTeam(); scroll(); });
+  }
+  teamOpen = null;
+  $('#sheetBack').hidden = !trail.length;
+}
+function stepBack() {
+  const to = trail.pop();
+  if (!to) return;
+  goingBack = true;
+  try { to(); } finally { goingBack = false; }
+}
+/** Any crest or name that stands for a team opens that team. */
+$('#sheet').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-team]');
+  if (!b) return;
+  const img = b.querySelector('img');
+  openTeam(b.dataset.team, { name: b.dataset.name, abbr: b.dataset.abbr || '', logo: b.dataset.logo || (img && img.getAttribute('src')) || '' });
+});
+const teamAttrs = (sport, t) => ' data-team="' + esc(sport + ':' + t.id) + '" data-name="' + esc(t.name || '') + '" data-abbr="' + esc(t.abbr || '') +
+  '" data-logo="' + esc(t.logo || '') + '"';
+const crestButton = (e, t) => (/^\d+$/.test(t.id || '') ? '<button class="hcrest"' + teamAttrs(e.sport, t) + ' aria-label="' + esc(t.name || t.abbr || '') + ', all matches">' + logoOf(t) + '</button>' : logoOf(t));
+
 function openMatch(e, pre, from) {
+  stepIn();
   leagueOpen = null;
   tlAll = false; inningsAt = null;
   $('#sheet').classList.remove('tight');
@@ -2766,7 +3101,7 @@ function heroHtml(e) {
       const [runs, aside] = cricketScore(e, t);
       const [before, now] = innings(runs);
       const under = [before && before + ' & ' + now, aside].filter(Boolean).join(' · ');
-      return '<div class="crow">' + logoOf(t) + '<span class="nm">' + esc(t.name || t.abbr || '') +
+      return '<div class="crow">' + crestButton(e, t) + '<span class="nm">' + esc(t.name || t.abbr || '') +
         (under ? '<small>' + esc(under) + '</small>' : '') + '</span>' +
       (t.batting && live ? '<span class="bat" title="batting"></span>' : '') +
       '<span class="cv">' + (now ? esc(now) : live ? '<i class="yet">Yet to bat</i>' : '') + '</span></div>';
@@ -2774,10 +3109,10 @@ function heroHtml(e) {
     top = row(a) + row(b) + state;
     say = e.summary ? '<div class="hsay">' + esc(e.summary) + '</div>' : '';
   } else {
-    top = '<div class="bigscore">' + logoOf(a) + (pre
+    top = '<div class="bigscore">' + crestButton(e, a) + (pre
       ? '<div class="v at"><span class="ko" style="justify-content:center;font-size:inherit">' + kickoffHtml(e) + '</span></div>'
       : '<div class="v">' + esc(a.score || '0') + '<span class="to">–</span>' + esc(b.score || '0') + '</div>') +
-      logoOf(b) + '</div>' + state;
+      crestButton(e, b) + '</div>' + state;
     say = '<div id="heroGoals"></div>';
   }
   const wash = [['--ca', teamTint(a)], ['--cb', teamTint(b)]].filter(x => x[1]).map(x => x.join(':')).join(';');
@@ -2828,7 +3163,7 @@ function standPanel(e) {
   const ids = (e.teams || []).map(x => String(x.id));
   const all = ((t && t.table && t.table.groups) || []).flatMap(g => g.rows || []);
   const rows = all.filter(r => ids.includes(String(r.id)));
-  return rows.length === 2 ? '<div class="panel"><h3>In the table</h3>' + tableHtml({ rows: rows.map(x => ({ ...x, note: '' })) }, new Set(), 'Team') + '</div>' : '';
+  return rows.length === 2 ? '<div class="panel"><h3>In the table</h3>' + tableHtml({ rows: rows.map(x => ({ ...x, note: '' })) }, new Set(), 'Team', e.sport) + '</div>' : '';
 }
 function formPanel(d) {
   const f = d && d.form;
@@ -3021,7 +3356,9 @@ function tabStats(e, d) {
 }
 
 /* ------------------------------------------------------------ table ---- */
-function tableHtml(g, mine, title) {
+function tableHtml(g, mine, title, sport) {
+  // Every name in a table is a way into that team.
+  const tap = r => sport && /^\d+$/.test(r.id || '');
   const rows = g.rows || [], zones = zonesIn(rows);
   const has = k => rows.some(r => r[k] !== '' && r[k] !== undefined);
   const wdl = has('win') || has('draw') || has('loss');
@@ -3034,7 +3371,7 @@ function tableHtml(g, mine, title) {
     (diff ? '<th>GD</th>' : '') + (nrr ? '<th>NRR</th>' : '') + '<th>Pts</th></tr>';
   const body = rows.map(r => '<tr class="' + [mine.has(String(r.id)) && 'me', zoneOf(r.note, zones)].filter(Boolean).join(' ') + '">' +
     '<td>' + r.rank + '</td>' +
-    '<td><span class="tm">' + crestImg(r.logo, '') + '<span>' + esc(r.name) + '</span></span></td>' +
+    '<td>' + (tap(r) ? '<button class="tm"' + teamAttrs(sport, r) + '>' : '<span class="tm">') + crestImg(r.logo, '') + '<span>' + esc(r.name) + '</span>' + (tap(r) ? '</button>' : '</span>') + '</td>' +
     (played ? '<td>' + esc(r.played) + '</td>' : '') +
     (wdl ? '<td class="wdl">' + esc(r.win) + '</td><td class="wdl">' + esc(r.draw) + '</td><td class="wdl">' + esc(r.loss) + '</td>' : '') +
     (diff ? '<td>' + esc(r.diff) + '</td>' : '') +
@@ -3048,10 +3385,10 @@ function tabTable(e) {
   if (t.error) return note('Table unavailable: ' + t.error);
   if (!t.table || !(t.table.groups || []).length) return note('No table for this competition.');
   const mine = new Set((e.teams || []).map(x => String(x.id)));
-  return tableGroups(t.table, mine);
+  return tableGroups(t.table, mine, e.sport);
 }
-const tableGroups = (table, mine) => table.groups.map(g => '<div class="panel">' +
-  (g.name ? '<h3>' + esc(g.name) + '</h3>' : '') + tableHtml(g, mine, 'Team') + zoneKey(g.rows || []) + '</div>').join('');
+const tableGroups = (table, mine, sport) => table.groups.map(g => '<div class="panel">' +
+  (g.name ? '<h3>' + esc(g.name) + '</h3>' : '') + tableHtml(g, mine, 'Team', sport) + zoneKey(g.rows || []) + '</div>').join('');
 
 /* What a position is worth -- the Champions League, a play-off, the drop --
    comes with the table and was being thrown away. */
@@ -3345,11 +3682,16 @@ function renderFollow() {
     const chips = el('div', 'chips');
     all.forEach(([sport, id]) => {
       const meta = metaOf(sport, id);
-      const c = el('button', 'chip on',
-        (meta.logo ? '<img src="' + esc(art(meta.logo)) + '" alt="" onerror="this.remove()">' : '') +
-        esc(meta.name || id) + '<span class="x">✕</span>');
-      c.setAttribute('aria-label', 'Stop following ' + (meta.name || id));
-      c.onclick = () => {
+      // The name opens the team; only the cross lets go of it.
+      const c = el('div', 'chip two on');
+      const open = el('button', 'chip-b',
+        (meta.logo ? '<img src="' + esc(art(meta.logo)) + '" alt="" onerror="this.remove()">' : '') + esc(meta.name || id));
+      open.setAttribute('aria-label', (meta.name || id) + ', all matches');
+      open.onclick = () => openTeam(sport + ':' + id, meta);
+      const drop = el('button', 'chip-x', '✕');
+      drop.setAttribute('aria-label', 'Stop following ' + (meta.name || id));
+      c.append(open, drop);
+      drop.onclick = () => {
         const at = (prefs.follow[sport] || []).indexOf(id);
         prefs.follow[sport] = (prefs.follow[sport] || []).filter(x => x !== id);
         followsChanged();
@@ -4179,6 +4521,7 @@ function tickedClock(e, now = Date.now()) {
 $('#refreshBtn').onclick = () => loadBoard(true);
 $('#scrim').onclick = () => showSheet(false);
 $('#sheetClose').onclick = () => showSheet(false);
+$('#sheetBack').onclick = stepBack;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') showSheet(false); });
 $('#teamSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 280); };
 $('#digest').onchange = e => { prefs.digestMinutes = Number(e.target.value); savePrefs(); };

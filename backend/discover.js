@@ -80,6 +80,8 @@ function parseHeader(json, sport) {
         date: ev.date || null,
         state: ev.status || ((ev.fullStatus || {}).type || {}).state || 'pre',
         summary: ev.summary || '',
+        // "Result" is what the line above says of every finished match.
+        outcome: (ev.fullStatus || {}).summary || '',
         teams,
       };
       }).filter(ev => ev.teams.length >= 2);
@@ -278,4 +280,4 @@ function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, e
   return { competitions, fixtures, leaguesForTeams, scanLeagues, directory, remember };
 }
 
-module.exports = { createDiscovery, parseHeader, matchRank };
+module.exports = { createDiscovery, parseHeader, matchRank, getJson };

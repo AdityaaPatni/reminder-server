@@ -43,6 +43,11 @@ function serve(routes = {}) {
       });
       return;
     }
+    // Asked for by every page that follows a team; most tests are not about it.
+    if (url.pathname === '/sports/my-teams') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{"teams":[]}');
+    }
     if (url.pathname.startsWith('/sports/')) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       return res.end('{"error":"not stubbed"}');

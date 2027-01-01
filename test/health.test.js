@@ -24,7 +24,17 @@ test('a server nobody follows anything on is idle, not broken', () => {
 test('a poll that has been tried and never succeeded is broken', () => {
   const svc = service();
   svc.__health.lastPollTryAt = Date.now();
+  svc.__health.lastPollError = 'soccer/eng.1: HTTP 503';
   assert.equal(svc.status().feedOk, false);
+  svc.__health.lastPollError = null;
+  svc.__health.lastPollTryAt = Date.now() - 60 * 1000;
+  assert.equal(svc.status().feedOk, false, 'nor one that never came back');
+});
+
+test('a server still on its first poll is waking up, not broken', () => {
+  const svc = service();
+  svc.__health.lastPollTryAt = Date.now() - 5 * 1000;
+  assert.equal(svc.status().feedOk, true);
 });
 
 test('a recent success is fine, a stale one is not', () => {

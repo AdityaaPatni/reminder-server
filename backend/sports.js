@@ -19,6 +19,7 @@
 const webpush = require('web-push');
 const detail = require('./sportsDetail');
 const { createDiscovery } = require('./discover');
+const { createTeams } = require('./teams.js');
 const { createDiag } = require('./diag');
 
 /* What is going wrong, as the app itself sees it. Module-scoped because the
@@ -1021,6 +1022,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                                // server does with ESPN's answers never depends
                                // on what ESPN is serving that afternoon.
                                discovery: suppliedDiscovery = null,
+                               teams: suppliedTeams = null,
                                leagueEvents: suppliedLeagueEvents = null }) {
   // Every route reads the scoreboard through this, so a test can put known
   // matches behind it and leave the network out of it.
@@ -1040,6 +1042,18 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     events: id => eventsIn(id, 60000),
     report: (sport, why) => (why ? diag.note('discovery', sport, why) : diag.clear('discovery', sport)),
   });
+
+  const teams = suppliedTeams || createTeams({
+    normalize: normalizeEvent, keepFew,
+    fixtures: sport => discovery.fixtures(sport),
+    labelFor,
+    known: (sport, id) => ((store.sportsDirectory || {})[sport] || {})[id],
+    learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
+  });
+  const teamKey = s => {
+    const m = /^(football|cricket):(\d{1,10})$/.exec(s);
+    return m && [m[1], m[2]];
+  };
 
   /* Silence is the failure mode nobody notices: a quiet afternoon and a
      broken server look identical from the outside. These are what tell them
@@ -1624,7 +1638,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     // looks the same from the poller and is not the same at all.
     if (health.nothingToPoll) return !(health.discoveryError && health.failedSweeps >= 3);
     const since = age(health.lastPollOkAt);
-    if (since === null) return false;                  // it has never worked
+    // Never worked yet. Half a minute into the first sweep that is a server
+    // just woken, not a broken one, and the phone that woke it was being told
+    // its scores were out of date every time.
+    if (since === null) return !health.lastPollError && !health.discoveryError && age(health.lastPollTryAt) < 45;
     return since <= cadenceSeconds() * 4 + 60;
   }
 
@@ -2065,6 +2082,21 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         feedOk: feedOk() && !stale,
         pushFailing: health.sendFailures >= 3,
       });
+    });
+
+    /* Your teams, each with its last match and its next: the row of badges
+       across the top. One that will not answer is left out, not waited for. */
+    app.get('/sports/my-teams', async (req, res) => {
+      const asked = [...new Set(String(req.query.ids || '').split(','))].map(teamKey).filter(Boolean).slice(0, 16);
+      const got = await Promise.all(asked.map(([sport, id]) => teams.get(sport, id)
+        .then(t => ({ ...t, last: t.last.slice(0, 1), next: t.next.slice(0, 1) })).catch(() => null)));
+      res.json({ teams: got.filter(Boolean) });
+    });
+    app.get('/sports/team', async (req, res) => {
+      const key = teamKey(String(req.query.id || ''));
+      if (!key) return res.status(400).json({ error: 'which team?' });
+      try { res.json(await teams.get(...key)); }
+      catch { res.status(502).json({ error: 'the fixtures could not be fetched' }); }
     });
 
     /**
