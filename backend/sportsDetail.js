@@ -209,6 +209,8 @@ function diffFootball(ev, state, scoreline, keyEvents) {
   if (!state || !state.seen) return { alerts: [], state: nextState, seeded: true };
 
   const alerts = [];
+  const sentOff = k => keyEvents.slice(0, keyEvents.indexOf(k) + 1)
+    .filter(x => x.teamName === k.teamName && classifyFootball(x.typeText) === 'red').length;
   for (const k of fresh) {
     const kind = classifyFootball(k.typeText);
     if (!kind) continue;
@@ -263,13 +265,15 @@ function diffFootball(ev, state, scoreline, keyEvents) {
         what: 'Red card',
         who: `${nameAndTeam(k.players[0], k.teamName) || 'player'}${when ? ' ' + when : ''}`,
         whoAlts: [`${nameAndTeam(shortName(k.players[0]), k.teamName) || 'player'}${when ? ' ' + when : ''}`],
+        // What it costs them, counting any that went before.
+        more: k.teamName ? [`${k.teamName} down to ${11 - sentOff(k)} players`] : [],
         line: scoreline,
         crest: crestByName(ev, k.teamName),
       });
     } else if (kind === 'yellow') {
       alerts.push({
         kind: 'yellow',
-        what: 'Booked',
+        what: 'Yellow card',
         who: `${nameAndTeam(k.players[0], k.teamName) || 'player'}${when ? ' ' + when : ''}`,
         whoAlts: [`${nameAndTeam(shortName(k.players[0]), k.teamName) || 'player'}${when ? ' ' + when : ''}`],
         line: scoreline,
@@ -329,6 +333,22 @@ function battingScore(ball) {
   if (inProgress(a) !== inProgress(b)) return inProgress(a) ? a : b;
   if (hasRuns(a) !== hasRuns(b)) return hasRuns(a) ? a : b;
   return a.length >= b.length ? a : b;
+}
+/** "12.6" is the end of the thirteenth over, which everybody else calls 13. */
+const oversSaid = o => {
+  const whole = Math.floor(Number(o) + 1e-6), balls = Math.round((Number(o) - whole) * 10);
+  return !(Number(o) > 0) ? '' : balls >= 6 ? String(whole + 1) : balls ? whole + '.' + balls : String(whole);
+};
+
+/** Where the innings stands after this ball: the score, the overs it took, and what is left to get. */
+function standingAt(b, score) {
+  const i = b.innings || {}, o = b.over || {};
+  const overs = oversSaid(o.overs);
+  if (!overs || !/\d/.test(score || '')) return undefined;
+  const target = Number(i.target) || 0;
+  return { score, overs, of: Number(o.limit) || 0, target, need: target ? Math.max(0, target - Number(i.runs || 0)) : 0,
+    balls: target && Number(i.ballLimit) ? Number(i.remainingBalls) || 0 : 0,
+    lead: Number(i.leadBy) || 0, trail: Number(i.trailBy) || 0 };
 }
 const parseRuns = s => {
   const m = String(s || '').match(/(\d+)/);
@@ -393,6 +413,7 @@ function diffCricket(ev, state, balls, pageCount) {
     const batting = (b.team || {}).displayName || (b.team || {}).abbreviation || '';
     const teamScore = battingScore(b);
     const line = teamScore ? `${batting} ${teamScore}`.trim() : '';
+    const at = standingAt(b, teamScore);
     const play = ((b.playType || {}).description || '').toLowerCase();
     const bat = b.batsman || {};
     const batName = (bat.athlete || {}).displayName || '';
@@ -401,7 +422,7 @@ function diffCricket(ev, state, balls, pageCount) {
 
     // Innings change
     if (b.periodText && st.period && b.periodText !== st.period && !seeding) {
-      alerts.push({ kind: 'innings', what: b.periodText, line, crest: crestById(ev, battingId) });
+      alerts.push({ kind: 'innings', what: b.periodText, line, at, crest: crestById(ev, battingId) });
     }
     if (b.periodText) st.period = b.periodText;
 
@@ -410,8 +431,8 @@ function diffCricket(ev, state, balls, pageCount) {
       alerts.push({
         kind: 'wicket',
         what: 'Wicket',
-        rows: [[batName, shortName(batName)].map(n =>
-          `${n || 'Batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim()),
+        rows: [[batName, shortName(batName)].flatMap(n => [` off ${bat.faced} ball${Number(bat.faced) === 1 ? '' : 's'}`, ` off ${bat.faced}`].map(off =>
+          `${n || 'Batter'} ${bat.totalRuns ?? ''}${bat.faced ? off : ''}`.trim())),
         ...(bowlName ? [['Bowler ' + bowlName, 'Bowler ' + shortName(bowlName)]] : [])],
         who: joinDot(
           `${batName || 'batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim(),
@@ -428,7 +449,7 @@ function diffCricket(ev, state, balls, pageCount) {
             out.trim(),
           ];
         })(),
-        line,
+        line, at,
         crest: crestById(ev, battingId),
       });
     }
@@ -447,7 +468,7 @@ function diffCricket(ev, state, balls, pageCount) {
           kind: 'batterMilestone',
           emoji,
           what: word,
-          rows: [[batName, shortName(batName)].map(n => `${n} ${after} off ${bat.faced || '?'}`),
+          rows: [[batName, shortName(batName)].flatMap(n => (bat.faced ? [`${n} ${after} off ${bat.faced} balls`, `${n} ${after} off ${bat.faced}`] : [`${n} ${after}`])),
             ...(bat.fours || bat.sixes ? [[[[bat.fours, 'four'], [bat.sixes, 'six']].filter(([n]) => Number(n))
               .map(([n, w]) => `${n} ${w}${Number(n) === 1 ? '' : w === 'six' ? 'es' : 's'}`).join(', ')]] : [])],
           who: `${batName} ${after} off ${bat.faced || '?'}` +
@@ -457,7 +478,7 @@ function diffCricket(ev, state, balls, pageCount) {
               (bat.fours || bat.sixes ? ` (${bat.fours || 0}\u00d74, ${bat.sixes || 0}\u00d76)` : ''),
             `${shortName(batName)} ${after} off ${bat.faced || '?'}`,
           ],
-          line,
+          line, at,
           crest: crestById(ev, battingId),
         });
       }
@@ -471,7 +492,7 @@ function diffCricket(ev, state, balls, pageCount) {
       const mark = before === undefined ? null : crossed(TEAM_MARKS, Number(before), runs);
       st.teams[key] = runs;
       if (!seeding && mark) {
-        alerts.push({ kind: 'teamMilestone', what: `${mark} up`, line, crest: crestById(ev, battingId) });
+        alerts.push({ kind: 'teamMilestone', what: `${mark} up`, label: `${mark} reached`, line, at, crest: crestById(ev, battingId) });
       }
     }
 
@@ -487,9 +508,9 @@ function diffCricket(ev, state, balls, pageCount) {
           kind: 'bowlerMilestone',
           what: `${mark} wickets`,
           label: `${mark}-wicket haul`,
-          who: `${bowlName} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`,
-          whoAlts: [`${shortName(bowlName)} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`],
-          line,
+          who: `${bowlName} ${after}/${bowl.conceded ?? '?'} in ${oversSaid(bowl.overs) || '?'} overs`,
+          whoAlts: [bowlName, shortName(bowlName)].map(n => `${n} ${after}/${bowl.conceded ?? '?'} in ${oversSaid(bowl.overs) || '?'} ov`),
+          line, at,
           crest: crestOfOther(ev, battingId),
         });
       }
@@ -503,7 +524,7 @@ function diffCricket(ev, state, balls, pageCount) {
         what: play === 'six' ? 'Six' : 'Four',
         who: joinDot(batName, b.shortText || ''),
         whoAlts: [joinDot(shortName(batName), b.shortText || ''), shortName(batName)],
-        line,
+        line, at,
         crest: crestById(ev, battingId),
       });
     }
@@ -1108,7 +1129,7 @@ function crestByName(ev, name) {
 module.exports = {
   howOut, bestOf,
   footballKeyEvents, keyEventsFrom, footballCommentary, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
-  cricketBalls, diffCricket,
+  cricketBalls, diffCricket, oversSaid,
   matchSummary, footballLineups, footballTeamStats, footballForm, footballChances, footballScorers, cricketScorecard, standings,
   oversToDecimal, cricketAllBalls, cardFromBalls,
   crestOf, crestByName, crestById, crestOfOther,

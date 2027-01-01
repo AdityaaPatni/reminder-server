@@ -116,6 +116,17 @@ test('a calendar has its own address, opens nothing else, and half of one is nev
   });
 });
 
+test('the address of a calendar outlives the subscription, for the phone that comes back', async () => {
+  const store = { sportsSubs: { me: { prefs: noPrefs(), calendar: 'k'.repeat(24) }, other: { prefs: noPrefs() } } };
+  await serving({ store, teams: { get: async () => ({ events: [] }) } }, async ask => {
+    await ask('/sports/unsubscribe', { userId: 'me' });
+    await ask('/sports/unsubscribe', { userId: 'other' });
+    assert.deepEqual([store.sportsSubs, store.sportsCalendars], [{}, { me: 'k'.repeat(24) }]);
+    await ask('/sports/subscribe', { userId: 'me', subscription: { endpoint: 'https://push.example/x', keys: {} }, prefs: noPrefs() });
+    assert.equal((await (await ask('/sports/calendar', { userId: 'me' })).json()).path, '/sports/calendar/' + 'k'.repeat(24) + '.ics');
+  });
+});
+
 /* -- twenty overs a side -- */
 test('a Twenty20 season is points from results, what is left, and who is strong, and no final counts', async () => {
   const ids = ['1', '2', '3', '4', '5', '6'];

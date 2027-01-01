@@ -25,8 +25,11 @@ test('only durable things are carried, not caches', () => {
   // sportsDiag and sportsWatch are what has been going wrong and who has been
   // told. A deploy is when that record is most wanted, and forgetting who was
   // told would repeat the news. resilience.test.js checks they change rarely.
+  //
+  // sportsCalendars is the address a phone's calendar asks. Lost, the calendar
+  // on that phone never updates again and nothing says why.
   assert.deepEqual([...remote.DURABLE].sort(),
-    ['reminders', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
+    ['reminders', 'sportsCalendars', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
 });
 
 test('a copy from off-box is merged into the live store in place', () => {

@@ -95,7 +95,7 @@ test('no line under the title repeats the teams or the score', () => {
   // and the minute leads the line the way a scoreboard writes it. The first
   // line needs no label: the title has said what happened.
   assert.equal(lines[0], '67′ Bukayo Saka (Arsenal)');
-  assert.equal(lines[1], '69′ Booked · Moisés Caicedo (Chelsea)');
+  assert.equal(lines[1], '69′ Yellow card · M Caicedo (Chelsea)');
 });
 
 test('the loudest moment of a cycle leads, the rest follow in order', () => {
@@ -110,7 +110,8 @@ test('the loudest moment of a cycle leads, the rest follow in order', () => {
 
   // The side drops out of the sub line: it is the one line long enough to
   // wrap, and the two names are already in the title's scoreline.
-  assert.equal(lines[1], "60′ Substitution · Havertz on for Jesus");
+  assert.equal(lines[1], 'Arsenal down to 10 players');
+  assert.equal(lines[2], "60′ Substitution · Havertz on for Jesus");
 });
 
 test('a body never runs past four lines, whatever the minute brings', () => {

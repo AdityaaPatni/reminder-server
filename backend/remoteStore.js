@@ -30,7 +30,7 @@
 // sportsDiag is the fault list and sportsWatch is who has been told about an
 // outage. Both are written sparingly by sports.js: whatever is named here is
 // uploaded each time it changes, so neither may change on every poll.
-const DURABLE = ['subs', 'reminders', 'sportsSubs', 'sportsLabels',
+const DURABLE = ['subs', 'reminders', 'sportsSubs', 'sportsCalendars', 'sportsLabels',
   'sportsDiag', 'sportsWatch'];
 
 const URL_ENV = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');

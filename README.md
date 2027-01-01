@@ -149,12 +149,13 @@ who they are playing, or the competition
 | Line-ups, about an hour before | `Line-ups out · Arsenal v Chelsea` | *Arsenal 4-3-3* / *Chelsea 4-2-3-1* |
 | 15 minutes before | `In 15 min · Arsenal v Chelsea` | *Premier League · London* |
 | Kick-off | `Kick-off · Arsenal v Chelsea` | *Premier League* |
-| Goal | `Goal · Arsenal 2–1 Chelsea` | *67′ Bukayo Saka (Arsenal)* / *Assist Declan Rice* |
+| Goal | `Goal · Arsenal 2–1 Chelsea` | *67′ Bukayo Saka (Arsenal)* / *Assist Declan Rice* / in a tie over two legs, *Arsenal lead 3–2 on aggregate* |
 | Penalty, own goal | `Penalty goal · …`, `Own goal · …` | *80′ Martin Ødegaard (Arsenal)* |
-| Red card | `Red card · Arsenal 2–1 Chelsea` | *62′ Gabriel Magalhães (Arsenal)* |
+| Red card | `Red card · Arsenal 2–1 Chelsea` | *62′ Gabriel Magalhães (Arsenal)* / *Arsenal down to 10 players* |
+| Half-time | `Half-time · Arsenal 2–1 Chelsea` | *Saka 9′, 31′ · Palmer 33′* |
 | Substitution | `Substitution · Arsenal 2–1 Chelsea` | *67′ Kai Havertz on* / *Gabriel Jesus off* |
 | Full time | `Full time · Arsenal 2–1 Chelsea` | *Arsenal win 4–3 on aggregate* / *Saka 9′, 67′ · Palmer 33′* |
-| Yellow card | `Booked · …` | off by default, there are a lot of them |
+| Yellow card | `Yellow card · …` | off by default, there are a lot of them |
 
 An own goal is the one case where the player gets no team in brackets: ESPN files
 it under the side that *gained* by it, so naming that side after the player would
@@ -163,14 +164,22 @@ and scorers are listed only when they add up to the score.
 
 **Cricket**
 
+Every alert while a match is on says how many runs in how many overs, and in a chase how
+many are needed from how many balls. Those two rows are kept whatever else happened. They come
+from the ball that made the alert, so they always match the score in the title. With no ball to
+read they come off the scoreboard, and only when it agrees with the title. In a Test it is *Lead by 120 runs*,
+*Trail by 41 runs* or *120 needed to win*.
+
 | Moment | Title | Underneath |
 |---|---|---|
 | Toss | `Toss · India v Sri Lanka` | *India won and bat first* |
-| Wicket | `Wicket · Sri Lanka 93/4` | *Pavan Rathnayake 8 (7)* / *Bowler Nitish Kumar Reddy* / *v India · 12.3 overs* |
-| Batter 50 / 100 / 150 … | `Fifty · Sri Lanka 93/4` | *Pavan Rathnayake 52 off 34* / *5 fours, 2 sixes* |
-| Bowling haul (3/5/7/10) | `5-wicket haul · Sri Lanka 93/4` | *Nitish Kumar Reddy 5/18 in 3.3 ov* |
-| Tight finish | `Tight finish · Sri Lanka 174/6` | *18 needed from 9 balls* |
-| Result | `India won by 30 runs` | *India 191/8 · Sri Lanka 161/7* / *India win the series 3–0* / *Player of the match: Arshdeep Singh* |
+| Wicket | `Wicket · Sri Lanka 93/4` | *Pavan Rathnayake 8 off 7 balls* / *Bowler Nitish Kumar Reddy* / *93/4 in 12.3 of 20 overs* / *99 needed from 45 balls*, or *v India* |
+| Batter 50 / 100 / 150 … | `Fifty · Sri Lanka 93/4` | *Pavan Rathnayake 52 off 34 balls* / *5 fours, 2 sixes* / the same two rows |
+| Bowling haul (3/5/7/10) | `5-wicket haul · Sri Lanka 93/4` | *Nitish Kumar Reddy 5/18 in 3.3 overs* / the same two rows |
+| Team 50 / 100 / 150 … | `150 reached · Sri Lanka 151/5` | the same two rows / *v India* |
+| The chase begins | `2nd innings · Sri Lanka 4/0` | *Target 192 from 20 overs* / the same two rows |
+| Tight finish | `Tight finish · Sri Lanka 174/6` | *18 needed from 9 balls* / *174/6 in 18.3 of 20 overs* |
+| Result | `India won by 30 runs` | *India 191/8 in 20 overs* / *Sri Lanka 161/7 in 20 overs* / *India win the series 3–0* / *Player of the match: Arshdeep Singh* |
 | Fours & sixes | | off by default, a T20 would buzz 30 times |
 
 A cricket title shows the side that is batting, because that is the score that just
@@ -484,18 +493,22 @@ with the page.
 
 ### The icon
 
-Two rounded bars on a near-black ground, white over accent blue, sharing a left edge so
-they read as one score against another. It is drawn rather than photographed, which is
-why the whole set is 19 KB instead of 460 KB.
+The word SCORES on two lines, near-black on the app's lime, in the same Archivo bold and the
+same tight spacing as the heading of the page. The launch screens in `frontend/launch/` are the
+same word in lime on the page's own background, one for each size of iPhone; a phone fetches
+only its own.
 
 It is deliberately full-bleed, with no corner radius in the artwork: iOS masks the tile
 with its own superellipse and no inset, so rounding drawn into the PNG gets masked
 twice and leaves a pale halo at the corners. The Android maskable copy is the same mark
 at 80%, so a launcher that crops to a circle does not clip it.
 
-**iOS snapshots the icon when the app is added and never refreshes it.** A new icon
-only appears after deleting the app and adding it again — which clears localStorage, so
-copy the setup code from Alerts first (see **Move to a new install** above).
+**iOS snapshots the icon when the app is added and never refreshes it.** A new icon only
+appears by adding the app again. The two can sit side by side, so nothing is at risk: add the
+new one from Safari, **Copy my setup** in the old one, **Paste my setup** in the new one, then
+delete the old. The setup code carries the names of your teams as well as their numbers, since
+a team between seasons is in no fixture that could say what it is called, and the calendar
+keeps its address, which the server remembers for the id.
 
 ### How "real time" works
 

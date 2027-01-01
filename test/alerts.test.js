@@ -40,7 +40,7 @@ test('a tight finish is one in the balance, not one already settled', () => {
   const ev = T20('174/6 (18.3/20 ov, target 192)', { leagueLabel: 'Sri Lanka tour of India 2026/27' });
   const prev = snapshotOf(T20('160/6 (15.0/20 ov, target 192)'));
   const alerts = diffEvent(prev, ev, true);
-  assert.deepEqual(said(ev, alerts), ['Tight finish · Sri Lanka 174/6', '18 needed from 9 balls', 'v India · 18.3 overs']);
+  assert.deepEqual(said(ev, alerts), ['Tight finish · Sri Lanka 174/6', '18 needed from 9 balls', '174/6 in 18.3 of 20 overs', 'v India']);
   assert.deepEqual(diffEvent(snapshotOf(ev, prev), ev, true), []);
 });
 
@@ -50,12 +50,12 @@ test('the overs are said only when they belong to the score above them', () => {
 });
 
 test('a cricket result is its own headline, with the series under it', () => {
-  const ev = T20('161/7', { state: 'post', summary: 'India won by 30 runs' });
+  const ev = T20('161/7 (20 ov, target 192)', { state: 'post', summary: 'India won by 30 runs' });
   assert.deepEqual(said(ev, [{ kind: 'final', what: 'Match over', who: ev.summary, extra: ['India win the series 3–0', 'Player of the match: Arshdeep Singh'] }]),
-    ['India won by 30 runs', 'India 191/8 · Sri Lanka 161/7', 'India win the series 3–0', 'Player of the match: Arshdeep Singh', 'Test series']);
+    ['India won by 30 runs', 'India 191/8 in 20 overs', 'Sri Lanka 161/7 in 20 overs', 'India win the series 3–0', 'Player of the match: Arshdeep Singh']);
   const w = cricket({ state: 'post', teams: [side('a', 'South Africa Women', '224 (41 ov, target 379)'), side('b', 'India Women', '378/5 (50 ov)')] });
   assert.deepEqual(said(w, [{ kind: 'final', what: 'Match over', who: 'IND Women won by 5 wkts (15b rem)' }]).slice(0, 3),
-    ['India Women won by 5 wickets', 'South Africa Women 224 (41 overs)', 'India Women 378/5 (50 overs)']);
+    ['India Women won by 5 wickets', 'India Women 378/5 in 50 overs', 'South Africa Women 224 in 41 overs']);
 });
 
 test('the series is counted with the result that has just come in', () => {
@@ -182,4 +182,59 @@ test('full time says how your prediction did, and still fits', async t => {
   const said = r.pushed.find(p => /^Full time/.test(p.title)).body.split('\n');
   assert.equal(said.at(-1), 'You said 1\u20130: exactly right, 3 points');
   assert.ok(said.length <= 4);
+});
+
+/* -- the runs, the overs, and what is left to get -- */
+
+const detail = require('../backend/sportsDetail.js');
+const ball = (sequence, over = {}) => ({ sequence, period: 2, periodText: '2nd innings', team: { id: '8', displayName: 'Sri Lanka' }, homeScore: '0', awayScore: '142/4',
+  playType: { description: 'no run' }, batsman: {}, bowler: {}, innings: { runs: 142, target: 180, ballLimit: 120, remainingBalls: 22, leadBy: 0, trailBy: 0 }, over: { overs: 16.2, limit: 20 }, ...over });
+const out = { playType: { description: 'out' }, batsman: { athlete: { id: '1', displayName: 'Pavan Rathnayake' }, totalRuns: 8, faced: 7 }, bowler: { athlete: { id: '2', displayName: 'Nitish Kumar Reddy' } } };
+const afterBall = (b, ev = T20('1/0 (0.1/20 ov, target 180)'), from = {}) => said(ev, detail.diffCricket(ev, detail.diffCricket(ev, null, [ball(1, from)], 1).state, [ball(2, b)], 1).alerts);
+
+test('a wicket in a chase says the runs, the overs, and what is needed from how many balls', () => {
+  assert.deepEqual(afterBall(out), ['Wicket · Sri Lanka 142/4', 'Pavan Rathnayake 8 off 7 balls', 'Bowler Nitish Kumar Reddy', '142/4 in 16.2 of 20 overs', '38 needed from 22 balls']);
+  assert.deepEqual(afterBall({ ...out, innings: { runs: 142 }, over: { overs: 15.6, limit: 20 } }).slice(3), ['142/4 in 16 of 20 overs', 'v India · Test series'], 'nothing to chase, and a finished over is whole');
+  assert.deepEqual(afterBall({ ...out, awayScore: '112/10', innings: { runs: 112, target: 180, ballLimit: 120, remainingBalls: 20 }, over: { overs: 16.4, limit: 20 } }).slice(3),
+    ['All out for 112 in 16.4 overs', 'v India · Test series'], 'nobody is left to get them');
+});
+
+test('a Test says the lead, the deficit, or what is left to win', () => {
+  const of = (more, overs = 45) => afterBall({ ...out, innings: { runs: 142, ballLimit: 0, remainingBalls: 0, ...more }, over: { overs, limit: 0 } }).slice(3);
+  assert.deepEqual(of({ trailBy: 41 }), ['142/4 in 45 overs', 'Trail by 41 runs']);
+  assert.deepEqual(of({ leadBy: 1 }), ['142/4 in 45 overs', 'Lead by 1 run']);
+  assert.deepEqual(of({ target: 180 }), ['142/4 in 45 overs', '38 needed to win']);
+});
+
+test('a chase begins with its target, and never with a side cut to initials', () => {
+  const ev = T20('1/0 (0.1/20 ov, target 165)'); ev.teams[1].name = 'Melbourne Renegades'; ev.teams[1].short = 'MR';
+  const first = { team: { id: '8', displayName: 'Melbourne Renegades' }, awayScore: '2/0', innings: { runs: 2, target: 165, ballLimit: 120, remainingBalls: 119 }, over: { overs: 0.1, limit: 20 } };
+  assert.deepEqual(afterBall(first, ev, { period: 1, periodText: '1st innings' }),
+    ['Melbourne Renegades 2/0', '2nd innings · Target 165 from 20 overs', '2/0 in 0.1 of 20 overs', '163 needed from 119 balls', 'v India · Test series']);
+});
+
+test('the board says the overs of both sides, and the sweep can do without the balls', () => {
+  const c = (id, name, score, ls) => ({ id, score, team: { id, displayName: name, shortDisplayName: name, abbreviation: name.slice(0, 3) }, linescores: ls });
+  const ev = sports.normalizeEvent('cricket/8044', { id: '9', competitions: [{ status: { type: { state: 'in' } }, competitors: [
+    c('1', 'Heat', '106/1 (13/20 ov, target 156)', [{ isBatting: false, overs: 20, runs: 0 }, { isBatting: true, overs: 13, runs: 106 }]),
+    c('2', 'Hurricanes', '155/7', [{ isBatting: true, overs: 20, runs: 155 }, { isBatting: false, overs: 13, runs: 0 }])] }] });
+  assert.deepEqual(ev.teams.map(t => t.overs), ['13', '20']);
+  assert.deepEqual(said(ev, [{ kind: 'wicket', what: 'Wicket', line: 'Heat 106/1' }]).slice(1, 3), ['106/1 in 13 of 20 overs', '50 needed from 42 balls']);
+  assert.equal(sports.brief(ev), 'HEA 106/1, need 50 from 42 balls'.replace('HEA', ev.teams[0].abbr));
+});
+
+test('a goal in a second leg says how the tie stands, and half-time who scored', async () => {
+  const ev = football({ league: 'soccer/uefa.champions' });
+  const first = { id: '300', date: '2026-02-10', statusType: { state: 'post' }, competitors: [{ homeAway: 'home', score: '2', team: { id: '363', displayName: 'Chelsea' } }, { homeAway: 'away', score: '1', team: { id: '359', displayName: 'Arsenal' } }] };
+  const summary = leg => ({ header: { competitions: [{ series: [{ totalCompetitions: 2, leg, title: 'Semi-final', events: [{ id: '300' }, { id: '401' }] }] }] }, seasonseries: [{ events: [first] }] });
+  const svc = leg => sports.createSportsService({ store: { sportsSubs: {} }, persist() {}, summaryOf: async () => summary(leg) });
+  const goal = { kind: 'goal', what: 'Goal', who: 'Saka', line: 'Arsenal 3–0 Chelsea' };
+  await svc(2).footballMore(ev, [goal]);
+  assert.deepEqual(goal.more, ['Arsenal lead 4–2 on aggregate'], 'from the score in the alert, which the board has not reached');
+  const other = { ...goal, more: undefined };
+  await svc(1).footballMore(ev, [other]);
+  assert.equal(other.more, undefined, 'a first leg has no total yet');
+  let asked = 0;
+  await sports.createSportsService({ store: { sportsSubs: {} }, persist() {}, summaryOf: async () => { asked++; return summary(2); } }).footballMore(football(), [{ ...goal }]);
+  assert.equal(asked, 0, 'a league match has no second leg to ask about');
 });

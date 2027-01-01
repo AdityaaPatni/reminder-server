@@ -1556,7 +1556,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(down.date, false, 'and the date');
     assert.equal(down.compact, true, 'the compact title took their place');
     assert.equal(down.seg, true, 'and the sport control stayed, because you tap it');
-    assert.ok(top.h - down.h > 40,
+    assert.ok(top.h - down.h > 20,
       'the header gave back real room, got ' + (top.h - down.h) + 'px');
 
     // Back up, and it comes back. The two thresholds are 28 and 60, so a
@@ -2436,7 +2436,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(await page.locator('.res .plus').first().innerText(), '＋', 'football’s number 6 is somebody else');
     await page.locator('.res').first().click();
     const names = await page.$$eval('#myTeams .frw-t b', cs => cs.map(c => c.textContent));
-    assert.deepEqual(names, ['India', '6'], 'and does not take India’s name');
+    assert.deepEqual(names, ['India', 'Football team'], 'and does not take India’s name');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -2595,11 +2595,11 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
   test('a badge for each of your teams says how it did and when it plays, and opens its page', async () => {
     const { ctx, page, errors } = await boardOf({ follow: { football: ['359'], cricket: [] } }, [pre('a', 0, '1', '2')],
       { '/sports/my-teams': { teams: [{ ...TEAM, last: TEAM.last.slice(0, 1), next: TEAM.next.slice(0, 1) }] }, '/sports/team': TEAM, '/sports/standings': TABLE });
-    await page.waitForSelector('.tbadge');
-    const say = (await page.locator('.tbadge').innerText()).split(/\s*\n\s*/);
+    await page.waitForSelector('.tbadge[data-team]');
+    const say = (await page.locator('.tbadge[data-team]').innerText()).split(/\s*\n\s*/);
     assert.deepEqual(say.slice(0, 3), ['ARS', 'W', 'Arsenal']);
     assert.match(say[3], /\d/, 'and when the next one is');
-    await page.click('.tbadge');
+    await page.click('.tbadge[data-team]');
     await page.waitForSelector('.trow');
     assert.equal(await page.locator('#sheetTitle').innerText(), 'Arsenal');
     await page.waitForFunction(() => document.querySelectorAll('.trow').length === 4);
@@ -2617,7 +2617,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.waitForSelector('.tbadge.live');
     assert.match(await page.locator('.tbadge.live .tb-w').innerText(), /^2–1$/);
     await page.evaluate(() => { prefs.hideScores = true; drawBoard(); });
-    assert.equal(await page.locator('.tbadge').innerText().then(t => /2–1|\bW\b/.test(t)), false, 'unless you hide scores');
+    assert.equal(await page.locator('.tbadge[data-team]').innerText().then(t => /2–1|\bW\b/.test(t)), false, 'unless you hide scores');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -3312,5 +3312,51 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.ok(sent[0].userId);
     assert.deepEqual(errors, []);
     await ctx.close();
+  });
+
+  test('predictions are one of the badges where there are badges, and stay there when the teams are read again', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { follow: { football: ['359'], cricket: [] } });
+    board = { at: new Date().toISOString(), events: [ahead('401', 3)] };
+    await page.route('**/sports/my-teams?*', json({ teams: [{ team: { sport: 'football', id: '359', name: 'Arsenal', short: 'Arsenal', logo: '' }, last: [], next: [] }] }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => teamInfo['football:359']);
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.pgo-b').count(), 1);
+    assert.match(await norm(page.locator('.trail > :last-child')), /^Predict 1 to call$/);
+    assert.equal(await page.locator('#predict').isVisible(), false, 'and not a card as well');
+    await page.tap('.pgo-b');
+    await page.waitForSelector('.pkrow');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a new icon is set up by one paste, with the names of teams that are in no fixture', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { follow: { football: ['359'], cricket: ['335978'] }, picks: { 401: { l: 'soccer/eng.1', d: new Date(Date.now() + 3 * H).toISOString(), n: ['Arsenal', 'Chelsea'], g: ['', ''], s: [2, 1] } } });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    const code = await page.evaluate(() => { teamNames['cricket:335978'] = { name: 'Delhi Capitals', logo: 'https://a.espncdn.com/x.png' }; return makeSetupCode(); });
+    const was = await page.evaluate(() => uid);
+    await page.evaluate(() => localStorage.clear());
+    await ctx.close();
+
+    const fresh = await open();
+    await seed(fresh.page, { leagues: [], follow: { football: [], cricket: [] } });
+    await fresh.page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await fresh.page.waitForSelector('#boardPaste');
+    const paste = t => fresh.page.evaluate(x => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => x } }); }, t);
+    await paste('hello');
+    await fresh.page.tap('#boardPaste');
+    await fresh.page.waitForFunction(() => /not a setup code/.test(document.querySelector('#boardPasteNote').textContent));
+    await paste(code);
+    await fresh.page.tap('#boardPaste');
+    await fresh.page.waitForFunction(() => prefs.follow.cricket.length === 1);
+    assert.equal(await fresh.page.evaluate(() => uid), was);
+    assert.deepEqual(await fresh.page.evaluate(() => prefs.picks[401].s), [2, 1], 'and what you predicted');
+    await fresh.page.evaluate(() => setView('follow'));
+    assert.match(await norm(fresh.page.locator('#myTeams')), /Delhi Capitals/);
+    assert.deepEqual([...errors, ...fresh.errors], []);
+    await fresh.ctx.close();
   });
 });

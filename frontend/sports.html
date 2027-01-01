@@ -20,6 +20,18 @@ try {
 <link rel="manifest" href="sports-manifest.json">
 <link rel="apple-touch-icon" href="scores-180.png">
 <link rel="icon" href="scores-192.png">
+<!-- What an iPhone shows between the tap on the icon and the first paint. One each, and it only ever fetches its own. -->
+<link rel="apple-touch-startup-image" href="launch/750x1334.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/828x1792.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1125x2436.png" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1170x2532.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1179x2556.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1206x2622.png" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1242x2688.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1260x2736.png" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1284x2778.png" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1290x2796.png" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="launch/1320x2868.png" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <style>
 @font-face{font-family:'Archivo';font-style:normal;font-weight:100 900;font-display:swap;
   src:url('/fonts/archivo-var.woff2') format('woff2')}
@@ -141,7 +153,7 @@ img{display:block}
   transition:max-height .32s cubic-bezier(.32,.72,0,1),opacity .2s,transform .32s cubic-bezier(.32,.72,0,1),margin .32s}
 .hello{font-size:calc(10px * var(--ts));line-height:1.4;font-weight:700;color:var(--accent);
   letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px;max-height:60px}
-.htop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-height:34px}
+.htop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:34px;margin-bottom:12px;transition:margin .32s}
 /* 1.08 is tighter than the font's own line box, which never showed while the
    title could overflow. Folding it needs the overflow clipped, and then the
    tops of the capitals were the part being clipped. */
@@ -150,7 +162,7 @@ h1{font-family:var(--font-d);font-size:calc(30px * var(--ts));line-height:1.1;le
 /* Folding it needs the overflow clipped, and clipping it meant that at the
    largest text size "Live updates off" lost its tail instead of running on
    to a second line, which it has the room for. */
-.hsub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 12px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px;max-height:140px}
+.hsub{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px 8px;font-size:calc(13px * var(--ts));color:var(--label-2);min-height:18px;max-height:140px}
 header.shrunk .hello,header.shrunk h1,header.shrunk .hsub{
   max-height:0;opacity:0;transform:translateY(-6px);margin-top:0;margin-bottom:0;min-height:0}
 /* Sits over the row the refresh button is on, which is 34 tall whether or not
@@ -161,8 +173,9 @@ header.shrunk .hello,header.shrunk h1,header.shrunk .hsub{
 .hbar span{font-size:calc(17px * var(--ts));font-weight:600;letter-spacing:-.01em;
   max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header.shrunk .hbar{opacity:1;visibility:visible}
+header.shrunk .htop{margin-bottom:4px}
 .dotsep{width:3px;height:3px;border-radius:50%;background:var(--label-3);flex:0 0 auto}
-.hbtns{display:flex;gap:8px;padding-bottom:4px}
+.hbtns{display:flex;align-items:center;gap:12px;margin-left:auto}
 .iconbtn{position:relative;width:34px;height:34px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--accent);transition:transform .15s,background .15s}
 /* A 34px circle is the right size to look at and the wrong size to hit. Apple
    asks for 44pt; this gives the finger 44 without growing the artwork. */
@@ -379,6 +392,7 @@ button.card-h:active .lg{opacity:.55}
 .tb-c{position:relative;display:grid;place-items:center;width:56px;height:56px;margin:0 auto 6px;
   border-radius:50%;background:var(--surface);box-shadow:var(--shadow)}
 .tb-c .logo,.tb-c .logo-ph{width:34px;height:34px;flex:0 0 34px}
+.pgo-b .tb-c{color:var(--accent);background:none;box-shadow:inset 0 0 0 1.5px var(--sep)}
 .tbadge.live .tb-c{box-shadow:0 0 0 2px var(--live)}
 /* On a plate of its own: the letter's tint is see-through, and it sits half
    over a crest. */
@@ -930,7 +944,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 /* Above the header, which is z-index 30 and blurred: below it the spinner
    was drawn behind the title and the pull looked like it did nothing. */
 #ptr{position:fixed;top:var(--top);left:calc(50% - 15px);width:30px;height:30px;border-radius:50%;
-  background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--label-2);
+  background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--accent);
   z-index:40;opacity:0;pointer-events:none;transform:translateY(-44px)}
 #ptr.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -1199,12 +1213,12 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
     <div class="htop">
       <h1 id="title">Scores</h1>
       <div class="hbtns">
+        <div class="hsub" id="hsub"></div>
         <button class="iconbtn" id="refreshBtn" aria-label="Refresh now">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V2.5a.5.5 0 0 0-.82-.38l-3.6 3a.5.5 0 0 0 0 .76l3.6 3A.5.5 0 0 0 12 8.5V7a5 5 0 1 1-4.9 6 1 1 0 1 0-1.96.4A7 7 0 1 0 12 5Z"/></svg>
         </button>
       </div>
     </div>
-    <div class="hsub" id="hsub"></div>
     <div class="seg" id="sportSeg" role="tablist" aria-label="Sport" hidden><span class="thumb" id="segThumb"></span></div>
   </header>
 
@@ -1358,9 +1372,13 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <p class="note" id="widgetNote" style="margin-top:8px"></p>
       </div></details>
 
-      <details class="fold"><summary><h2>Move to a new phone</h2><span class="at"></span></summary><div class="in">
-        <p class="sub">Deleting the Home Screen icon wipes this app's storage with it. Copy this
-          first and your teams, tournaments, switches and quiet hours come back on the other side.</p>
+      <details class="fold"><summary><h2>Move to a new icon or phone</h2><span class="at"></span></summary><div class="in">
+        <ol class="steps">
+          <li>In <b>Safari</b>, open <b id="moveHost"></b>, tap Share, then <b>Add to Home Screen</b>.</li>
+          <li>Come back here and tap <b>Copy my setup</b>.</li>
+          <li>Open the new icon, tap <b>Paste my setup</b>, then <b>Turn on live updates</b>.</li>
+          <li>Only now delete the old icon.</li>
+        </ol>
         <textarea id="setupCode" class="code" rows="3" readonly spellcheck="false" aria-label="Your setup code"></textarea>
         <div class="btnrow" style="margin-top:8px">
           <button class="btn" id="copySetup">Copy my setup</button>
@@ -1715,7 +1733,7 @@ function syncHeaderSub() {
   // A board from this morning is not "1 live". Until a fresh one lands the
   // header says how old this one is, or that a new one is on its way.
   const age = Date.now() - (boardGot || Date.parse(boardAt || '') || Date.now());
-  const today = new Date(dayAt || Date.now()).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(dayAt && new Date(dayAt).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+  const today = new Date(dayAt || Date.now()).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(dayAt && new Date(dayAt).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
   let right = '';
   if (dayAt) { const got = dayKept.get(dayAt) || {}, n = got.events && got.events.filter(e => sportFilter === 'all' || e.sport === sportFilter).length; right = got.events ? n + (n === 1 ? ' match' : ' matches') : got.error ? '' : 'Loading\u2026'; }
   else if (offline) right = '<span style="color:var(--warn)">Offline · last update ' + esc(timeOf(boardAt)) + '</span>';
@@ -1723,7 +1741,8 @@ function syncHeaderSub() {
     ? '<span style="color:var(--warn)">Last update ' + esc(timeOf(boardAt)) + '</span>' : 'Updating\u2026';
   else if (live) right = '<span style="color:var(--live);font-weight:600">' + live + ' live</span>';
   else if (boardAt) right = 'Updated ' + esc(timeOf(boardAt));
-  h.innerHTML = esc(today) + (right ? '<span class="dotsep"></span>' + right : '');
+  // Today is lit in the row of days just below; another day is named.
+  h.innerHTML = dayAt || !right ? esc(today) + (right ? '<span class="dotsep"></span>' + right : '') : '<span>' + right + '</span>';
 }
 const timeOf = d => d ? new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
 
@@ -2332,8 +2351,10 @@ function drawBoard() {
   if (followsNothing()) {
     host.innerHTML = '<div class="empty"><b>Nothing followed yet</b>' +
       '<p>Pick a team or a tournament and its matches appear here.</p>' +
-      '<button class="btn" id="boardGoFollow">Choose what to follow</button></div>';
+      '<button class="btn" id="boardGoFollow">Choose what to follow</button>' +
+      '<p class="note" id="boardPasteNote" aria-live="polite" style="margin:20px 0 8px">Had this app before?</p><button class="btn sec" id="boardPaste">Paste my setup</button></div>';
     $('#boardGoFollow').onclick = () => setView('follow');
+    $('#boardPaste').onclick = pasteSetup;
     return;
   }
   const pc = pushCard();
@@ -2494,7 +2515,9 @@ function drawDays() {
   cal.appendChild(input);
   host.replaceChildren(rail, cal);
   const on = rail.querySelector('[aria-pressed="true"]');
-  rail.scrollLeft = on.offsetLeft - rail.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2;
+  // Two days back at the edge, whole: half a date is no use to anybody.
+  const edge = rail.children[Math.max(0, [...rail.children].indexOf(on) - 2)];
+  rail.scrollLeft = edge.offsetLeft - rail.offsetLeft - parseFloat(getComputedStyle(rail).paddingLeft);
 }
 function pickDay(t) {
   dayAt = t === midnight(Date.now()) ? 0 : t;
@@ -2818,12 +2841,25 @@ function pickTally() {
 }
 const toPick = () => events.filter(e => canPick(e) && Date.parse(e.date) < Date.now() + 7 * DAY && (sportFilter === 'all' || picksOpen || e.sport === sportFilter))
   .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+const TARGET = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>';
 function drawPredict() {
   const host = $('#predict'), open = toPick().filter(e => !pickOf(e)), soon = open.filter(e => Date.parse(e.date) < Date.now() + DAY).length, t = pickTally(), any = Object.keys(prefs.picks || {}).length;
   host.hidden = !open.length && !any;
-  if (host.hidden) { host.innerHTML = ''; return; }
+  if (host.hidden) { $$('.pgo-b').forEach(x => x.remove()); host.innerHTML = ''; return; }
   const waiting = Object.values(prefs.picks || {}).filter(p => p.r === undefined).length;
   const say = !any ? 'Call the scores and take on the bookmakers' : [t.done ? t.points + (t.points === 1 ? ' point' : ' points') : '', waiting ? waiting + ' waiting' : '', soon ? soon + ' more to predict' : ''].filter(Boolean).join(' · ');
+  const rail = $('#teamrail .trail');
+  if (rail) {
+    // A place in the row of badges, at its end, instead of a card of its own.
+    const line = soon ? soon + ' to call' : open.length && !waiting ? 'Have a go' : waiting ? waiting + ' waiting' : t.points + (t.points === 1 ? ' point' : ' points');
+    const b = el('button', 'tbadge pgo-b', '<span class="tb-c">' + TARGET + '</span><span class="tb-n">Predict</span><span class="tb-w">' + esc(line) + '</span>');
+    b.setAttribute('aria-label', (any ? 'Your predictions' : 'Predict the scores') + (say ? ', ' + say : ''));
+    b.onclick = () => openPicks();
+    $$('.pgo-b', rail).forEach(x => x.remove());
+    rail.appendChild(b);
+    host.hidden = true; host.innerHTML = '';
+    return;
+  }
   const b = el('button', 'pgo', '<span><b>' + (any ? 'Your predictions' : 'Predict the scores') + '</b><small>' + esc(say) + '</small></span>' + CHEV);
   b.onclick = () => openPicks();
   host.replaceChildren(b);
@@ -3821,7 +3857,7 @@ async function loadRail() {
     });
     saveRail();
     if (named) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(teamNames)); } catch (_) {} if (view === 'follow') renderFollow(); }
-    drawRail();
+    drawRail(); drawPredict();
   } catch (_) { /* the badges keep what they had */ }
 }
 const merged = (fresh, had) => [...fresh, ...(had || []).filter(h => !fresh.some(f => f.id === h.id))];
@@ -3853,7 +3889,7 @@ async function loadTeam(key) {
     teamInfo[key] = { ...(await api('/sports/team?id=' + encodeURIComponent(key))), at: Date.now(), full: true };
   } catch (_) { if (open()) teamOpen.err = true; }
   if (open()) drawTeam();
-  drawRail();
+  drawRail(); drawPredict();
 }
 /** One line of a team's list: when, who against, and how it went. */
 function teamRow(e, id) {
@@ -3899,7 +3935,7 @@ function drawTeam() {
       teamNames[key] = { name: face.name, logo: face.logo };
       try { localStorage.setItem(NAMES_KEY, JSON.stringify(teamNames)); } catch (_) {}
     }
-    followsChanged(); drawRail(); drawTeam();
+    followsChanged(); drawRail(); drawPredict(); drawTeam();
   };
 
   const league = (info.team || {}).league, t = league && tables[league];
@@ -5430,7 +5466,7 @@ function renderFollow() {
       // The name opens the team; only the cross lets go of it.
       const on = live[0], then = next[0], us = on || then;
       const them = us && us.teams.find(t => String(t.id) !== id);
-      const { row: c, drop } = followRow(logoOf({ ...face, ...meta }), meta.name || face.name || id,
+      const { row: c, drop } = followRow(logoOf({ ...face, ...meta }), meta.name || face.name || (sport === 'cricket' ? 'Cricket team' : 'Football team'),
         us ? (on ? 'Live now' : whenLong(then.date)) + (them && them.name ? ' v ' + them.name : '') : '', !!on,
         () => openTeam(sport + ':' + id, meta));
       c.firstChild.setAttribute('aria-label', (meta.name || id) + ', all matches');
@@ -5934,7 +5970,7 @@ async function enablePush() {
  * the browser and cannot be moved.
  */
 const SETUP_FIELDS = ['leagues', 'follow', 'teams', 'teamMode', 'matches', 'football',
-  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'morning', 'tz'];
+  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'morning', 'tz', 'picks'];
 
 const b64urlEncode = str => btoa(unescape(encodeURIComponent(str)))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -5944,6 +5980,10 @@ const b64urlDecode = code => decodeURIComponent(escape(atob(
 function makeSetupCode() {
   const out = { v: 1, uid };
   SETUP_FIELDS.forEach(k => { if (prefs[k] !== undefined) out[k] = prefs[k]; });
+  // A team between seasons is in no fixture that could say what it is called.
+  const names = {};
+  teamKeys().forEach(k => { const m = metaOf(...splitKey(k)); if (m.name) names[k] = m.logo ? [m.name, m.logo] : [m.name]; });
+  if (Object.keys(names).length) out.names = names;
   return b64urlEncode(JSON.stringify(out));
 }
 
@@ -5967,6 +6007,8 @@ async function applySetupCode(code) {
   uid = String(got.uid);
   try { localStorage.setItem(UID_KEY, uid); } catch (_) {}
   prefs = next;
+  Object.entries(got.names || {}).forEach(([k, v]) => { if (Array.isArray(v) && v[0] && !teamNames[k]) teamNames[k] = { name: String(v[0]), logo: /^https:\/\//.test(v[1] || '') ? v[1] : '' }; });
+  try { localStorage.setItem(NAMES_KEY, JSON.stringify(teamNames)); } catch (_) {}
   revealed.clear();
   cachePrefs();
   // Hand the subscription over under the restored id, so the server files this
@@ -5982,6 +6024,7 @@ async function applySetupCode(code) {
 }
 
 function renderSetup() {
+  $('#moveHost').textContent = location.host + '/sports.html';
   renderWidgetPanel();
   const box = $('#setupCode');
   if (box) box.value = makeSetupCode();
@@ -5994,7 +6037,7 @@ $('#copySetup').onclick = async () => {
   $('#setupCode').value = code;
   try {
     await navigator.clipboard.writeText(code);
-    toast('Setup copied. Paste it somewhere safe before you delete the app.');
+    toast('Setup copied. Do not copy anything else until you have pasted it.');
   } catch (_) {
     // Clipboard access can be refused; selecting it is still a copy away.
     $('#setupCode').focus(); $('#setupCode').select();
@@ -6062,6 +6105,18 @@ $('#copyWidget').onclick = async () => {
   }
 };
 
+/** The whole move in one tap: what was copied in the old one is put back in the new one. */
+async function pasteSetup() {
+  const say = t => { const n = $('#boardPasteNote'); if (n) n.textContent = t; };
+  let code = '';
+  try { code = await navigator.clipboard.readText(); } catch (_) {}
+  if (!code.trim()) { say('Nothing to paste. In the old app: Alerts, Move to a new icon or phone, Copy my setup.'); return; }
+  try {
+    await applySetupCode(code);
+    toast('Your teams and settings are back.');
+    if (!subscribed) { setView('alerts'); toast('All back. Now tap Turn on live updates.'); }
+  } catch (_) { say('That is not a setup code. In the old app: Alerts, Move to a new icon or phone, Copy my setup.'); }
+}
 $('#applySetup').onclick = async () => {
   const note = $('#setupNote');
   const btn = $('#applySetup');
