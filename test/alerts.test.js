@@ -172,3 +172,14 @@ test('the morning list is on at eight for a phone that never chose, and stays of
   for (const k of ['toss', 'close']) assert.equal(migratePrefs({}).cricket[k], true);
   assert.equal(migratePrefs({}).football.lineup, true);
 });
+
+test('full time says how your prediction did, and still fits', async t => {
+  const now = Date.UTC(2026, 11, 30, 2, 31), ev = football({ date: new Date(now - 6000000).toISOString() });
+  const picks = { 401: { l: 'soccer/eng.1', d: ev.date, n: ['Arsenal', 'Chelsea'], s: [1, 0] } };
+  const r = rig(t, { now, events: [ev], prefs: { leagues: ['soccer/eng.1'], picks } });
+  await r.svc.poll(); r.tick(1);
+  r.box.events = [football({ ...ev, state: 'post', detail: 'FT', clock: '' })]; await r.svc.poll();
+  const said = r.pushed.find(p => /^Full time/.test(p.title)).body.split('\n');
+  assert.equal(said.at(-1), 'You said 1\u20130: exactly right, 3 points');
+  assert.ok(said.length <= 4);
+});

@@ -18,8 +18,10 @@
 
 const webpush = require('web-push');
 const detail = require('./sportsDetail');
-const { createDiscovery } = require('./discover');
+const { createDiscovery, readDay } = require('./discover');
 const { createTeams } = require('./teams.js');
+const { createSeason } = require('./season.js');
+const { cleanPicks, pickLine } = require('./picks.js');
 const { createAnalysis } = require('./analysis.js');
 const { createAi } = require('./ai.js');
 const { createCricketSeries, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
@@ -224,6 +226,7 @@ function migratePrefs(p = {}) {
   }
   delete out.events;
   delete out.f1;
+  out.picks = cleanPicks(p.picks);
   // Drop leagues from sports no longer covered (NBA, NFL, Formula 1, ...), and
   // the per-league team filters that went with them.
   out.leagues = (out.leagues || []).filter(id => /^(soccer|cricket)\//.test(id));
@@ -1168,6 +1171,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                                seriesOf: suppliedSeries = null,
                                analysisOf: suppliedAnalysis = null,
                                ai: suppliedAi = null,
+                               season: suppliedSeason = null,
+                               dayFeed = readDay,
                                leagueEvents: suppliedLeagueEvents = null }) {
   // Every route reads the scoreboard through this, so a test can put known
   // matches behind it and leave the network out of it.
@@ -1196,6 +1201,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
   });
   const ai = suppliedAi || createAi({ keepFew });
+  const season = suppliedSeason || createSeason({ keepFew, standings: detail.standings });
   const cricketSeries = suppliedSeries || createCricketSeries({ keepFew });
   const teamKey = s => {
     const m = /^(football|cricket):(\d{1,10})$/.exec(s);
@@ -1781,7 +1787,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           const top = ranked[0];
           // One notification per match per cycle. Everything else that just
           // happened goes in the body, so a busy minute is one buzz, not five.
-          const { title, body } = compose(ev, ranked);
+          const { title, body: said } = compose(ev, ranked);
+          // What you said it would finish, when it has. The last row gives way.
+          const yours = top.kind === 'final' && pickLine((prefs.picks || {})[ev.id], ev, String((winnerOf(ev.summary, ev.teams).team || {}).id || ''));
+          const body = yours ? [...said.split('\n').filter(Boolean).slice(0, ROWS - 1), yours].join('\n') : said;
           await send(userId, {
             kind: 'sports',
             title,
@@ -2080,6 +2089,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       if (!(sent && (sent.leagues || []).length) && (was.leagues || []).length) {
         now.leagues = was.leagues;
       }
+      if (!Object.keys((sent || {}).picks || {}).length && was.picks) now.picks = was.picks;
       const sentTeams = (sent || {}).follow || {};
       const wasTeams = was.follow || {};
       const follow = { ...wasTeams, ...sentTeams };
@@ -2481,6 +2491,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         try { ev.venue = venueOf(summary.gameInfo); } catch { /* leave it blank */ }
       }
       const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
+      // "Sixers won by 27 runs" names a side the way nobody else does.
+      if (ev.sport === 'cricket' && ev.state === 'post') out.event.winner = String((winnerOf(ev.summary, ev.teams).team || {}).id || '');
 
       if (ev.sport === 'football' && summary) {
         try { out.lineups = detail.footballLineups(summary); } catch { out.lineups = null; }
@@ -2492,6 +2504,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       if (ev.sport === 'football' && summary && ev.state === 'pre') {
         try { out.chances = detail.footballChances(summary); } catch { out.chances = null; }
         try { out.scorers = detail.footballScorers(summary); } catch { out.scorers = null; }
+      }
+      // A finished match still carries what it was given beforehand, which is
+      // what a prediction is measured against.
+      if (ev.sport === 'football' && summary && ev.state === 'post') {
+        try { out.chances = detail.footballChances(summary); } catch { out.chances = null; }
       }
 
       if (ev.sport === 'football' && summary && ev.state !== 'pre') {
@@ -2667,6 +2684,51 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         tableCache.set(league, { at: Date.now(), body });
         res.json(body);
       } catch (e) { res.status(502).json({ error: e.message }); }
+    });
+
+    /* A league's sides and what they have left, for the phone to play out. */
+    app.get('/sports/season', async (req, res) => {
+      const league = String(req.query.league || '');
+      if (!season.offers(league)) return res.json({ season: null });
+      try { res.json({ season: await season.get(league) }); }
+      catch { res.status(502).json({ error: 'the season could not be fetched' }); }
+    });
+
+    /* Every match between two moments, which are somebody's midnight and the
+       one after. ESPN files matches by the day in New York, so a day anywhere
+       else is parts of two of its days. */
+    const days = keepFew(24);
+    const newYork = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(t).replace(/-/g, '');
+    app.get('/sports/day', async (req, res) => {
+      const from = Number(req.query.from), to = Number(req.query.to);
+      if (!(from > 0) || !(to > from) || to - from > 36 * 3600000 || Math.abs(from - Date.now()) > 800 * 86400000) return res.status(400).json({ error: 'which day?' });
+      const wanted = [...new Set([newYork(from), newYork(to - 1)])];
+      const read = async (sport, day) => {
+        const key = sport + day, hit = days.get(key), over = Date.parse(day.replace(/(....)(..)(..)/, '$1-$2-$3')) < Date.now() - 3 * 86400000;
+        if (hit && Date.now() - hit.at < (over ? 6 * 3600000 : 60000)) return hit.comps;
+        try {
+          const comps = await dayFeed(sport, day);
+          days.set(key, { at: Date.now(), comps });
+          return comps;
+        } catch (e) { if (hit) return hit.comps; throw e; }
+      };
+      const labels = new Map(LEAGUES.map(l => [l.id, l.label])), events = new Map(), missing = [];
+      await Promise.all(['soccer', 'cricket'].map(async sport => {
+        const got = await Promise.allSettled(wanted.map(d => read(sport, d)));
+        if (got.some(g => g.status === 'rejected')) missing.push(sport === 'soccer' ? 'football' : sport);
+        // A Test is filed under each of its days and dated by the first.
+        got.forEach((g, i) => (g.value || []).forEach(c => c.events.forEach(e => {
+          const at = Date.parse(e.date), on = at >= from && at < to;
+          // A final nobody has reached yet.
+          if (e.teams.every(t => /^tb[acd]$/i.test(t.abbr))) return;
+          if (!on && !(sport === 'cricket' && at < from && (e.state === 'in' || /\btest\b|\bday\b/i.test(e.title + ' ' + e.summary)) && i === wanted.length - 1)) return;
+          events.set(e.id, { ...e, leagueLabel: labels.get(e.league) || [labelFor(e.league), e.leagueLabel].find(n => n && n !== e.league) || e.league, detail: e.summary || '', summary: sport === 'cricket' ? e.outcome || '' : '',
+            clock: '', period: 0, teams: e.teams.map(t => ({ ...t, score: t.score || '' })) });
+        })));
+      }));
+      if (missing.length === 2 && !events.size) return res.status(502).json({ error: 'that day could not be fetched' });
+      const list = [...events.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      res.json({ events: (await dressTeams(list)).map(ev => ({ ...ev, line: scoreline(ev) })), missing });
     });
 
     app.post('/sports/poll-now', async (_req, res) => res.json({ ok: true, ...(await poll()) }));

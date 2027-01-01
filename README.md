@@ -565,6 +565,39 @@ match feed, with their cut taken out, as three percentages), each side's top sco
 they stand, and the last times they met. A cricket match has what each side did in the last
 two weeks and the series it belongs to.
 
+### Any other day
+
+The row of days at the top goes from three days ago to a week ahead, and the calendar at its
+end to any day two years back or one ahead. A day is every match there was: what you follow
+first, everything else folded under it. `/sports/day?from=&to=` takes the phone's own midnight
+and the next, because ESPN files matches by the day in New York, so a day in India is parts of
+two of its days. A past day is kept six hours, one near today a minute.
+
+### How a season may finish
+
+The **Predictor** tab of a league gives each side's chance of winning it, of finishing in the
+places that league rewards (read from its own table: four, five or two), and of going down.
+Tap a coming result and the chances move. A match preview says what winning or losing that one
+would do to both sides.
+
+`backend/season.js` rates every side's attack and defence from this season's results, starting
+from 85% of what last season said, and sends the ratings with every pairing not yet played;
+the phone plays those out four thousand times. The constants were chosen on 2023-24 in eight
+leagues and tried on 2024-25 and 2025-26 from a quarter, a half and three quarters of the way
+in: of the sides given about 80% for the top four, 79% made it, and final points were out by
+five on average. Level sides are separated by goal difference, which is not every league's rule.
+Only those eight leagues are offered: the top divisions of England, Spain, Italy, Germany,
+France, the Netherlands and Portugal, and the Championship.
+
+### Your predictions
+
+Call a football score (3 points for the score, 1 for the result) or a cricket winner (1 point),
+in the match's preview or from **Your predictions** on the board, until it starts. They are kept
+with your other choices, on the phone and on the server, the newest 200 of them. Once a match is
+over the phone asks for its result and what the bookmakers had made of it, and sets how many
+results you called right against how many their favourite did. The full-time alert says how
+yours did.
+
 ### Moving around a match
 
 Swipe sideways for the next tab (not from a chart, or from anything that itself scrolls
@@ -635,6 +668,8 @@ GET  /sports/worth?ids=league|id,…       how good finished matches were to wat
 GET  /sports/catch-up?league=&id=&userId=   the three lines again, by the AI when it is on
 POST /sports/ask         {userId, league, id, question}   a question about one match; needs GROQ_API_KEY
 GET  /sports/team?id=football:359          one team, its last six and next eight (backend/teams.js)
+GET  /sports/day?from=&to=   every match between two moments, a day apart
+GET  /sports/season?league=  how good each side is and what is left to play
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)
 GET  /sports/match?league=&id=           one match plus its detail feed

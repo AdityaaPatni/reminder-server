@@ -102,6 +102,13 @@ function parseHeader(json, sport) {
   return out;
 }
 
+/** Every competition with a match on one of ESPN's days, "20270102". */
+async function readDay(sport, day) {
+  const json = await getJson(`${HEADER}?sport=${sport}&dates=${day}`);
+  if (!json || !Array.isArray(json.sports)) throw new Error('no sports array');
+  return parseHeader(json, sport);
+}
+
 /* How long an old list of competitions is still a usable one. They run for
    weeks, so yesterday's list is nearly right; no list at all means nobody who
    follows a team gets any scores. */
@@ -282,4 +289,4 @@ function createDiscovery({ store, persist, ttlMinutes = 15, report = () => {}, e
   return { competitions, fixtures, leaguesForTeams, scanLeagues, directory, remember };
 }
 
-module.exports = { createDiscovery, parseHeader, matchRank, getJson };
+module.exports = { createDiscovery, parseHeader, readDay, matchRank, getJson };

@@ -3010,6 +3010,172 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(await page.locator('.fg').getAttribute('aria-label'), 'Won 201/5 against ' + them.name);
     await page.evaluate(() => drawSheet(openEvent, openDetail));
     assert.equal(asked, 2, 'each side once');
+    assert.equal(await page.locator('#sheetBody [data-w]').count(), 2, 'under who you think will win');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  const json = body => r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(typeof body === 'function' ? body(new URL(r.request().url())) : body) });
+  const ahead = (id, hours, over = {}) => match({ id, state: 'pre', clock: '', detail: '', date: new Date(Date.now() + hours * H).toISOString(),
+    teams: match().teams.map(t => ({ ...t, score: '' })), ...over });
+  const norm = async loc => (await loc.innerText()).replace(/\s+/g, ' ').trim();
+
+  test('any day can be picked, its own matches come, and today brings the board back', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { follow: { football: ['359'], cricket: [] } });
+    const asked = [];
+    await page.route('**/sports/day?*', json(u => {
+      asked.push([Number(u.searchParams.get('from')), Number(u.searchParams.get('to'))]);
+      const on = new Date(asked.at(-1)[0] + 15 * H).toISOString();
+      return { missing: [], events: [match({ id: 'mine', state: 'post', clock: '', detail: 'FT', date: on }),
+        match({ id: 'other', league: 'soccer/bel.1', leagueLabel: 'Belgian Pro League', state: 'post', clock: '', detail: 'FT', date: on,
+          teams: match().teams.map((t, i) => ({ ...t, id: '9' + i, name: 'Club ' + i })) })] };
+    }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('#livestrip .ltile');
+    assert.equal(await norm(page.locator('.days [aria-pressed="true"]')), 'Today ' + new Date().getDate());
+    await page.locator('.days button').nth(2).tap();
+    await page.waitForSelector('.dayfold');
+    const from = await page.evaluate(() => midnight(Date.now(), -1));
+    assert.deepEqual(asked, [[from, await page.evaluate(() => midnight(Date.now()))]]);
+    assert.equal(await page.locator('#livestrip').isVisible(), false, 'what is on now is not part of that day');
+    assert.match(await norm(page.locator('#hsub')), /2 matches/);
+    assert.equal(await page.locator('.mrow').count(), 1);
+    assert.match(await norm(page.locator('.dayfold')), /1 other match Belgian Pro League/);
+    await page.tap('.dayfold');
+    assert.equal(await page.locator('.mrow').count(), 2);
+    // The calendar reaches the days the row does not.
+    await page.evaluate(() => { const i = document.querySelector('.anyday input'); i.value = isoDay(midnight(Date.now(), -40)); i.dispatchEvent(new Event('change')); });
+    await page.waitForFunction(() => document.querySelectorAll('.days button').length === 12);
+    assert.equal(await page.evaluate(() => dayAt), await page.evaluate(() => midnight(Date.now(), -40)));
+    await page.locator('.days button').first().tap();
+    await page.waitForSelector('#livestrip .ltile');
+    assert.equal(await page.evaluate(() => dayAt), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a day that will not load says so and can be tried again', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    let down = true;
+    await page.route('**/sports/day?*', r => (down ? r.fulfill({ status: 502, body: '{}' }) : json({ events: [], missing: ['cricket'] })(r)));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.days button');
+    await page.locator('.days button').nth(5).tap();
+    await page.waitForSelector('#dayRetry');
+    down = false;
+    await page.tap('#dayRetry');
+    await page.waitForSelector('#board .empty b:has-text("No matches")');
+    assert.match(await norm(page.locator('#board')), /The cricket of that day could not be loaded/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  const SEASON = () => {
+    const teams = Array.from({ length: 10 }, (_, i) => ({ id: i ? String(500 + i) : '359', name: i ? 'Club ' + i : 'Arsenal', short: i ? 'Club ' + i : 'Arsenal', logo: '',
+      played: 17, gd: 10 - 2 * i, pts: 36 - 3 * i, attack: 1.2 - i * .04, defence: .8 + i * .04 }));
+    return { season: { league: 'soccer/eng.1', season: 2026, spread: .08, home: 1.5, away: 1.2, zones: { up: false, top: 4, down: 2 }, teams,
+      left: [[1, 0, '401', new Date(Date.now() + 2 * H).toISOString()], [2, 3, '402', new Date(Date.now() + 30 * H).toISOString()], [8, 9, '', '']] } };
+  };
+
+  test('the season is played out, the chances add up, and a result you choose moves them', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { follow: { football: ['505'], cricket: [] } });
+    await page.route('**/sports/season?*', json(SEASON()));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.evaluate(() => openLeague('soccer/eng.1', 'Premier League'));
+    await page.click('#sheetSeg button:has-text("Predictor")');
+    await page.waitForSelector('.odds');
+    const { sums, same, lost } = await page.evaluate(() => {
+      const s = seasons['soccer/eng.1'].season, r = playOut(s), add = k => Math.round(r.reduce((t, x) => t + x[k], 0));
+      played.clear();
+      return { sums: [add('win'), add('top'), add('down')], same: JSON.stringify(r) === JSON.stringify(playOut(s)), lost: playOut(s, { 401: 'h' })[0].win < r[0].win };
+    });
+    assert.deepEqual(sums, [100, 400, 200]);
+    assert.ok(same, 'the same question has the same answer');
+    assert.ok(lost);
+    assert.match(await norm(page.locator('.odds thead')), /TEAM WIN IT TOP 4 GO DOWN POINTS/i);
+    assert.equal(await page.locator('.odds tbody tr').count(), 6, 'the top six, with yours among them');
+    await page.tap('[data-pred="all"]');
+    assert.equal(await page.locator('.odds tbody tr').count(), 10);
+    await page.tap('[data-what="401"][data-say="h"]');
+    assert.match(await norm(page.locator('#sheetBody')), /Biggest change: .* to .*%/);
+    assert.ok(await page.locator('.odds td small').count() > 0);
+    await page.tap('[data-pred="clear"]');
+    assert.equal(await page.locator('.odds td small').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a league with no predictor is not offered one', async () => {
+    const { ctx, page } = await open();
+    await seed(page, {});
+    await page.route('**/sports/standings?*', json({ table: { groups: [{ name: '', rows: [{ rank: 1, id: '359', name: 'Arsenal', played: 1, points: 3 }] }] } }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.mrow');
+    await page.evaluate(() => openLeague('soccer/eng.1', 'Premier League'));
+    await page.waitForSelector('#sheetBody .tbl');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.$$eval('#sheetSeg button', bs => bs.map(b => b.textContent)), ['Table', 'Matches']);
+    await ctx.close();
+  });
+
+  test('a score is called in the preview, kept, taken back, and the stakes are beside it', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    await page.route('**/sports/season?*', json(SEASON()));
+    await openSheet(page, ahead('401', 2), { chances: { home: 55, draw: 24, away: 21 } });
+    assert.match(await norm(page.locator('#sheetBody')), /What is at stake .*Chance to .* Win .* Lose/);
+    const plus = i => page.tap('[data-pick="401"][data-i="' + i + '"][data-by="1"]');
+    await plus(1); await plus(1); await plus(0);
+    const kept = () => page.evaluate(() => (JSON.parse(localStorage.getItem('sportsPrefs')).picks || {})['401']);
+    assert.deepEqual((await kept()).s, [1, 2]);
+    assert.match(await norm(page.locator('#sheetBody')), /Saved\. The bookmakers say Arsenal\./);
+    await page.tap('[data-pick="401"][data-i="1"][data-by="-1"]'); await page.tap('[data-pick="401"][data-i="1"][data-by="-1"]');
+    assert.match(await norm(page.locator('#sheetBody')), /The bookmakers say Arsenal too/);
+    await page.tap('[data-off]');
+    assert.equal(await kept(), undefined);
+    // Once it has started there is nothing to press, only what you said.
+    await plus(0);
+    await page.evaluate(() => { openEvent.state = 'post'; openEvent.teams[0].score = '1'; openEvent.teams[1].score = '0'; drawSheet(openEvent, { ...openDetail, timeline: [] }); });
+    assert.equal(await page.locator('#sheetBody [data-pick]').count(), 0);
+    assert.match(await norm(page.locator('.said')), /You said 1–0 \+3 points/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('predictions are settled from the real result and set against the bookmakers', async () => {
+    const { ctx, page, errors } = await open();
+    const ago = h => new Date(Date.now() - h * H).toISOString(), said = (d, s, more) => ({ l: 'soccer/eng.1', d, n: ['Arsenal', 'Chelsea'], g: ['', ''], s, ...more });
+    await seed(page, { picks: { 11: said(ago(30), [1, 0]), 12: said(ago(50), [2, 0]), 13: said(ago(70), [0, 1]), 14: said(ago(1), [0, 0]),
+      15: { l: 'cricket/8044', d: ago(90), n: ['Sydney Thunder', 'Adelaide Strikers'], g: [], w: '1' } } });
+    board = { at: new Date().toISOString(), events: [ahead('401', 3), cricketMatch({ id: 'c1', state: 'pre', date: new Date(Date.now() + 5 * H).toISOString() })] };
+    const asked = [];
+    await page.route('**/sports/match?*', json(u => {
+      const id = u.searchParams.get('id'); asked.push(id);
+      return id === '15' ? { event: { ...cricketMatch({ id, state: 'post', summary: 'Thunder won by 6 wickets' }), winner: '1' } }
+        : { event: match({ id, state: 'post' }), chances: id === '11' ? { home: 20, draw: 20, away: 60 } : { home: 60, draw: 20, away: 20 } };
+    }));
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => pickTally().done === 4);
+    assert.deepEqual(asked.sort(), ['11', '12', '13', '15'], 'not the one still being played');
+    assert.match(await norm(page.locator('#predict')), /Your predictions 5 points · 1 waiting · 2 more to predict/);
+    await page.tap('.pgo');
+    await page.waitForSelector('.pkrow');
+    await page.tap('.pk-w [data-w="2"]');
+    assert.equal(await page.evaluate(() => prefs.picks.c1.n[0]), 'Adelaide Strikers');
+    await page.click('#sheetSeg button:has-text("How you did")');
+    const text = await norm(page.locator('#sheetBody'));
+    assert.match(text, /^5 points from 4 matches 3 right, 1 exact score/);
+    assert.match(text, /Level with the bookmakers You 2 of 3 Bookmakers 2 of 3/);
+    assert.match(text, /Waiting/);
+    await page.locator('.pdone').nth(1).tap();
+    await page.waitForFunction(() => openEvent && openDetail);
+    await page.click('#sheetBack');
+    assert.equal(await norm(page.locator('#sheetTitle')), 'Your predictions');
+    assert.equal(await page.locator('.pdone').count(), 5);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

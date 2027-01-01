@@ -1019,6 +1019,96 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 @keyframes breathe{to{opacity:.45}}
 .subs{padding-top:0;padding-bottom:0}
 /* who is favourite */
+/* Any day. The row of days is the first thing on the page and scrolls away
+   with it; the calendar at its end is the phone's own, laid invisibly over
+   the button so that it opens from the tap itself. */
+#dayrail{display:flex;align-items:center;gap:4px;margin:0 0 16px}
+.days{flex:1 1 auto;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  margin-left:calc(var(--gutter) * -1);padding:0 4px 0 var(--gutter)}
+.days::-webkit-scrollbar{display:none}
+.days button{flex:0 0 auto;min-width:calc(48px * var(--ts));min-height:48px;padding:6px 8px;border-radius:12px;text-align:center;
+  font-size:calc(11px * var(--ts));line-height:1.3;color:var(--label-2)}
+.days b{display:block;font-size:calc(15px * var(--ts));font-weight:600;color:var(--label);font-variant-numeric:tabular-nums}
+.days button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.days button[aria-pressed="true"] b{color:inherit}
+.days button:active{opacity:.6}
+.anyday{position:relative;flex:0 0 44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--fill);color:var(--label-2)}
+.anyday input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;font-size:16px}
+.anyday input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+.anyday:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+#v-scores.oneday > :not(#dayrail):not(#trouble):not(#board){display:none}
+
+/* What you said it would finish. */
+#predict{margin-bottom:20px}
+.pgo{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px var(--pad);text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
+.pgo:active{opacity:.7}
+.pgo span{flex:1 1 auto;min-width:0}
+.pgo b{display:block;font-size:calc(15px * var(--ts));font-weight:600}
+.pgo small{display:block;margin-top:2px;font-size:calc(13px * var(--ts));color:var(--label-2)}
+.pgo .chev{flex:0 0 auto;color:var(--label-3)}
+/* A name too long for the room at the largest text takes the line above its
+   buttons, and is never broken in the middle of a word. */
+.pk-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px} .pk-r + .pk-r{margin-top:8px}
+.pk-t{flex:1 1 min-content;display:flex;align-items:center;gap:8px;min-width:0;font-size:calc(15px * var(--ts));font-weight:600;line-height:1.25}
+.pk-t span{overflow-wrap:break-word}
+.pk-t .logo,.pk-t .logo-ph{width:28px;height:28px;flex:0 0 28px}
+.pk-s{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:4px}
+.pk-s button{width:44px;height:44px;border-radius:12px;background:var(--fill);color:var(--label);font-size:22px;font-weight:500;line-height:1}
+.pk-s button:active{opacity:.5} .pk-s button:disabled{opacity:.3}
+.pk-s b{min-width:calc(32px * var(--ts));text-align:center;font-family:var(--font-s);font-weight:400;font-size:calc(30px * var(--ts));line-height:1.1;font-variant-numeric:tabular-nums}
+.pk-s b.no{color:var(--label-3)}
+.pk-w{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:8px}
+.pk-w button{min-height:48px;padding:8px 6px;border-radius:12px;background:var(--fill);font-size:min(calc(14px * var(--ts)),4vw);font-weight:600;line-height:1.25;color:var(--label);overflow-wrap:break-word}
+.pk-w button:active{opacity:.6}
+.pk-w button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.pk-n{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:12px;font-size:calc(13px * var(--ts));line-height:1.4;color:var(--label-2)}
+.pk-n .lnk{flex:0 0 auto}
+.pkrow{padding:16px 0} .pkrow:first-child{padding-top:0} .pkrow:last-child{padding-bottom:0}
+.pkrow + .pkrow{border-top:1px solid var(--sep)}
+.pk-h{display:flex;justify-content:space-between;gap:12px;width:100%;margin-bottom:8px;font-size:calc(12px * var(--ts));color:var(--label-2);text-align:left;position:relative}
+.pk-h::after{content:"";position:absolute;inset:-16px 0}
+.pk-h .chev{flex:0 0 auto;align-self:center;color:var(--label-3)}
+.pk-h:active{opacity:.6}
+.said{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:calc(14px * var(--ts));color:var(--label-2)}
+.said > span:first-child b{color:var(--label);font-weight:600}
+.pp{flex:0 0 auto;padding:4px 8px;border-radius:8px;background:var(--fill);font-size:calc(12px * var(--ts));font-weight:700;color:var(--label-2);white-space:nowrap}
+.pp.p1,.pp.p3{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.pp.p3{background:var(--accent);color:var(--on-accent)}
+.tally{display:flex;align-items:center;gap:16px;padding:4px 0 16px}
+.tally > b{font-family:var(--font-s);font-weight:400;font-size:calc(64px * var(--ts));line-height:1.1;color:var(--accent)}
+.tally div{min-width:0;font-size:calc(13px * var(--ts));line-height:1.45;color:var(--label-2)}
+.tally strong{display:block;font-size:calc(17px * var(--ts));font-weight:600;color:var(--label);line-height:1.3}
+.vs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;font-size:calc(13px * var(--ts));color:var(--label-2)}
+.vs i{display:block;height:8px;border-radius:0 4px 4px 0;min-width:2px;background:var(--side-b)}
+.vs i.a{background:var(--side-a)}
+.vs b{color:var(--label);font-variant-numeric:tabular-nums}
+.pdone{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;text-align:left;border-radius:0}
+.pdone + .pdone{border-top:1px solid var(--sep)}
+.pdone:active{opacity:.6}
+.pdone > span:first-child{flex:1 1 auto;min-width:0}
+.pdone b{display:block;font-size:calc(14px * var(--ts));font-weight:600;line-height:1.3}
+.pdone small{display:block;margin-top:2px;font-size:calc(12px * var(--ts));color:var(--label-2)}
+
+/* The season played out. One hue for how likely, another only for going down. */
+.odds td{height:44px}
+.odds th{letter-spacing:0;white-space:nowrap}
+.odds td.ch{padding:2px 0 2px 2px;width:54px}
+.odds td.ch span{display:grid;place-content:center;justify-items:center;height:40px;min-width:min(calc(46px * var(--ts)),13vw);border-radius:8px;line-height:1.15;
+  background:color-mix(in srgb,var(--hue) calc(var(--n) * .62%),transparent)}
+.odds td.ch small{font-size:10px;font-weight:700;color:var(--label-2)}
+.odds td.ch small.up{color:var(--label)}
+.odds td.ch .nil{color:var(--label-3)}
+.odds td.ex{color:var(--label-2)}
+@media (max-width:350px){.odds .ex{display:none}}
+.panel .cardmore{padding-left:0;padding-right:0;text-align:center}
+.wif{padding:12px 0} .wif + .wif{border-top:1px solid var(--sep)}
+.wif small{display:block;margin-bottom:8px;font-size:calc(12px * var(--ts));color:var(--label-2)}
+.stake{display:flex;align-items:center;gap:8px;padding:12px 0}
+.stake + .stake{border-top:1px solid var(--sep)}
+.stake > span:nth-of-type(1){flex:1 1 auto;min-width:0;font-size:calc(14px * var(--ts));font-weight:600;line-height:1.3}
+.stake small{display:block;font-size:calc(12px * var(--ts));font-weight:400;color:var(--label-2)}
+.stake .if{flex:0 0 auto;min-width:calc(48px * var(--ts));text-align:center;font-size:calc(17px * var(--ts));font-weight:700;font-variant-numeric:tabular-nums}
+
 .fbar{display:flex;gap:2px;height:8px;margin:12px 0 8px}
 .fbar i{border-radius:3px;min-width:4px}
 .fbar .a{background:var(--side-a)} .fbar .b{background:var(--side-b)} .fbar .d{background:var(--label-3);opacity:.5}
@@ -1074,11 +1164,13 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
   <main>
     <!-- ============================ SCORES ============================ -->
     <div id="v-scores">
+      <div id="dayrail" hidden></div>
       <div id="trouble" class="banner" hidden></div>
       <div id="away" hidden></div>
       <div id="livestrip" hidden></div>
       <div id="nextup" hidden></div>
       <div id="teamrail" role="group" aria-label="Your teams" hidden></div>
+      <div id="predict" hidden></div>
       <div id="board"></div>
     </div>
 
@@ -1568,9 +1660,10 @@ function syncHeaderSub() {
   // A board from this morning is not "1 live". Until a fresh one lands the
   // header says how old this one is, or that a new one is on its way.
   const age = Date.now() - (boardGot || Date.parse(boardAt || '') || Date.now());
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = new Date(dayAt || Date.now()).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(dayAt && new Date(dayAt).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
   let right = '';
-  if (offline) right = '<span style="color:var(--warn)">Offline · last update ' + esc(timeOf(boardAt)) + '</span>';
+  if (dayAt) { const got = dayKept.get(dayAt) || {}, n = got.events && got.events.filter(e => sportFilter === 'all' || e.sport === sportFilter).length; right = got.events ? n + (n === 1 ? ' match' : ' matches') : got.error ? '' : 'Loading\u2026'; }
+  else if (offline) right = '<span style="color:var(--warn)">Offline · last update ' + esc(timeOf(boardAt)) + '</span>';
   else if (age > 120000) right = boardErr
     ? '<span style="color:var(--warn)">Last update ' + esc(timeOf(boardAt)) + '</span>' : 'Updating\u2026';
   else if (live) right = '<span style="color:var(--live);font-weight:600">' + live + ' live</span>';
@@ -1601,7 +1694,7 @@ function syncSportSeg() {
   const items = sportSegKeys().map(k => [k, k === 'all' ? 'All' : SPORT_LABEL[k]]);
   if (!items.some(x => x[0] === sportFilter)) sportFilter = 'all';
   $('#sportSeg').hidden = view !== 'scores' || items.length < 3;
-  buildSeg($('#sportSeg'), $('#segThumb'), items, sportFilter, k => { sportFilter = k; syncSportSeg(); drawBoard(); });
+  buildSeg($('#sportSeg'), $('#segThumb'), items, sportFilter, k => { sportFilter = k; syncSportSeg(); drawBoard(); syncHeaderSub(); });
 }
 
 function toast(html, act, onAct) {
@@ -2163,6 +2256,9 @@ function drawBoard() {
   drawLiveStrip();
   drawNext();
   drawRail();
+  drawDays();
+  drawPredict();
+  if (dayAt) { drawDay(); return; }
 
   if (loadingBoard && !events.length) {
     if (host.querySelector('.sk')) return;            // already up, and mid-shimmer
@@ -2302,6 +2398,424 @@ function drawBoard() {
   });
 }
 
+/* ------------------------------------------------------------ any day ----
+   The board is what you follow, today and around it. A day picked from the
+   row at the top is every match there was, or will be, on that day. */
+let dayAt = 0;                         // that day's midnight here; 0 is the board
+const dayKept = new Map(), DAY = 86400000;
+const midnight = (d, add = 0) => { const x = new Date(d); return new Date(x.getFullYear(), x.getMonth(), x.getDate() + add).getTime(); };
+const isoDay = t => { const x = new Date(t); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+let daysShown = '';
+function drawDays() {
+  const host = $('#dayrail'), today = midnight(Date.now());
+  $('#v-scores').classList.toggle('oneday', !!dayAt);
+  host.hidden = !dayAt && followsNothing();
+  const near = !dayAt || (dayAt >= midnight(today, -3) && dayAt <= midnight(today, 7));
+  const list = Array.from({ length: 11 }, (_, i) => midnight(near ? today : dayAt, i - 3));
+  if (!near) list.unshift(today);
+  // Drawn again only when it would be different, or every poll would put the
+  // row back where it started under the thumb pushing it.
+  const sig = list.join() + dayAt + today;
+  if (sig === daysShown && host.firstChild) return;
+  daysShown = sig;
+  const rail = el('div', 'days');
+  rail.setAttribute('role', 'group'); rail.setAttribute('aria-label', 'Day');
+  list.forEach(t => {
+    const on = t === (dayAt || today), x = new Date(t);
+    const b = el('button', null, (t === today ? 'Today' : esc(x.toLocaleDateString(undefined, { weekday: 'short' }))) + '<b>' + x.getDate() +
+      (near ? '' : ' ' + esc(x.toLocaleDateString(undefined, { month: 'short' }))) + '</b>');
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', x.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
+    b.onclick = () => pickDay(t);
+    rail.appendChild(b);
+  });
+  const cal = el('label', 'anyday', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/></svg>');
+  const input = el('input');
+  input.type = 'date'; input.value = isoDay(dayAt || today);
+  input.setAttribute('aria-label', 'Pick any day');
+  input.min = isoDay(midnight(today, -760)); input.max = isoDay(midnight(today, 365));
+  input.onclick = () => { try { input.showPicker(); } catch (_) { /* it opens by itself */ } };
+  input.onchange = () => { const [y, m, d] = input.value.split('-').map(Number); if (y > 2000) pickDay(new Date(y, m - 1, d).getTime()); };
+  cal.appendChild(input);
+  host.replaceChildren(rail, cal);
+  const on = rail.querySelector('[aria-pressed="true"]');
+  rail.scrollLeft = on.offsetLeft - rail.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2;
+}
+function pickDay(t) {
+  dayAt = t === midnight(Date.now()) ? 0 : t;
+  window.scrollTo({ top: 0 });
+  if (dayAt) loadDay(); else loadBoard();
+  drawBoard(); syncHeaderSub();
+}
+async function loadDay(again) {
+  const t = dayAt, had = dayKept.get(t), close = Math.abs(t - Date.now()) < 2 * DAY;
+  if (!t || (had && (had.loading || (!again && !had.error && Date.now() - had.at < (close ? 60000 : 600000))))) return;
+  dayKept.set(t, { ...had, loading: true });
+  try {
+    const got = await api('/sports/day?from=' + t + '&to=' + midnight(t, 1));
+    dayKept.set(t, { events: got.events || [], missing: got.missing || [], at: Date.now() });
+  } catch (_) { dayKept.set(t, { ...had, loading: false, error: true, at: Date.now() }); }
+  while (dayKept.size > 12) dayKept.delete(dayKept.keys().next().value);
+  if (dayAt === t && view === 'scores') { drawBoard(); syncHeaderSub(); }
+}
+function drawDay() {
+  const host = $('#board'), got = dayKept.get(dayAt) || {}, k = 'day' + dayAt;
+  if (!got.events) {
+    if (!got.error) { if (!host.querySelector('.sk')) host.innerHTML = skel(); return; }
+    host.innerHTML = '<div class="empty"><b>Could not load that day</b><p>' + (navigator.onLine ? 'The server did not answer.' : 'You are offline.') + '</p><button class="btn sec" id="dayRetry">Try again</button></div>';
+    $('#dayRetry').onclick = () => { loadDay(true); drawBoard(); };
+    return;
+  }
+  // The board's own copy of a match is the newer one, and knows the ground.
+  const board = new Map(events.map(e => [String(e.id), e]));
+  const all = got.events.map(e => board.get(String(e.id)) || e).filter(e => sportFilter === 'all' || e.sport === sportFilter);
+  host.innerHTML = '';
+  if (got.missing.length) host.appendChild(el('p', 'note', 'The ' + esc(got.missing[0]) + ' of that day could not be loaded.')).style.marginBottom = '12px';
+  if (!all.length) {
+    host.appendChild(el('div', 'empty', '<b>No matches</b><p>Nothing ' + (dayAt < Date.now() ? 'was played' : 'is listed yet') + ' on ' + esc(shortDay(dayAt)) + '.</p>'));
+    return;
+  }
+  const mine = e => yours(e) || (prefs.leagues || []).includes(e.league);
+  // The ones people have heard of first, in the order they are offered.
+  const order = new Map(catalog.map((l, i) => [l.id, i]));
+  const put = (title, rows) => {
+    if (!rows.length) return;
+    const by = new Map();
+    rows.forEach(e => { if (!by.has(e.league)) by.set(e.league, []); by.get(e.league).push(e); });
+    const sec = el('section', 'sect', title ? '<div class="sect-h"><span class="sect-t">' + esc(title) + '</span></div>' : ''), stack = el('div', 'stack');
+    const rank = ([id, list]) => (list.some(yours) ? -1000 : 0) + (order.has(id) ? order.get(id) : 500);
+    [...by].sort((a, b) => rank(a) - rank(b)).forEach(([id, list]) => {
+      const card = el('div', 'card c-' + (list.some(e => e.state === 'in') ? 'in' : list[0].state)), label = list[0].leagueLabel || id;
+      const head = el('button', 'card-h', '<span class="lg">' + esc(label) + '</span>' + CHEV);
+      head.setAttribute('aria-label', label + ', table and matches');
+      head.onclick = () => openLeague(id, label);
+      card.appendChild(head);
+      yoursFirst(list).forEach(e => card.appendChild(matchRow(e)));
+      stack.appendChild(card);
+    });
+    sec.appendChild(stack);
+    host.appendChild(sec);
+  };
+  const own = all.filter(mine), rest = all.filter(e => !mine(e));
+  put(own.length ? 'What you follow' : '', own);
+  if (!rest.length) return;
+  const open = openDays.has(k) || !own.length;
+  if (own.length) {
+    const b = el('button', 'dayfold' + (open ? ' open' : ''), '<span><b>' + (open ? 'Show fewer' : rest.length + ' other match' + (rest.length === 1 ? '' : 'es')) + '</b>' +
+      (open ? '' : '<small>' + esc([...new Set(rest.map(e => e.leagueLabel))].join(', ')) + '</small>') + '</span>');
+    b.style.marginTop = '12px';
+    b.setAttribute('aria-expanded', String(open));
+    b.onclick = () => { if (open) openDays.delete(k); else openDays.add(k); drawBoard(); };
+    host.appendChild(b);
+  }
+  if (open) put(own.length ? 'Everything else' : '', rest);
+}
+
+/* ------------------------------------------------- the season, played out ----
+   The server says how good each side is and who has still to play whom. This
+   plays what is left four thousand times over and counts where everybody
+   finished. Each match takes its luck from the same place in the same row of
+   random numbers every time, so a changed chance is the result you changed
+   and not the dice. */
+const seasons = {};                    // league -> { at, season } or { loading }
+async function loadSeason(league) {
+  const had = seasons[league];
+  if (!/^soccer\//.test(league) || (had && (had.loading || Date.now() - had.at < (had.error ? 60000 : 1200000)))) return;
+  seasons[league] = { ...had, loading: true };
+  try { seasons[league] = { season: (await api('/sports/season?league=' + encodeURIComponent(league))).season, at: Date.now() }; }
+  catch (_) { seasons[league] = { ...had, loading: false, error: true, at: Date.now() }; }
+  if (leagueOpen && leagueOpen.id === league) drawLeague();
+  else if (openEvent && openEvent.league === league && openEvent.state === 'pre' && sheetTab === 'preview') drawSheet(openEvent, openDetail);
+}
+const SEASONS = 4000;
+const played = new Map();              // the last few answers: the same question is asked on every redraw
+function playOut(s, said = {}) {
+  const key = s.league + seasons[s.league].at + JSON.stringify(said);
+  if (played.has(key)) return played.get(key);
+  let seed = 20270101;
+  const dice = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const n = s.teams.length, left = s.left.map(([h, a, id]) => [h, a, s.home * s.teams[h].attack * s.teams[a].defence, s.away * s.teams[a].attack * s.teams[h].defence, said[id]]);
+  const goals = (l, u) => { let p = Math.exp(-l), sum = p, k = 0; while (u > sum && k < 15) { k++; p *= l / k; sum += p; } return k; };
+  const pts = new Float64Array(n), gd = new Float64Array(n), form = new Float64Array(n), rank = new Float64Array(n);
+  const out = s.teams.map(() => ({ win: 0, top: 0, down: 0, pts: 0 }));
+  for (let t = 0; t < SEASONS; t++) {
+    for (let i = 0; i < n; i++) {
+      pts[i] = s.teams[i].pts; gd[i] = s.teams[i].gd;
+      form[i] = Math.exp(s.spread * Math.sqrt(-2 * Math.log(1 - dice())) * Math.cos(6.283185307 * dice()));
+    }
+    for (const [h, a, lh, la, want] of left) {
+      const r = form[h] / form[a];
+      let x = goals(lh * r, dice()), y = goals(la / r, dice());
+      if (want === 'h' && x <= y) x = y + 1; else if (want === 'a' && y <= x) y = x + 1; else if (want === 'd') y = x;
+      gd[h] += x - y; gd[a] += y - x;
+      if (x > y) pts[h] += 3; else if (y > x) pts[a] += 3; else { pts[h]++; pts[a]++; }
+    }
+    for (let i = 0; i < n; i++) { out[i].pts += pts[i]; rank[i] = -(Math.round(pts[i] * 1000 + gd[i]) * 64 + Math.floor(dice() * 2) * 32) + i; }
+    rank.sort();
+    for (let p = 0; p < n; p++) {
+      const who = out[((rank[p] % 32) + 32) % 32];
+      if (!p) who.win++;
+      if (p < s.zones.top) who.top++;
+      if (p >= n - s.zones.down) who.down++;
+    }
+  }
+  out.forEach(o => { for (const k of ['win', 'top', 'down']) o[k] = 100 * o[k] / SEASONS; o.pts /= SEASONS; });
+  played.set(key, out);
+  while (played.size > 12) played.delete(played.keys().next().value);
+  return out;
+}
+const chance = v => (v <= 0 ? '\u2013' : v < 1 ? '<1%' : v >= 100 ? '100%' : v > 99 ? '>99%' : Math.round(v) + '%');
+const ZONE_SAY = s => ({ win: 'Win it', top: s.zones.up ? 'Go up' : 'Top ' + s.zones.top, down: 'Go down' });
+
+function tabPredictor(id) {
+  const got = seasons[id] || {}, s = got.season;
+  if (!s) return got.error ? note('The season could not be worked out just now. Try again in a minute.') : skel();
+  const said = leagueOpen.said || (leagueOpen.said = {}), base = playOut(s), now = Object.keys(said).length ? playOut(s, said) : base;
+  const cols = ['win', s.zones.top && 'top', s.zones.down && 'down'].filter(Boolean), say = ZONE_SAY(s);
+  const order = s.teams.map((_, i) => i).sort((a, b) => now[b].pts - now[a].pts || a - b), best = [...order].sort((a, b) => now[b].win - now[a].win);
+  const mine = i => isYours({ league: id, sport: 'football' }, s.teams[i]);
+  const shown = leagueOpen.all ? order : order.filter((i, at) => at < 6 || mine(i));
+  const [a, b] = best, name = i => s.teams[i].short || s.teams[i].name;
+  const lead = now[a].win >= 100 ? name(a) + ' have won it' : now[a].win - now[b].win < 8 ? name(a) + ' or ' + name(b) + ', too close to call'
+    : name(a) + (now[a].win >= 75 ? ' are clear favourites' : ' are favourites');
+  const cell = (i, k) => {
+    const v = now[i][k], by = Math.round(v) - Math.round(base[i][k]);
+    return '<td class="ch"><span style="--n:' + Math.round(v) + ';--hue:var(--' + (k === 'down' ? 'crit' : 'side-a') + ')"' + (v <= 0 ? ' class="nil"' : '') + '>' + chance(v) +
+      (by ? '<small class="' + (by > 0 ? 'up' : 'dn') + '">' + (by > 0 ? '+' : '\u2212') + Math.abs(by) + '</small>' : '') + '</span></td>';
+  };
+  // The table is off the top of the screen by the third match down.
+  let moved = '', most = .5;
+  if (now !== base) s.teams.forEach((_, i) => cols.forEach(k => {
+    const by = Math.abs(now[i][k] - base[i][k]);
+    if (by > most) { most = by; moved = 'Biggest change: ' + name(i) + ' to ' + { win: 'win it', top: say.top.toLowerCase().replace('top', 'finish top'), down: 'go down' }[k] + ', ' + chance(base[i][k]).replace('\u2013', '0%') + ' to ' + chance(now[i][k]).replace('\u2013', '0%') + '.'; }
+  }));
+  const day = d => (d ? /^(Today|Tomorrow)$/.test(dayLabel(d)) ? dayLabel(d) : shortDay(d) : 'No date yet');
+  const next = s.left.filter(m => m[2] && !(Date.parse(m[3]) < Date.now() - 2 * 3600000)), some = next.slice(0, leagueOpen.more || 4);
+  return '<div class="panel"><h3>How it may finish</h3><p class="serlead">' + esc(lead) + '</p>' +
+    '<table class="tbl names odds" style="margin-top:12px"><thead><tr><th>Team</th>' + cols.map(k => '<th style="text-align:center">' + say[k] + '</th>').join('') + '<th class="ex">Points</th></tr></thead><tbody>' +
+    shown.map(i => '<tr class="' + (mine(i) ? 'me' : '') + '"><td><button class="tm"' + teamAttrs('football', s.teams[i]) + '>' + crestImg(s.teams[i].logo, '') + '<span>' + esc(name(i)) + '</span></button></td>' +
+      cols.map(k => cell(i, k)).join('') + '<td class="ex">' + Math.round(now[i].pts) + '</td></tr>').join('') + '</tbody></table>' +
+    (leagueOpen.all ? '' : '<button class="cardmore" data-pred="all">All ' + order.length + ' teams</button>') + '</div>' +
+    (some.length ? '<div class="panel"><div class="panel-h"><h3>What if</h3>' + (Object.keys(said).length ? '<button class="lnk" data-pred="clear">Start again</button>' : '') + '</div>' +
+      '<p class="sub" style="margin-bottom:0" aria-live="polite">' + esc(moved || 'Tap a result and watch the chances above move.') + '</p>' +
+      some.map(m => '<div class="wif"><small>' + esc(day(m[3]) + (m[3] ? ', ' + kickoff(m[3]) : '')) + '</small><div class="pk-w" role="group" aria-label="' + esc(name(m[0]) + ' v ' + name(m[1])) + '">' +
+        [['h', name(m[0])], ['d', 'Draw'], ['a', name(m[1])]].map(([k, w]) => '<button data-what="' + esc(m[2]) + '" data-say="' + k + '" aria-pressed="' + (said[m[2]] === k) + '">' + esc(w) + '</button>').join('') + '</div></div>').join('') +
+      (next.length > some.length && some.length < 24 ? '<button class="cardmore" data-pred="more">More matches</button>' : '') + '</div>' : '') +
+    '<p class="note" style="text-align:center;padding:0 8px 8px">The matches left, played out ' + SEASONS.toLocaleString() + ' times from this season\u2019s results and last season\u2019s. Checked against past seasons.</p>';
+}
+$('#sheetBody').addEventListener('click', ev => {
+  const b = leagueOpen && ev.target.closest('[data-pred],[data-what]');
+  if (!b) return;
+  const said = leagueOpen.said, does = b.dataset.pred;
+  if (does === 'all') leagueOpen.all = true;
+  else if (does === 'more') leagueOpen.more = (leagueOpen.more || 4) + 8;
+  else if (does === 'clear') leagueOpen.said = {};
+  else if (said[b.dataset.what] === b.dataset.say) delete said[b.dataset.what];
+  else said[b.dataset.what] = b.dataset.say;
+  drawLeague();
+});
+
+/** What winning or losing this one does to each side's season, where it does anything. */
+function stakePanel(e) {
+  if (e.sport !== 'football') return '';
+  loadSeason(e.league);
+  const s = (seasons[e.league] || {}).season, m = s && s.left.find(x => x[2] === String(e.id));
+  if (!m) return '';
+  const say = { win: 'win the league', top: s.zones.up ? 'go up' : 'finish in the top ' + s.zones.top, down: 'go down' };
+  const as = k => playOut(s, { [m[2]]: k }), home = as('h'), away = as('a');
+  const rows = [[m[0], home, away], [m[1], away, home]].map(([i, won, lost]) => {
+    const k = ['win', 'top', 'down'].sort((x, y) => Math.abs(won[i][y] - lost[i][y]) - Math.abs(won[i][x] - lost[i][x]))[0];
+    return Math.abs(won[i][k] - lost[i][k]) < 2 ? '' : '<div class="stake">' + crestImg(s.teams[i].logo, 'fcrest') + '<span>' + esc(s.teams[i].short || s.teams[i].name) + '<small>Chance to ' + say[k] + '</small></span>' +
+      [['Win', won], ['Lose', lost]].map(([w, x]) => '<span class="if">' + chance(x[i][k]) + '<small>' + w + '</small></span>').join('') + '</div>';
+  }).join('');
+  return rows && '<div class="panel"><h3>What is at stake</h3>' + rows + '</div>';
+}
+
+/* ---------------------------------------------------- your predictions ----
+   Kept with your other choices, so they are on the server too, and the
+   full-time alert can say how you did. A prediction is
+   { l: league, d: kick-off, n: names, g: crests, s: [home, away] or w: the
+   winner's id }, and once it is over r, what happened, and c, what the
+   bookmakers made of it beforehand. */
+const pickOf = e => (prefs.picks || {})[String(e.id)];
+const realSides = e => (e.teams || []).length === 2 && e.teams.every(t => /^\d+$/.test(String(t.id || '')) && !/^tb[acd]$/i.test(t.abbr || ''));
+const canPick = e => e.state === 'pre' && realSides(e) && Date.parse(e.date) > Date.now();
+const way = s => Math.sign(s[0] - s[1]);
+/** 3, 1 or 0, and null for one that has not been settled or never will be. */
+function pickPoints(p) {
+  if (p.r === undefined || p.r === '-') return null;
+  if (!p.s) return p.r === p.w ? 1 : 0;
+  return p.s[0] === p.r[0] && p.s[1] === p.r[1] ? 3 : way(p.s) === way(p.r) ? 1 : 0;
+}
+function setPick(e, what) {
+  if (!canPick(e)) { toast('That one has started.'); return; }
+  const all = { ...prefs.picks }, [a, b] = what.w && String(e.teams[1].id) === what.w ? [e.teams[1], e.teams[0]] : what.w ? e.teams : orderSides(e);
+  if (what.off) delete all[e.id];
+  else all[e.id] = { l: e.league, d: e.date, n: [a, b].map(t => t.name || t.abbr), g: [a, b].map(t => t.logo || ''), ...what };
+  prefs.picks = all;
+  savePrefs();
+}
+function pickControl(e) {
+  const p = pickOf(e) || {}, id = esc(String(e.id)), [a, b] = orderSides(e);
+  if (e.sport === 'cricket') return '<div class="pk-w" role="group" aria-label="Who will win">' + [a, b].map(t =>
+    '<button data-pick="' + id + '" data-w="' + esc(String(t.id)) + '" aria-pressed="' + (p.w === String(t.id)) + '">' + esc(teamWord(t, e.sport)) + '</button>').join('') + '</div>';
+  return [a, b].map((t, i) => { const v = p.s ? p.s[i] : null, who = esc(t.name || t.abbr); return '<div class="pk-r"><span class="pk-t">' + logoOf(t) + '<span>' + esc(teamWord(t, e.sport)) + '</span></span>' +
+    '<span class="pk-s"><button data-pick="' + id + '" data-i="' + i + '" data-by="-1" aria-label="One fewer for ' + who + '"' + (v ? '' : ' disabled') + '>\u2212</button>' +
+    '<b class="' + (v === null ? 'no' : '') + '" aria-live="polite">' + (v === null ? '\u2013' : v) + '</b>' +
+    '<button data-pick="' + id + '" data-i="' + i + '" data-by="1" aria-label="One more for ' + who + '">+</button></span></div>'; }).join('');
+}
+function pickPanel(e, d) {
+  if (!canPick(e)) return '';
+  const p = pickOf(e), c = d && d.chances, [a, b] = orderSides(e);
+  let say = e.sport === 'cricket' ? 'Who will win? 1 point if you are right.' : '3 points for the exact score, 1 for the right result.';
+  if (p) {
+    say = 'Saved. Change it any time before the start.';
+    if (c && p.s) {
+      const fav = c.home >= c.away && c.home >= c.draw ? 1 : c.away >= c.draw ? -1 : 0, word = fav ? teamWord(fav > 0 ? a : b, e.sport) : 'a draw';
+      say = way(p.s) === fav ? 'Saved. The bookmakers say ' + word + ' too.' : 'Saved. The bookmakers say ' + word + '.';
+    }
+  }
+  return '<div class="panel"><h3>Your prediction</h3>' + pickControl(e) + '<div class="pk-n"><span>' + esc(say) + '</span>' +
+    (p ? '<button class="lnk" data-pick="' + esc(String(e.id)) + '" data-off="1">Remove</button>' : '') + '</div></div>';
+}
+const pickSaid = p => (p.s ? p.s.join('\u2013') : p.n[0]);
+const pointsTag = n => '<span class="pp p' + n + '">' + (n ? '+' + n + (n === 1 ? ' point' : ' points') : 'No points') + '</span>';
+/** What you said, on a match that has started. */
+function saidPanel(e) {
+  const p = pickOf(e);
+  if (!p || e.state === 'pre') return '';
+  const n = e.state === 'post' && !spoiled(e) ? pickPoints(e.state === 'post' && p.r === undefined ? { ...p, r: resultNow(e) } : p) : null;
+  return '<div class="panel"><div class="said"><span>You said <b>' + esc(pickSaid(p)) + '</b></span>' + (n === null ? '' : pointsTag(n)) + '</div></div>';
+}
+/** What happened, in the shape a prediction keeps it. '-' where nobody can be right. */
+function resultNow(e) {
+  if (e.state !== 'post') return undefined;
+  if (e.sport === 'cricket') {
+    const w = e.winner || (e.teams.find(t => resultOf({ ...e, res: '' }, String(t.id)) === 'W') || {}).id;
+    // Somebody won, in words that do not say which of the two.
+    return w ? String(w) : /\bwon\b/i.test(e.summary || '') ? undefined : '-';
+  }
+  const s = orderSides(e).map(t => (t.score === '' || t.score === undefined ? NaN : Number(t.score)));
+  return s.some(Number.isNaN) || /postpon|cancel|abandon/i.test((e.detail || '') + (e.desc || '')) ? '-' : s;
+}
+let settling = false;
+const settleTried = new Map();
+/** Find out how the ones that are over finished, a few at a time. */
+async function settlePicks() {
+  if (settling) return;
+  const due = Object.entries(prefs.picks || {}).filter(([id, p]) => p.r === undefined && Date.parse(p.d) < Date.now() - 100 * 60000 && !(Date.now() - settleTried.get(id) < 600000)).slice(0, 4);
+  if (!due.length) return;
+  settling = true;
+  let got = 0;
+  for (const [id, p] of due) {
+    settleTried.set(id, Date.now());
+    try {
+      const d = await api('/sports/match?league=' + encodeURIComponent(p.l) + '&id=' + encodeURIComponent(id)), r = resultNow(d.event || {});
+      if (r === undefined) { if (Date.now() - Date.parse(p.d) < 12 * DAY) continue; }
+      if (!(prefs.picks || {})[id]) continue;
+      prefs.picks = { ...prefs.picks, [id]: { ...prefs.picks[id], r: r === undefined ? '-' : r, ...(d.chances ? { c: [d.chances.home, d.chances.draw, d.chances.away] } : {}) } };
+      got++;
+    } catch (_) { /* asked again later */ }
+  }
+  settling = false;
+  if (!got) return;
+  savePrefs(); drawPredict();
+  if (picksOpen) drawPicks();
+}
+function pickTally() {
+  const done = Object.values(prefs.picks || {}).filter(p => pickPoints(p) !== null), pts = done.map(pickPoints);
+  const both = done.filter(p => p.s && p.c), fav = c => (c[0] >= c[2] && c[0] >= c[1] ? 1 : c[2] >= c[1] ? -1 : 0);
+  return { done: done.length, points: pts.reduce((a, b) => a + b, 0), exact: pts.filter(n => n === 3).length, right: pts.filter(n => n > 0).length,
+    both: both.length, me: both.filter(p => way(p.s) === way(p.r)).length, them: both.filter(p => fav(p.c) === way(p.r)).length };
+}
+const toPick = () => events.filter(e => canPick(e) && Date.parse(e.date) < Date.now() + 7 * DAY && (sportFilter === 'all' || picksOpen || e.sport === sportFilter))
+  .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+function drawPredict() {
+  const host = $('#predict'), open = toPick().filter(e => !pickOf(e)), soon = open.filter(e => Date.parse(e.date) < Date.now() + DAY).length, t = pickTally(), any = Object.keys(prefs.picks || {}).length;
+  host.hidden = !open.length && !any;
+  if (host.hidden) { host.innerHTML = ''; return; }
+  const waiting = Object.values(prefs.picks || {}).filter(p => p.r === undefined).length;
+  const say = !any ? 'Call the scores and take on the bookmakers' : [t.done ? t.points + (t.points === 1 ? ' point' : ' points') : '', waiting ? waiting + ' waiting' : '', soon ? soon + ' more to predict' : ''].filter(Boolean).join(' · ');
+  const b = el('button', 'pgo', '<span><b>' + (any ? 'Your predictions' : 'Predict the scores') + '</b><small>' + esc(say) + '</small></span>' + CHEV);
+  b.onclick = () => openPicks();
+  host.replaceChildren(b);
+}
+let picksOpen = null;                  // { tab }
+function openPicks(tab) {
+  stepIn();
+  openEvent = null; openDetail = null; leagueOpen = null; armSheet();
+  picksOpen = { tab: tab || '', more: false };
+  $('#sheet').classList.remove('tight', 'brief');
+  $('#sheetHero').innerHTML = ''; heroShown = '';
+  $('#sheetBell').hidden = $('#sheetShare').hidden = true;
+  $('#sheetTitle').textContent = 'Your predictions';
+  drawPicks();
+  $('#sheetBody').scrollTop = 0;
+  showSheet(true);
+  settlePicks();
+}
+function drawPicks() {
+  const body = $('#sheetBody'), t = pickTally(), next = toPick(), all = Object.entries(prefs.picks || {}).sort(([, a], [, b]) => b.d.localeCompare(a.d));
+  const over = all.filter(([, p]) => p.r !== undefined || Date.parse(p.d) <= Date.now());
+  const tabs = [(next.length || !over.length) && ['next', 'To predict'], over.length && ['done', 'How you did']].filter(Boolean);
+  if (!tabs.some(x => x[0] === picksOpen.tab)) picksOpen.tab = tabs[0][0];
+  const seg = $('#sheetSeg');
+  seg.hidden = tabs.length < 2; seg.classList.remove('five');
+  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), tabs, picksOpen.tab, k => { picksOpen.tab = k; drawPicks(); body.scrollTop = 0; });
+  const keep = body.scrollTop;
+  if (picksOpen.tab === 'next') {
+    const mine = yoursFirst(next), shown = (picksOpen.more ? next : mine.slice(0, 8)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const days = new Map();
+    shown.forEach(e => { const k = dayTitle(e.date); if (!days.has(k)) days.set(k, []); days.get(k).push(e); });
+    body.innerHTML = !next.length ? note('Nothing to predict in the next week from what you follow.') :
+      '<p class="sub" style="margin:0 0 16px;font-size:calc(13px * var(--ts));color:var(--label-2)">Football: 3 points for the exact score, 1 for the right result. Cricket: 1 point for the winner.</p>' +
+      [...days].map(([k, list]) => '<section class="sect"><div class="sect-h"><span class="sect-t">' + esc(k) + '</span></div><div class="panel">' + list.map(e =>
+        '<div class="pkrow"><button class="pk-h" data-open="' + esc(String(e.id)) + '" aria-label="' + esc(e.line || e.name) + ', open the match"><span>' + esc(kickoff(e.date) + ' · ' + (e.leagueLabel || '')) + '</span>' + CHEV + '</button>' + pickControl(e) + '</div>').join('') + '</div></section>').join('') +
+      (shown.length < next.length ? '<button class="btn sec" id="pickMore">' + (next.length - shown.length) + ' more matches</button>' : '');
+    if ($('#pickMore')) $('#pickMore').onclick = () => { picksOpen.more = true; drawPicks(); };
+  } else {
+    const bar = (w, n, cls) => '<span>' + w + '</span><i class="' + cls + '" style="width:' + Math.round(100 * n / Math.max(1, t.both)) + '%"></i><b>' + n + ' of ' + t.both + '</b>';
+    const say = t.me > t.them ? 'You are beating the bookmakers' : t.me < t.them ? 'The bookmakers are ahead' : 'Level with the bookmakers';
+    body.innerHTML = (t.done ? '<div class="tally"><b>' + t.points + '</b><div><strong>' + (t.points === 1 ? 'point' : 'points') + ' from ' + t.done + (t.done === 1 ? ' match' : ' matches') + '</strong>' +
+        t.right + ' right' + (t.exact ? ', ' + t.exact + (t.exact === 1 ? ' exact score' : ' exact scores') : '') + '</div></div>' : '') +
+      (t.both ? '<div class="panel"><h3>' + esc(say) + '</h3><div class="vs">' + bar('You', t.me, 'a') + bar('Bookmakers', t.them, '') + '</div><div class="pk-n"><span>Right results, going by the bookmakers\u2019 favourite.</span></div></div>' : '') +
+      '<div class="panel">' + over.map(([id, p]) => {
+        const n = pickPoints(p), hid = prefs.hideScores && !revealed.has(id);
+        const title = p.s ? p.n[0] + (Array.isArray(p.r) && !hid ? ' ' + p.r.join('\u2013') + ' ' : ' v ') + p.n[1] : p.n.join(' v ');
+        return '<button class="pdone" data-open="' + esc(id) + '"><span><b>' + esc(title) + '</b><small>You said ' + esc(pickSaid(p)) + ' · ' + esc(shortDay(p.d)) + '</small></span>' +
+          (hid ? '' : n === null ? '<span class="pp">' + (p.r === '-' ? 'No result' : 'Waiting') + '</span>' : pointsTag(n)) + '</button>';
+      }).join('') + '</div>';
+  }
+  body.scrollTop = keep;
+}
+$('#sheetBody').addEventListener('click', ev => {
+  const open = picksOpen && ev.target.closest('[data-open]');
+  if (open) {
+    const id = open.dataset.open, p = (prefs.picks || {})[id], e = events.find(x => String(x.id) === id) ||
+      { id, league: p.l, leagueLabel: compLabels[p.l] || '', sport: sportOf(p.l), date: p.d, state: 'post', name: p.n.join(' v '), teams: p.n.map((name, i) => ({ id: '', name, abbr: name, short: name, logo: (p.g || [])[i] || '', score: '', home: !i })) };
+    openMatch(e);
+    return;
+  }
+  const b = ev.target.closest('[data-pick]');
+  if (!b) return;
+  const id = b.dataset.pick, e = openEvent && String(openEvent.id) === id ? openEvent : events.find(x => String(x.id) === id);
+  if (!e) return;
+  const p = pickOf(e) || {};
+  if (b.dataset.off || (b.dataset.w && p.w === b.dataset.w)) setPick(e, { off: true });
+  else if (b.dataset.w) setPick(e, { w: b.dataset.w });
+  else {
+    const s = p.s ? [...p.s] : [0, 0], i = Number(b.dataset.i);
+    // The first tap of the two has to be able to say nil.
+    if (p.s || b.dataset.by === '1') s[i] = Math.max(0, Math.min(20, s[i] + Number(b.dataset.by)));
+    setPick(e, { s });
+  }
+  drawPredict();
+  const at = b.dataset.by ? '[data-pick="' + id + '"][data-i="' + b.dataset.i + '"][data-by="' + b.dataset.by + '"]' : null;
+  if (picksOpen) drawPicks(); else drawSheet(openEvent, openDetail);
+  const again = at && $('#sheetBody').querySelector(at);
+  if (again && !again.disabled) again.focus({ preventScroll: true });
+});
+
 let boardToken = 0;
 // A one-off follow has done its job once the match is over and the result has
 // had time to arrive, so it stops costing the server a scoreboard poll.
@@ -2316,6 +2830,7 @@ function pruneMatches(list) {
 }
 
 async function loadBoard(manual) {
+  if (dayAt) loadDay(manual);
   if (followsNothing()) { events = []; loadingBoard = false; drawBoard(); syncHeaderSub(); return; }
   const token = ++boardToken;
   if (manual) $('#refreshBtn').classList.add('busy');
@@ -2379,7 +2894,7 @@ async function loadBoard(manual) {
     boardErr = null; offline = false; loadingBoard = false;
     drawTrouble();
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
-    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh); loadRail(); loadWorth(fresh);
+    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh); loadRail(); loadWorth(fresh); settlePicks();
     setBadge(fresh.filter(e => e.state === 'in').length);
   } catch (e) {
     if (token !== boardToken) return;
@@ -2711,7 +3226,7 @@ function showSheet(on) {
   document.body.style.overflow = on ? 'hidden' : '';
   if (on) $('#sheetClose').focus();
   else {
-    openEvent = null; openDetail = null; leagueOpen = null; teamOpen = null; trail = [];
+    openEvent = null; openDetail = null; leagueOpen = null; teamOpen = null; picksOpen = null; trail = [];
     clearInterval(sheetTimer); sheetTimer = null;
     dropWire();
     hush(true);
@@ -2909,7 +3424,7 @@ function openLeague(id, label) {
   $('#sheetHero').innerHTML = ''; heroShown = '';
   $('#sheetBell').hidden = $('#sheetShare').hidden = true;
   $('#sheetTitle').textContent = label;
-  loadTable(id);
+  loadTable(id); loadSeason(id);
   drawLeague();
   $('#sheetBody').scrollTop = 0;
   showSheet(true);
@@ -2920,11 +3435,12 @@ function drawLeague() {
   const waiting = !t || t.loading;
   const has = !waiting && t.table && (t.table.groups || []).length;
   // A tour or a cup has no table, so it is not offered one.
-  const tabs = [(waiting || has) && 'table', rows.length && 'matches'].filter(Boolean);
+  const due = seasons[id] || {};
+  const tabs = [(waiting || has) && 'table', (due.season || due.loading || due.error) && /^soccer\/(eng|esp|ita|ger|fra|ned|por)\.[12]$/.test(id) && 'predictor', rows.length && 'matches'].filter(Boolean);
   if (!tabs.includes(leagueOpen.tab)) leagueOpen.tab = tabs[0] || '';
   const seg = $('#sheetSeg');
   seg.hidden = tabs.length < 2;
-  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), tabs.map(k => [k, k === 'table' ? 'Table' : 'Matches']), leagueOpen.tab, k => {
+  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), tabs.map(k => [k, { table: 'Table', predictor: 'Predictor', matches: 'Matches' }[k]]), leagueOpen.tab, k => {
     leagueOpen.tab = k; drawLeague(); body.scrollTop = 0;
   });
   const keep = body.scrollTop;
@@ -2934,6 +3450,8 @@ function drawLeague() {
     const mine = new Set((t && t.table ? t.table.groups.flatMap(g => g.rows || []) : [])
       .filter(r => isYours({ league: id, sport: sportOf(id) }, r)).map(r => String(r.id)));
     body.innerHTML = waiting ? skel() : tableGroups(t.table, mine, sportOf(id));
+  } else if (leagueOpen.tab === 'predictor') {
+    body.innerHTML = tabPredictor(id);
   } else {
     const when = e => String(e.date || '');
     const live = rows.filter(e => e.state === 'in');
@@ -3177,13 +3695,14 @@ function drawTeam() {
 let trail = [], goingBack = false;
 function stepIn() {
   if (!goingBack && $('#sheet').classList.contains('open')) {
-    const at = $('#sheetBody').scrollTop, e = openEvent, d = openDetail, l = leagueOpen, t = teamOpen, tab = sheetTab;
+    const at = $('#sheetBody').scrollTop, e = openEvent, d = openDetail, l = leagueOpen, t = teamOpen, p = picksOpen, tab = sheetTab;
     const scroll = () => { $('#sheetBody').scrollTop = at; };
     if (e) trail.push(() => { openMatch(e); if (d) openDetail = d; if (tabsFor(openEvent, openDetail).includes(tab)) sheetTab = tab; drawSheet(openEvent, openDetail); scroll(); });
-    else if (l) trail.push(() => { openLeague(l.id, l.label); leagueOpen.tab = l.tab; drawLeague(); scroll(); });
+    else if (p) trail.push(() => { openPicks(p.tab); picksOpen.more = p.more; drawPicks(); scroll(); });
+    else if (l) trail.push(() => { openLeague(l.id, l.label); leagueOpen = { ...l }; drawLeague(); scroll(); });
     else if (t) trail.push(() => { openTeam(t.key, t.face); teamOpen.tab = t.tab; drawTeam(); scroll(); });
   }
-  teamOpen = null;
+  teamOpen = null; picksOpen = null;
   $('#sheetBack').hidden = !trail.length;
 }
 function stepBack() {
@@ -3279,7 +3798,7 @@ function drawSheet(e, d) {
   if (studying() && $('.an', body)) return;
   const keep = body.scrollTop;
   wantWords(e);
-  let html = renderTab(sheetTab, e, d);
+  let html = (sheetTab === tabs[0] ? saidPanel(e) : '') + renderTab(sheetTab, e, d);
   if (d && d.error) html += '<p class="note bad" style="text-align:center;padding:8px">Detail unavailable: ' + esc(d.error) + '</p>';
   body.innerHTML = html;
   // A tab whose whole content is one line of explanation: let it have the
@@ -3527,13 +4046,13 @@ function scorerPanel(d) {
 }
 function tabPreview(e, d) {
   if (!d) return skel();
-  const h = oddsPanel(e, d) + standPanel(e) + scorerPanel(d) + meetingsPanel(e, d) + formPanel(d);
+  const h = oddsPanel(e, d) + (e.sport === 'football' ? pickPanel(e, d) : '') + stakePanel(e) + standPanel(e) + scorerPanel(d) + meetingsPanel(e, d) + formPanel(d);
   if (h) return h + (e.sport === 'football' && !(d.lineups || []).length
     ? '<p class="note" style="text-align:center">Line-ups come out about an hour before kick-off.</p>' : '');
   const rest = e.sport === 'cricket' ? latelyPanel(e) + (seriesOf(e, d) ? tabSeries(e, d) : '') : '';
-  if (rest) return rest;
+  if (rest) return pickPanel(e, d) + rest;
   if (e.sport === 'cricket') {
-    return note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
+    return pickPanel(e, d) + note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
       '. The scorecard opens with the first ball.');
   }
   return note('Nothing to preview yet. Team news usually lands about an hour before kick-off.');
