@@ -220,3 +220,12 @@ test('the count for one village is not given as the count for the disaster', asy
   assert.equal(await say('13 dead in Gurez avalanche'), 'papers');
   assert.equal(await say('More than 40 dead in Kashmir avalanche'), 'ai');
 });
+
+test('the same thing in Indore and in another city is two stories', () => {
+  const it = (topic, outlet, title, about, url) => ({ topic, outlet, title, about, url, at: NOW - H, pos: 0 });
+  const got = require('../backend/news/rank').stories([
+    it('indore', 'Free Press Journal', 'Indore police catch 267 drunk drivers on New Year Eve', 'Police checked drivers across Indore.', 'https://a/1'),
+    it('india', 'The Hindu', '3,466 drunk drivers caught by police on New Year Eve in Hyderabad', 'Hyderabad police checked drivers.', 'https://b/1'),
+    it('india', 'NDTV', 'Indore police catch 267 drunk drivers on New Year Eve', 'Drivers were checked in Indore.', 'https://c/1')], NOW, new Map());
+  assert.deepEqual(got.map(s => s.items.length).sort(), [1, 2]);
+});

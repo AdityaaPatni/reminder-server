@@ -22,6 +22,7 @@
 @media (prefers-color-scheme:dark){:root{
   --bg:#07090c;--surface:#101419;--label:#fff;--label-2:#b3bdc9;--label-3:#8b97a5;--sep:rgba(255,255,255,.11);
   --accent:#d6ff3f;--on-accent:#07090c;--fill:rgba(255,255,255,.09);--crit:#ff6b5e}}
+html{overscroll-behavior-y:contain}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--bg);z-index:6}
 body{background:var(--bg);color:var(--label);font:400 16px/1.4 Archivo,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%;min-height:100dvh;padding:0 16px calc(var(--foot) + 12px);max-width:600px;margin:0 auto}
@@ -35,23 +36,28 @@ header{display:flex;align-items:flex-end;justify-content:space-between;padding:v
 h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 #when{display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0;font-size:13px;line-height:1.3;color:var(--label-3);text-align:right}
 #when svg{width:18px;height:18px;color:var(--accent)} #when.busy svg{animation:turn .9s linear infinite} @keyframes turn{to{transform:rotate(360deg)}}
-#when b{display:block;color:var(--accent);font-weight:600}
+#when b{display:block;color:var(--label);font-weight:600} #when em{font-style:normal;font-weight:600;color:var(--accent)}
+.hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #say{padding:8px 0;font-size:13px;color:var(--label-2);border-bottom:1px solid var(--sep)}
 
 .story{border-bottom:1px solid var(--sep)}
 .story > button{display:block;width:100%;padding:calc(9px * var(--k)) 0}
 .meta{display:flex;gap:6px;font-size:11.5px;line-height:1.25;color:var(--label-3)}
-.meta b{font-weight:600;color:var(--accent)}
-.new{margin-left:auto;color:var(--accent);font-weight:600}
+.meta b{font-weight:650;color:var(--label)}
+.new{display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--accent);font-weight:650} .new::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.story > button:active{opacity:.55} .read h2,.read h3{color:var(--label-3)} .read:has([aria-expanded=true]) :is(h2,h3){color:var(--label)}
 .story h2,.story h3{font-size:calc(17px * var(--k));font-weight:650;line-height:1.2;letter-spacing:-.008em;margin:calc(3px * var(--k)) 0;text-wrap:pretty}
 .lead h2{font-size:calc(23px * var(--k));font-weight:750;line-height:1.1;letter-spacing:-.018em}
 .tight .story:not(:has([aria-expanded=true])) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .story p{font-size:calc(14px * var(--k));line-height:1.34;color:var(--label-2);text-wrap:pretty}
-.more{padding:0 0 14px}
+.more{padding:0 0 14px;overflow:hidden}
 .more p{font-size:15px;line-height:1.5;color:var(--label);margin-bottom:10px}
-.from{font-size:13px;color:var(--label-3);margin-bottom:6px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
-.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--fill);color:var(--label);font-size:14px;font-weight:550;text-decoration:none}
+.go{display:flex;gap:8px;margin-top:2px}
+.go a,.go button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 16px;border-radius:12px;background:var(--fill);color:var(--label);font-size:15px;font-weight:600;text-decoration:none}
+.go a{flex:1} .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} .go :active,.links a:active,.btn:active,.jump button:active{opacity:.6}
+.links{align-items:center;gap:0 16px;margin-top:6px;font-size:14px;color:var(--label-3)}
+.links a{display:inline-flex;align-items:center;min-height:44px;color:var(--label-2);font-weight:550;text-decoration:underline;text-decoration-color:var(--sep);text-underline-offset:4px}
 .done{padding:16px 0 4px;color:var(--label-3);font-size:13px;text-align:center}
 .done button{min-height:44px;color:var(--accent);font-weight:600;text-align:center}
 .done b{display:block;color:var(--label);font-size:15px;font-weight:600}
@@ -60,8 +66,11 @@ h2.sec{font-size:20px;font-weight:750;letter-spacing:-.01em;padding:18px 0 6px;b
 .jump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:8px 16px;position:sticky;top:env(safe-area-inset-top);background:var(--bg);z-index:4}
 h2.sec{scroll-margin-top:calc(env(safe-area-inset-top) + 48px)} .story{scroll-margin:60px 0}
 .jump::-webkit-scrollbar{display:none}
-.jump button{flex:1 0 auto;min-height:40px;padding:0 11px;border-radius:12px;background:var(--fill);font-size:14px;font-weight:550;text-align:center}
+.jump button{flex:1 0 auto;min-height:40px;padding:0 11px;border-radius:12px;background:var(--fill);font-size:14px;font-weight:550;text-align:center;transition:background .15s,color .15s}
+.jump [aria-current]{background:var(--label);color:var(--bg);font-weight:650}
 
+.group{margin-top:8px;padding:0 16px;border-radius:16px;background:var(--surface)} .group .row:last-child{border:0} #alerts h2.sec{border:0;padding:22px 0 0;font-size:17px}
+.off{display:block;width:100%;min-height:50px;margin-top:14px;text-align:center;color:var(--crit);font-weight:600}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--sep)}
 .row small{display:block;font-size:13px;color:var(--label-3)}
 .row select{min-height:44px;padding:0 4px;color:var(--accent);font-weight:600;text-align:right}
@@ -78,14 +87,16 @@ nav{position:fixed;left:0;right:0;bottom:0;height:var(--foot);padding-bottom:env
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:550;color:var(--label-3)}
 nav svg,#when svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} nav svg{width:23px;height:23px}
 nav button[aria-current]{color:var(--accent);font-weight:650}
-.wait{height:84px;margin:12px 0;border-radius:12px;background:var(--fill)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.wait{padding:12px 0 14px;border-bottom:1px solid var(--sep);animation:wait 1.4s ease-in-out infinite alternate} @keyframes wait{from{opacity:1}to{opacity:.45}}
+.wait::before,.wait::after{content:"";display:block;height:44px;border-radius:8px;background:var(--fill)} .wait::after{height:28px;width:72%;margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important} .wait{animation:none} #when.busy svg{animation-duration:3s}}
 </style>
 </head>
 <body>
 <header><h1>NEWS</h1><button id="when" aria-label="Refresh the news"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></header>
+<div id="tell" class="hush" role="status"></div>
 <div id="say" role="status" hidden></div>
-<main id="today"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></main>
+<main id="today"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></main>
 <main id="topics" hidden></main>
 <main id="alerts" hidden></main>
 <nav aria-label="Sections"><button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg>Today</button><button data-v="topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Topics</button><button data-v="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alerts</button></nav>
@@ -106,20 +117,44 @@ let data = load('last'), view = 'today', open = null, failed = false;
 let before = null;
 function arrive() { const v = load('visit', { at: 0, ids: [] }); before = !v.at ? null : Date.now() - v.at > 30 * 60e3 ? v.ids : v.before ?? null; }
 arrive();
+/* Opened stories are dimmed, so the eye goes to the ones that are left. */
+let read = load('read', []);
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const isNew = s => before !== null && !before.includes(s.id);
 
 const hour = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
 const time = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60e3)); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
 
+function share(s) {
+  const b = el('button', { onclick: () => navigator.share({ title: s.title, text: s.title, url: s.links[0].url }).catch(() => {}) });
+  b.setAttribute('aria-label', 'Share this story');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+  return b;
+}
+
+function toggle(id) {
+  const shut = open === id, was = document.getElementById('s-' + id).getBoundingClientRect().top;
+  open = shut ? null : id;
+  if (!shut && !read.includes(id)) { read = [id, ...read].slice(0, 300); save('read', read); }
+  draw();
+  const n = document.getElementById('s-' + id);
+  if (!n) return;
+  // The one above may have closed: what was tapped stays under the finger.
+  scrollBy(0, n.getBoundingClientRect().top - was);
+  const m = n.querySelector('.more');
+  if (m && !still()) m.animate({ height: ['0px', m.offsetHeight + 'px'], opacity: [0, 1] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+
 function story(s, lead, inTopic) {
   const isOpen = open === s.id;
   const meta = el('div', { className: 'meta' }, inTopic ? '' : el('b', { textContent: TOPICS[s.topic] }), el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
-  const b = el('button', { onclick: () => { open = isOpen ? null : s.id; draw(); } }, meta, el(inTopic ? 'h3' : 'h2', { textContent: s.title }), s.line && !(isOpen && s.more) ? el('p', { textContent: s.line }) : '');
+  const b = el('button', { onclick: () => toggle(s.id) }, meta, el(inTopic ? 'h3' : 'h2', { textContent: s.title }), s.line && !(isOpen && s.more && s.more.includes(s.line.slice(0, 40))) ? el('p', { textContent: s.line }) : '');
   b.setAttribute('aria-expanded', isOpen);
-  const n = el('article', { className: 'story' + (lead ? ' lead' : ''), id: 's-' + s.id }, b);
+  const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) ? ' read' : ''), id: 's-' + s.id }, b);
   if (isOpen) n.append(el('div', { className: 'more' }, s.more ? el('p', { textContent: s.more }) : '',
-    el('div', { className: 'from', textContent: 'Read the full story at' }), el('div', { className: 'links' }, ...s.links.map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name })))));
+    el('div', { className: 'go' }, s.links[0] ? el('a', { href: s.links[0].url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Read at ' + s.links[0].name }) : '', s.links[0] && navigator.share ? share(s) : ''),
+    s.links.length > 1 ? el('div', { className: 'links' }, 'Also in', ...s.links.slice(1, 3).map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name }))) : ''));
   return n;
 }
 
@@ -141,34 +176,60 @@ function fit() {
   // And it takes the room there is, when the headlines are short.
   for (const tight of [false, true]) {
     box.classList.toggle('tight', tight);
-    for (let k = 1.12; k >= 0.86; k -= 0.02) { box.style.setProperty('--k', k.toFixed(2)); if (fits()) return; }
+    for (let k = 1.2; k >= 0.86; k -= 0.02) { box.style.setProperty('--k', k.toFixed(2)); if (fits()) return; }
   }
 }
 
+let said = '', saidTimer = 0;
+function tell(t) { said = t; $('#tell').textContent = t; clearTimeout(saidTimer); saidTimer = setTimeout(() => { said = ''; $('#tell').textContent = ''; head(); }, 4000); head(); }
+const everyStory = d => [...new Map([...d.stories, ...d.topics.flatMap(t => t.stories)].map(s => [s.id, s])).values()];
+function head() {
+  const fresh = data ? data.stories.filter(isNew).length : 0;
+  $('#when span').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), ...(said ? [el('em', { textContent: said })] : data ? [...(fresh ? [el('em', { textContent: fresh + ' new' }), ', '] : []), 'updated ' + time(data.at)] : ['Loading…']));
+}
+
 function draw() {
+  head();
   const held = document.activeElement && document.activeElement.closest('.story');
-  $('#when span').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), data ? 'Updated ' + time(data.at) : '');
   const old = data && Date.now() - data.at > 60 * 60e3;
   $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'This is the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
   if (data) {
     $('#today').replaceChildren(...data.stories.map((s, i) => story(s, !i)), el('div', { className: 'done' }, el('b', { textContent: 'You’re up to date' }), next()));
     const secs = data.topics.filter(t => t.stories.length);
-    $('#topics').replaceChildren(el('div', { className: 'jump' }, ...secs.map(t => el('button', { textContent: t.name, onclick: () => $('#t-' + t.id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) }))),
+    $('#topics').replaceChildren(el('div', { className: 'jump' }, ...secs.map(t => { const b = el('button', { textContent: t.name, onclick: () => { aimed = t.id; spy(); clearTimeout(aimTimer); aimTimer = setTimeout(() => { aimed = null; }, 900); $('#t-' + t.id).scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); } }); b.dataset.t = t.id; return b; })),
       ...secs.flatMap(t => [el('h2', { className: 'sec', id: 't-' + t.id, textContent: t.name }), ...t.stories.map(s => story(s, false, true))]));
   } else if (failed) {
-    $('#today').replaceChildren(el('div', { className: 'box' }, el('h2', { textContent: 'No news yet' }), el('p', { textContent: navigator.onLine ? 'The news server did not answer. It can take a minute to wake up.' : 'You are offline. Connect to get today’s news.' }), el('button', { className: 'btn', textContent: 'Try again', onclick: refresh })));
+    $('#today').replaceChildren(el('div', { className: 'box' }, el('h2', { textContent: 'No news yet' }), el('p', { textContent: navigator.onLine ? 'The news server did not answer. It can take a minute to wake up.' : 'You are offline. Connect to get today’s news.' }), el('button', { className: 'btn', textContent: 'Try again', onclick: () => refresh() })));
   }
   // Redrawing must not lose the place of somebody using VoiceOver or a keyboard.
   if (held && document.getElementById(held.id)) document.getElementById(held.id).querySelector('button').focus({ preventScroll: true });
-  fit();
+  fit(); spy();
 }
 
-function show(v) {
+let aimed = null, aimTimer = 0;
+function spy() {
+  if (view !== 'topics') return;
+  const secs = [...document.querySelectorAll('#topics h2.sec')]; if (!secs.length) return;
+  const end = scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+  const at = aimed || (end ? secs.at(-1) : secs.filter(h => h.getBoundingClientRect().top < 130).at(-1) || secs[0]).id.slice(2);
+  for (const b of document.querySelectorAll('.jump button')) {
+    if ((b.dataset.t === at) === b.hasAttribute('aria-current')) continue;
+    if (b.dataset.t !== at) { b.removeAttribute('aria-current'); continue; }
+    b.setAttribute('aria-current', 'true');
+    const bar = b.parentNode; bar.scrollLeft = b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2;
+  }
+}
+addEventListener('scroll', spy, { passive: true });
+
+/* Each tab is left where it was. Tapping the one you are on goes to its top. */
+const places = {};
+function show(v, keep) {
+  if (view !== v) places[view] = scrollY;
   view = v;
   for (const m of document.querySelectorAll('main')) m.hidden = m.id !== v;
   for (const b of document.querySelectorAll('nav button')) b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  scrollTo(0, 0);
   if (v === 'alerts') drawAlerts(); else draw();
+  scrollTo(0, keep && places[v] || 0); spy();
 }
 
 function reveal(id) {
@@ -272,25 +333,43 @@ function drawAlerts() {
     else b.append(el('p', { textContent: 'This browser cannot receive notifications.' }));
     out.push(b);
   }
-  out.push(el('div', { id: 'note', role: 'status' }), el('h2', { className: 'sec', textContent: 'When' }), row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
-    row('Big breaking news', 'At most 3 a day, never from 10 pm to 7 am', tick(prefs.breaking, v => { prefs.breaking = v; })),
-    el('h2', { className: 'sec', textContent: 'Topics' }), ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
+  out.push(el('div', { id: 'note', role: 'status' }), el('h2', { className: 'sec', textContent: 'When' }), el('div', { className: 'group' }, row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
+    row('Big breaking news', 'At most 3 a day, never from 10 pm to 7 am', tick(prefs.breaking, v => { prefs.breaking = v; }))),
+    el('h2', { className: 'sec', textContent: 'Topics' }), el('div', { className: 'group' }, ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
       const now = ALL.filter(x => (x === t ? v : prefs.topics.includes(x)));
       if (!now.length) { box.checked = true; return; }
       prefs.topics = now; refresh();
-    }))));
-  if (prefs.on) out.push(el('button', { className: 'btn quiet', textContent: 'Turn off alerts', onclick: turnOff }));
+    })))));
+  if (prefs.on) out.push(el('button', { className: 'off', textContent: 'Turn off alerts', onclick: turnOff }));
   $('#alerts').replaceChildren(...out);
 }
 
 /* ------------------------------------------------------------- start ---- */
-for (const b of document.querySelectorAll('nav button')) b.onclick = () => { open = null; show(b.dataset.v); };
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => { open = null; if (view === b.dataset.v && scrollY > 0) { draw(); scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); } else show(b.dataset.v, true); };
 addEventListener('resize', fit);
 if (document.fonts) document.fonts.ready.then(fit);
 draw();
 const asked = location.hash.slice(1);
 if (asked) { history.replaceState(null, '', '/news/'); openAlert(asked); } else refresh();
-$('#when').onclick = () => refresh();
+async function ask() {
+  const had = new Set(data ? everyStory(data).map(s => s.id) : []);
+  await refresh();
+  if (view === 'alerts' || !data || failed) return tell(failed ? 'Could not refresh' : 'Up to date');
+  const n = everyStory(data).filter(s => !had.has(s.id)).length;
+  tell(n ? n + (n === 1 ? ' new story' : ' new stories') : 'Nothing new yet');
+}
+$('#when').onclick = ask;
+/* Pull down to refresh: a Home Screen app on an iPhone has none of its own. */
+let pull = null;
+addEventListener('touchstart', e => { pull = scrollY <= 0 && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 } : null; }, { passive: true });
+addEventListener('touchmove', e => {
+  if (!pull) return;
+  const t = e.touches[0], d = t.clientY - pull.y;
+  if (Math.abs(t.clientX - pull.x) > Math.max(20, d)) { pull = null; $('#when svg').style.transform = ''; return; }
+  pull.d = scrollY <= 0 ? d : 0;
+  $('#when svg').style.transform = pull.d > 0 ? `rotate(${Math.min(pull.d, 110) * 3}deg)` : '';
+}, { passive: true });
+for (const k of ['touchend', 'touchcancel']) addEventListener(k, () => { const go = k === 'touchend' && pull && pull.d > 110; pull = null; $('#when svg').style.transform = ''; if (go) ask(); });
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id) { history.replaceState(null, '', '/news/'); openAlert(id); } });
 /* A phone wakes the app where it was left and does not load it again, so coming
    back is when a new visit starts. */

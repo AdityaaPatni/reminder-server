@@ -33,7 +33,7 @@ const COMMON = new Set(words('India Indian Maharashtra Delhi Mumbai Gujarat Karn
 function group(items) {
   const docs = items.map(it => {
     const t = words(it.title), b = words(it.about.slice(0, 220)).filter(w => !t.includes(w));
-    return { it, w: new Map([...t.map(x => [x, 1]), ...b.map(x => [x, 0.4])]) };
+    return { it, home: it.topic === 'indore', away: it.topic !== 'indore' && !/indore|madhya pradesh|\bMP\b/.test((it.title + ' ' + it.about).replace(/indore/gi, 'indore').replace(/madhya pradesh/gi, 'madhya pradesh')), w: new Map([...t.map(x => [x, 1]), ...b.map(x => [x, 0.4])]) };
   });
   const df = new Map();
   for (const d of docs) for (const k of d.w.keys()) df.set(k, (df.get(k) || 0) + 1);
@@ -45,12 +45,15 @@ function group(items) {
     for (const [k, v] of d.w) d.w.set(k, v / n);
   }
   const alike = (a, b) => { let s = 0; for (const [k, v] of a.w) { const o = b.w.get(k); if (o) s += v * o; } return s; };
+  // Every city had drunk drivers on New Year's Eve. Indore's are not Hyderabad's.
+  const apart = (a, b) => (a.some(d => d.home) && b.some(d => d.away)) || (a.some(d => d.away) && b.some(d => d.home));
   const groups = [], byWord = new Map();
   for (const d of docs.sort((a, b) => a.it.at - b.it.at)) {
     const near = new Set();
     for (const [k, v] of d.w) if (v > 0.12) for (const g of byWord.get(k) || []) near.add(g);
     let best = null, top = 0;
     for (const g of near) {
+      if (apart([d], g)) continue;
       const s = g.map(x => alike(d, x)).sort((a, b) => b - a), close = s.slice(0, 3).reduce((a, b) => a + b, 0) / Math.min(3, s.length);
       if (close > top && s[0] >= 0.3) { top = close; best = g; }
     }
@@ -64,6 +67,7 @@ function group(items) {
   const samePlace = (a, b) => a.key.filter(k => b.key.includes(k)).length >= 3 && alike(a, b) > 0.22;
   const all = groups.sort((a, b) => b.length - a.length).map(sum);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    if (apart(all[i].g, all[j].g)) continue;
     if (alike(all[i], all[j]) < JOIN && !samePlace(all[i], all[j])) continue;
     all[i] = sum([...all[i].g, ...all[j].g]); all.splice(j, 1); j = i;
   }

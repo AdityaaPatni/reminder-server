@@ -111,7 +111,7 @@ function parse(xml, feed, now = Date.now()) {
       if (title.endsWith(' - ' + outlet)) title = title.slice(0, -outlet.length - 3);
       about = '';
     }
-    about = about.replace(/^Preferred Source Google Discover\s*/i, '');
+    about = about.replace(/^Preferred Source Google Discover\s*/i, '').replace(/([a-z]{3}[.!?])(?=[A-Z][a-z]* )/g, '$1 ');
     if (SHOPS.test(outlet)) continue;
     if (feed.topic === 'indore' && !/indore/i.test(title + about.slice(0, 400) + url)) continue;
     const at = Date.parse(text(tag(x, 'pubDate') || tag(x, 'published') || tag(x, 'news:publication_date') || tag(x, 'dc:date') || tag(x, 'updated')));
