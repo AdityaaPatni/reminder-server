@@ -1860,7 +1860,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       rows: [row('totalShots', 'Shots'), row('foulsCommitted', 'Fouls')] } });
     await page.click('#sheetSeg button:has-text("Stats")');
     await page.waitForSelector('.strow');
-    assert.deepEqual(await page.$$eval('.strow', rs => rs.map(r => r.querySelectorAll('.up').length)), [1, 0]);
+    assert.deepEqual(await page.$$eval('.strow', rs => rs.map(r => r.querySelectorAll('b.dn').length)), [1, 0]);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -2913,6 +2913,104 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.evaluate(() => openTeam('football:359', { name: 'Arsenal' }));
     assert.equal(await page.locator('#sheetShare').isVisible(), false, 'a team is not a match');
     assert.deepEqual(errors.filter(x => !/404/.test(x)), []);
+    await ctx.close();
+  });
+
+  test('with nothing live, the next match of yours leads the page and counts down', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { follow: { football: ['359'] } });
+    const pre = (id, hours, ids = ['359', '363']) => match({ id, state: 'pre', clock: '', detail: '', date: new Date(Date.now() + hours * 3600000 - 20000).toISOString(),
+      teams: match().teams.map((t, i) => ({ ...t, id: ids[i], score: '' })) });
+    board = { at: new Date().toISOString(), events: [pre('other', 1, ['1', '2']), pre('mine', 27), pre('later', 60)] };
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.waitForSelector('.nextup');
+    assert.match((await page.locator('.nextup').innerText()).replace(/\s+/g, ' '), /Arsenal Your next match 1 ?d ?3 ?h .* Chelsea/);
+    await page.click('.nextup');
+    await page.waitForSelector('#sheet.open');
+    assert.equal(await page.evaluate(() => openEvent.id), 'mine');
+    await page.click('#sheetClose');
+    // Something being played is the better use of the room.
+    board = { at: new Date().toISOString(), events: [match({ id: 'on' }), pre('mine', 27)] };
+    await page.evaluate(() => loadBoard(true));
+    await page.waitForSelector('#livestrip .ltile');
+    assert.equal(await page.locator('#nextup').isVisible(), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('only the first tab has the whole header', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await openSheet(page, FB({ venue: 'Emirates Stadium, London' }), GOAL);
+    const tall = () => page.evaluate(() => document.querySelector('.hfold').getBoundingClientRect().height);
+    const was = await tall();
+    assert.ok(was > 30);
+    await page.click('#sheetSeg button:has-text("Analysis")');
+    await page.waitForTimeout(400);
+    assert.ok(await tall() < 2);
+    await page.click('#sheetSeg button:has-text("Timeline")');
+    await page.waitForTimeout(400);
+    assert.equal(await tall(), was);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a football preview says who is favourite and who scores, and the chances are in the header\'s order', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const pre = match({ state: 'pre', clock: '', detail: '', date: new Date(Date.now() + 7200000).toISOString() });
+    const who = i => ({ ...pre.teams[i], player: 'Striker ' + i, played: 18, goals: 9 - i, assists: i });
+    await openSheet(page, pre, { chances: { home: 21, draw: 24, away: 55 }, scorers: [who(0), who(1)] });
+    const text = (await page.locator('.fav').innerText()).replace(/\s+/g, ' ');
+    assert.match(text, /Chelsea are favourites 21% Arsenal 24% Draw 55% Chelsea/);
+    const say = (await page.locator('#sheetBody').innerText()).replace(/\s+/g, ' ');
+    assert.match(say, /Striker 0 18 matches 9 .*Striker 1 18 matches · 1 assist 8/);
+    await page.evaluate(() => { openDetail.chances = { home: 38, draw: 27, away: 35 }; drawSheet(openEvent, openDetail); });
+    assert.match(await page.locator('.fav').innerText(), /Too close to call/);
+    await page.evaluate(() => { openDetail.chances = null; openDetail.scorers = null; drawSheet(openEvent, openDetail); });
+    assert.equal(await page.locator('.fav').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the home side is first on the pitch, and each side keeps its colour in the stats', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const man = n => ({ id: String(n), name: 'Player ' + n, short: 'P' + n, jersey: String(n), pos: '' });
+    const side = (homeAway, name) => ({ id: homeAway, name, abbr: name.slice(0, 3), homeAway, formation: '4-4-2', starters: [man(1), man(2)], bench: [] });
+    const t = match().teams;
+    await openSheet(page, match(), { timeline: [], lineups: [side('away', 'Chelsea'), side('home', 'Arsenal')],
+      stats: { home: t[0], away: t[1], rows: [{ name: 'shots', label: 'Shots', home: '3', away: '9', homeNum: 3, awayNum: 9, unit: '' }] } });
+    await page.click('#sheetSeg button:has-text("Line-ups")');
+    assert.deepEqual(await page.$$eval('#sheetBody .fmt b', bs => bs.map(b => b.textContent)), ['Arsenal', 'Chelsea']);
+    const box = async q => (await page.locator(q).boundingBox()).y;
+    assert.ok(await box('.phalf.home') < await box('.phalf.visitors'));
+    await page.click('#sheetSeg button:has-text("Stats")');
+    const [want, got] = await page.evaluate(() => {
+      const c = v => { const i = document.createElement('i'); i.style.color = 'var(' + v + ')'; document.body.appendChild(i); return getComputedStyle(i).color; };
+      return [[c('--side-a'), c('--side-b')], ['.bl i', '.br i'].map(q => getComputedStyle(document.querySelector('.stbars ' + q)).backgroundColor)];
+    });
+    assert.deepEqual(got, want);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a cricket preview has what each side did lately', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const pre = cricketMatch({ state: 'pre', summary: '', date: new Date(Date.now() + 7200000).toISOString() });
+    pre.teams = pre.teams.map((t, i) => ({ ...t, id: String(501 + i), score: '' }));
+    const [us, them] = pre.teams;
+    let asked = 0;
+    await page.route('**/sports/team?*', r => { asked += 1; const mine = /501/.test(decodeURIComponent(r.request().url()));
+      return r.fulfill({ json: { team: {}, next: [], last: mine ? [{ id: 'p1', league: 'cricket/8044', sport: 'cricket', state: 'post', res: 'W', date: new Date(Date.now() - 86400000 * 2).toISOString(),
+        teams: [{ ...us, score: '201/5' }, { ...them, score: '150 (18.2/20 ov, target 202)' }] }] : [] } }); });
+    await openSheet(page, pre, {});
+    await page.waitForSelector('.fchips');
+    assert.equal(await page.locator('.fg').count(), 1);
+    assert.equal(await page.locator('.fg').getAttribute('aria-label'), 'Won 201/5 against ' + them.name);
+    await page.evaluate(() => drawSheet(openEvent, openDetail));
+    assert.equal(asked, 2, 'each side once');
+    assert.deepEqual(errors, []);
     await ctx.close();
   });
 });

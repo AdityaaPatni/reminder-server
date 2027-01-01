@@ -673,6 +673,38 @@ function footballForm(summary) {
   return form.length || (head && head.summary) ? { form, head } : null;
 }
 
+/**
+ * What the bookmakers make of a match that has not started, as three whole
+ * percentages that add up to a hundred. Their prices come to more than that,
+ * the rest being their cut, so each is its share of the total.
+ */
+function footballChances(summary) {
+  const s = summary || {};
+  // "-120" is staked to win 100; "300" is what 100 wins.
+  const chance = o => {
+    const raw = (o || {}).moneyLine, m = /^even$/i.test(String(raw)) ? 100 : Number(raw);
+    return raw === null || raw === undefined || !(Math.abs(m) >= 100) ? NaN : m > 0 ? 100 / (m + 100) : -m / (100 - m);
+  };
+  for (const o of [...(s.pickcenter || []), ...(s.odds || [])]) {
+    const raw = [o.homeTeamOdds, o.drawOdds, o.awayTeamOdds].map(chance), sum = raw.reduce((t, x) => t + x, 0);
+    // Three prices that come to much less or more are not one market.
+    if (!(sum > .97 && sum < 1.35)) continue;
+    const [home, draw] = raw.map(x => Math.round(x / sum * 100));
+    return { home, draw, away: 100 - home - draw };
+  }
+  return null;
+}
+
+/** Each side's top scorer this season, before a match in which they may add to it. */
+function footballScorers(summary) {
+  const out = (((summary || {}).leaders) || []).map(t => {
+    const top = ((((t.leaders || []).find(l => l.name === 'goalsLeaders') || {}).leaders) || [])[0];
+    const said = k => Number((new RegExp('\\b' + k + ': (\\d+)').exec((top || {}).shortDisplayValue || '') || [])[1] || 0);
+    return { ...teamBits(t.team), player: ((top || {}).athlete || {}).displayName || '', played: said('M'), goals: said('G'), assists: said('A') };
+  }).filter(x => x.player && x.goals);
+  return out.length ? out : null;
+}
+
 /* ------------------------------------------------- cricket scorecard ---- */
 
 /** "48.3" is 48 overs and 3 balls, not 48.3 overs. */
@@ -1077,7 +1109,7 @@ module.exports = {
   howOut, bestOf,
   footballKeyEvents, keyEventsFrom, footballCommentary, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
-  matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,
+  matchSummary, footballLineups, footballTeamStats, footballForm, footballChances, footballScorers, cricketScorecard, standings,
   oversToDecimal, cricketAllBalls, cardFromBalls,
   crestOf, crestByName, crestById, crestOfOther,
   shortName, surname,

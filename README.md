@@ -557,6 +557,14 @@ when the tab is opened, apart from the charts, which do not wait for them. It st
 requests a day, the last 30 kept for questions, only answers a subscribed phone, and `/health` says under `sports.ai` whether it is on,
 when it last worked and the last error, never the key.
 
+### Before a match
+
+When nothing is being played, the top of the board is your next match, counting down. A
+football match that has not started has who is favourite (the bookmakers' prices in ESPN's
+match feed, with their cut taken out, as three percentages), each side's top scorer, where
+they stand, and the last times they met. A cricket match has what each side did in the last
+two weeks and the series it belongs to.
+
 ### Moving around a match
 
 Swipe sideways for the next tab (not from a chart, or from anything that itself scrolls
@@ -564,7 +572,8 @@ sideways), and pull the sheet down to put it away. A live match says under its s
 ahead: the chance of winning in a limited-overs match, or who has had the last ten minutes of
 a football match. More than three substitutions are folded into one line under the moments.
 The share button draws the match on a 1080 by 1080 canvas and hands the picture to the phone's
-share sheet; where there is none, it is saved.
+share sheet; where there is none, it is saved. Only the first tab has the whole header; the
+others keep the score and give the rest of the room to what is being read.
 
 ### Leagues
 

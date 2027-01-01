@@ -351,6 +351,22 @@ button.card-h:active .lg{opacity:.55}
    pixel once the bell has taken its 32 out of the bottom line. */
 .ltile{position:relative;flex:0 0 158px;height:158px;scroll-snap-align:start;
   background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
+/* The next match of yours, when nothing is being played */
+#nextup{margin-bottom:20px}
+.nextup{width:100%;display:grid;grid-template-columns:minmax(min-content,1fr) auto minmax(min-content,1fr);align-items:center;gap:4px 8px;padding:16px 12px;
+  border-radius:var(--r);box-shadow:var(--shadow);text-align:center;background:
+  radial-gradient(95% 130% at 0 0,color-mix(in srgb,var(--ca,transparent) 30%,transparent),transparent 62%),
+  radial-gradient(95% 130% at 100% 0,color-mix(in srgb,var(--cb,transparent) 30%,transparent),transparent 62%),
+  var(--surface)}
+.nextup:active{opacity:.75}
+.nx-t{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;font-size:calc(14px * var(--ts));font-weight:600;letter-spacing:-.01em;line-height:1.25}
+.nx-t .logo,.nx-t .logo-ph{width:48px;height:48px;flex:0 0 48px}
+.nx-t span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;text-wrap:balance}
+.nx-c{display:flex;flex-direction:column;align-items:center;font-size:calc(12px * var(--ts));line-height:1.45;color:var(--label-2)}
+.nx-c b{font-family:var(--font-s);font-weight:400;font-size:calc(44px * var(--ts));line-height:1.1;letter-spacing:.01em;color:var(--label);white-space:nowrap}
+.nx-c b i{font-family:var(--font);font-style:normal;font-weight:600;font-size:.36em;letter-spacing:0;color:var(--label-2);margin:0 6px 0 2px}
+.nx-c b i:last-child{margin-right:0}
+
 /* Your teams: a badge each, what the last match came to, and when the next
    one is. They come before the day's list because on a busy day the list has
    eleven other matches ahead of yours. */
@@ -662,7 +678,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
    it is scrolled, and leaves the score. */
 .hfold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .26s cubic-bezier(.32,.72,0,1),opacity .2s}
 .hfold > div{overflow:hidden;min-height:0}
-.sheet.tight .hfold{grid-template-rows:0fr;opacity:0}
+.sheet.tight .hfold,.sheet.brief .hfold{grid-template-rows:0fr;opacity:0}
 .hstate{display:flex;align-items:center;justify-content:center;gap:6px;font-size:calc(12px * var(--ts));font-weight:600;color:var(--label-2)}
 .hstate.live{color:var(--live)}
 .hstate.won{font-size:calc(15px * var(--ts));line-height:1.35;text-align:center;color:var(--label);padding-top:4px}
@@ -804,7 +820,9 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .pitch::before{content:"";position:absolute;left:8px;right:8px;top:50%;height:1px;background:var(--label-3);opacity:.35}
 .pitch::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;border:1px solid var(--label-3);opacity:.35;border-radius:50%;transform:translate(-50%,-50%)}
 .phalf{display:flex;flex-direction:column;flex:1;justify-content:space-evenly}
-.phalf.home{flex-direction:column-reverse}
+.phalf.visitors{flex-direction:column-reverse}
+.phalf .pnum{box-shadow:0 0 0 2px var(--side-a)}
+.phalf.visitors .pnum{box-shadow:0 0 0 2px var(--side-b)}
 .pline{display:flex;justify-content:space-evenly;align-items:center;padding:6px 0;position:relative;z-index:1}
 .pl{display:flex;flex-direction:column;align-items:center;gap:4px;width:60px;min-width:0}
 .pnum{position:relative;width:27px;height:27px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.28);
@@ -840,8 +858,8 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .stbars{display:flex;gap:4px;margin-top:6px}
 .stbars>div{flex:1;height:5px;border-radius:3px;background:var(--fill);display:flex;overflow:hidden}
 .stbars .bl{justify-content:flex-end}
-.stbars i{display:block;height:100%;border-radius:3px;background:var(--label-3);transition:width .55s cubic-bezier(.32,.72,0,1)}
-.stbars .up i{background:var(--accent)}
+.stbars i{display:block;height:100%;border-radius:3px;background:var(--side-a);transition:width .55s cubic-bezier(.32,.72,0,1)}
+.stbars .br i{background:var(--side-b)}
 .sthead b.dn{font-weight:500;color:var(--label-2)}
 
 /* tables */
@@ -1000,6 +1018,15 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .catch .wait:nth-of-type(2){width:86%} .catch .wait:nth-of-type(3){width:64%}
 @keyframes breathe{to{opacity:.45}}
 .subs{padding-top:0;padding-bottom:0}
+/* who is favourite */
+.fbar{display:flex;gap:2px;height:8px;margin:12px 0 8px}
+.fbar i{border-radius:3px;min-width:4px}
+.fbar .a{background:var(--side-a)} .fbar .b{background:var(--side-b)} .fbar .d{background:var(--label-3);opacity:.5}
+.fsay{display:flex;justify-content:space-between;gap:12px;font-size:calc(13px * var(--ts));line-height:1.4;color:var(--label-2)}
+.fsay span:nth-child(2){text-align:center} .fsay span:last-child{text-align:right}
+.fsay b{color:var(--label);font-variant-numeric:tabular-nums}
+.fav .by{display:block;margin-top:8px;font-size:calc(12px * var(--ts));color:var(--label-3)}
+.scn{flex:1 1 auto;min-width:0} .scn b{font-weight:600} .scn small{display:block;font-size:calc(12px * var(--ts));line-height:1.45;color:var(--label-2)}
 /* over-by-over momentum */
 .worm{display:flex;align-items:flex-end;gap:6px;height:88px;padding-top:2px}
 .wcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
@@ -1050,6 +1077,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
       <div id="trouble" class="banner" hidden></div>
       <div id="away" hidden></div>
       <div id="livestrip" hidden></div>
+      <div id="nextup" hidden></div>
       <div id="teamrail" role="group" aria-label="Your teams" hidden></div>
       <div id="board"></div>
     </div>
@@ -2102,12 +2130,38 @@ function drawLiveStrip() {
   tiles.forEach(fitTileNames);
 }
 
+/**
+ * With nothing of anybody's being played, the top of the page is the next
+ * match of yours, counting down. The board is redrawn every half minute, which
+ * is often enough for a clock that shows minutes.
+ */
+function drawNext() {
+  const host = $('#nextup'), now = Date.now();
+  const e = $('#livestrip').hidden && events.filter(x => x.state === 'pre' && (sportFilter === 'all' || x.sport === sportFilter) &&
+    (x.teams || []).length === 2 && Date.parse(x.date) > now - 600000 && Date.parse(x.date) < now + 7 * 86400000 && yours(x))
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
+  host.hidden = !e;
+  host.innerHTML = '';
+  if (!e) return;
+  const mins = Math.ceil((Date.parse(e.date) - now) / 60000), d = Math.floor(mins / 1440), h = Math.floor(mins / 60) % 24, m = mins % 60;
+  const parts = mins <= 0 ? [] : d ? [[d, 'd'], [h, 'h']] : h ? [[h, 'h'], [m, 'm']] : [[m, 'min']];
+  const [a, b] = orderSides(e), side = t => '<span class="nx-t">' + logoOf(t) + '<span>' + esc(teamWord(t, e.sport)) + '</span></span>';
+  const day = dayLabel(e.date), when = (/^To/.test(day) ? day : shortDay(e.date)) + ', ' + kickoff(e.date);
+  const btn = el('button', 'nextup', side(a) + '<span class="nx-c"><span>Your next match</span><b>' +
+    (parts.length ? parts.filter(([n], i) => n || !i).map(([n, u]) => n + '<i>' + u + '</i>').join('') : 'Now') + '</b><span>' + esc(when) + '</span></span>' + side(b));
+  [['--ca', teamTint(a)], ['--cb', teamTint(b)]].forEach(([k, v]) => { if (v) btn.style.setProperty(k, v); });
+  btn.setAttribute('aria-label', 'Your next match: ' + [a, b].map(t => t.name || t.abbr).join(' v ') + ', ' + when);
+  btn.onclick = () => openMatch(e);
+  host.appendChild(btn);
+}
+
 const openDays = new Set();          // folded days you have opened, until the app closes
 const CHEV = '<svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4L13.2 12 9.3 8.1a1 1 0 0 1 0-1.4Z"/></svg>';
 function drawBoard() {
   const host = $('#board');
   syncSportSeg();
   drawLiveStrip();
+  drawNext();
   drawRail();
 
   if (loadingBoard && !events.length) {
@@ -2617,7 +2671,7 @@ const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
 const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(art(src)) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
 
 function tabsFor(e, d) {
-  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'series', 'table'] : ['card', 'comm', 'analysis', 'series', 'table'])
+  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'analysis', 'series', 'table'])
     : e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'analysis', 'lineups', 'stats', 'table'];
   // Once the match has answered, a tab that would only open on an apology is
   // not offered. The first one always is: it is where the apology goes. So is
@@ -2851,7 +2905,7 @@ function openLeague(id, label) {
   stepIn();
   openEvent = null; openDetail = null; armSheet();
   leagueOpen = { id, label, tab: '' };
-  $('#sheet').classList.remove('tight');
+  $('#sheet').classList.remove('tight', 'brief');
   $('#sheetHero').innerHTML = ''; heroShown = '';
   $('#sheetBell').hidden = $('#sheetShare').hidden = true;
   $('#sheetTitle').textContent = label;
@@ -3018,7 +3072,7 @@ function openTeam(key, face) {
   stepIn();
   openEvent = null; openDetail = null; leagueOpen = null; armSheet();
   teamOpen = { key, tab: '', face: face || {} };
-  $('#sheet').classList.remove('tight');
+  $('#sheet').classList.remove('tight', 'brief');
   $('#sheetBell').hidden = $('#sheetShare').hidden = true;
   drawTeam();
   $('#sheetBody').scrollTop = 0;
@@ -3154,7 +3208,7 @@ function openMatch(e, pre, from) {
   leagueOpen = null;
   tlAll = false; subsOpen = false; inningsAt = null; goalAt = 0; shotsOf = ''; playNext = false; playing = false; askDraft = '';
   if (listening !== seriesKey(e)) hush(true);
-  $('#sheet').classList.remove('tight');
+  $('#sheet').classList.remove('tight', 'brief');
   const land = flipInto(from);
   openEvent = pre ? { ...e, ...pre.event } : e;
   openDetail = pre || null;
@@ -3206,6 +3260,9 @@ function drawSheet(e, d) {
 
   const tabs = tabsFor(e, d);
   if (!tabs.includes(sheetTab)) sheetTab = tabs[0];
+  // Who scored and where it was played are for the first tab. The others have
+  // the room.
+  $('#sheet').classList.toggle('brief', sheetTab !== tabs[0]);
   seg.hidden = tabs.length < 2;
   seg.classList.toggle('five', tabs.length > 3);
   if (!seg.hidden) {
@@ -3346,7 +3403,7 @@ function drawLead(e, d) {
   host.dataset.is = say;
   host.innerHTML = say ? '<button class="hlead">' + whole(say) + '</button>' : '';
   if (say) host.firstChild.onclick = () => {
-    const to = e.sport === 'cricket' ? 'series' : e.state === 'pre' ? 'preview' : 'stats';
+    const to = e.state === 'pre' ? 'preview' : e.sport === 'cricket' ? 'series' : 'stats';
     const b = $$('#sheetSeg button').find(x => x.textContent === TAB_LABEL[to]);
     if (b) b.click();
   };
@@ -3361,7 +3418,8 @@ function seriesRow(e, m) {
   const plain = t => String(t.score || '').replace(/\s*\(.*?\)/g, '');
   const said = cricket
     ? [hid ? 'Score hidden' : x.state === 'pre' ? 'Starts ' + kickoff(x.date) : x.state === 'in' ? 'Live now' : x.summary || 'No result', x.title.replace(/\s*\(.*?\)/g, '')]
-    : [a.name + ' v ' + b.name, x.leagueLabel || (x.league && compLabel(x.league) !== x.league ? compLabel(x.league) : '')];
+    // The list has no short names, but it is these two sides in every row.
+    : [[a, b].map(t => teamWord({ ...t, short: t.short || sideNamed(e, t.id).short }, 'football')).join(' v '), x.leagueLabel || (x.league && compLabel(x.league) !== x.league ? compLabel(x.league) : '')];
   const scores = hid || x.state === 'pre' ? '' : cricket
     ? '<span class="sers">' + x.teams.map(t => '<span>' + esc(t.abbr) + ' <b>' + esc(plain(t) || '–') + '</b></span>').join('') + '</span>'
     : '<span class="tv">' + esc((a.score || 0) + '–' + (b.score || 0)) + '</span>';
@@ -3412,15 +3470,15 @@ function standPanel(e) {
   const rows = all.filter(r => ids.includes(String(r.id)));
   return rows.length === 2 ? '<div class="panel"><h3>In the table</h3>' + tableHtml({ rows: rows.map(x => ({ ...x, note: '' })) }, new Set(), 'Team', e.sport) + '</div>' : '';
 }
-function formPanel(d) {
+function formPanel(d, title = 'Recent form') {
   const f = d && d.form;
   if (!f || !(f.form || []).length) return '';
-  return '<div class="panel"><h3>Recent form</h3>' + f.form.map(s => {
+  return '<div class="panel"><h3>' + esc(title) + '</h3>' + f.form.map(s => {
     const games = [...s.games].sort((x, y) => new Date(x.date) - new Date(y.date));
     return '<div class="frow">' + crestImg(s.logo, 'fcrest') +
       '<span class="fteam">' + esc(s.short || s.abbr || s.name) + '</span>' +
       '<span class="fchips">' + games.map(g =>
-        '<span class="fg" role="img" aria-label="' + esc((WDL[g.result] || g.result) + ' ' + ownFirst(g) + (g.home ? ' at home to ' : ' away to ') + g.opponent) + '">' +
+        '<span class="fg" role="img" aria-label="' + esc((WDL[g.result] || g.result) + ' ' + ownFirst(g) + (g.against ? ' against ' : g.home ? ' at home to ' : ' away to ') + g.opponent) + '">' +
         '<i class="fc ' + esc((g.result || '').toLowerCase()) + '">' + esc(g.result) + '</i>' +
         '<b>' + esc(ownFirst(g)) + '</b><small>' + esc(g.opponentAbbr || '') + '</small></span>').join('') +
       '</span></div>';
@@ -3428,11 +3486,52 @@ function formPanel(d) {
     (f.head && f.head.summary && !((d.series || {}).meetings) ? '<p class="note" style="margin-top:12px">Head to head: ' +
       esc(f.head.summary.replace(/^series tied/i, 'level').replace(/ series\b/i, '')) + '</p>' : '') + '</div>';
 }
+/* Cricket has no form in its match feed. Each side's own page knows what it
+   did in the last fortnight, and is asked once. */
+const askedLately = new Set();
+function latelyPanel(e) {
+  const form = (e.teams || []).map(t => {
+    const key = 'cricket:' + t.id, had = teamInfo[key];
+    if (/^\d+$/.test(t.id || '') && !(had && had.full) && !askedLately.has(key)) {
+      askedLately.add(key);
+      api('/sports/team?id=' + encodeURIComponent(key)).then(got => {
+        teamInfo[key] = { ...got, at: Date.now(), full: true };
+        if (openEvent && seriesKey(openEvent) === seriesKey(e)) drawSheet(openEvent, openDetail);
+      }).catch(() => askedLately.delete(key));
+    }
+    return { ...t, short: teamWord(t, 'cricket'), games: ((had && had.full && had.last) || []).filter(m => m.res && !spoiled(m)).slice(0, 5).map(m => {
+      const us = m.teams.find(x => String(x.id) === String(t.id)) || {}, them = m.teams.find(x => x !== us) || {};
+      return { result: m.res, date: m.date, score: String(us.score || '').replace(/\s*\(.*?\)/g, ''), opponent: them.name, opponentAbbr: them.abbr, against: true };
+    }) };
+  }).filter(t => t.games.length);
+  return form.length ? formPanel({ form: { form } }, 'Results in the last two weeks') : '';
+}
+function oddsPanel(e, d) {
+  const c = d.chances, [home, away] = orderSides(e);
+  if (!c || !home.id || !away.id) return '';
+  const [x, y] = [home, away].map(t => teamWord(t, e.sport));
+  const say = Math.abs(c.home - c.away) < 6 ? 'Too close to call' : (c.home > c.away ? x : y) + (Math.max(c.home, c.away) >= 65 ? ' are clear favourites' : ' are favourites');
+  // In the order the header has them.
+  const list = [[x, c.home, 'a'], ['Draw', c.draw, 'd'], [y, c.away, 'b']];
+  return '<div class="panel fav"><h3>Who is favourite</h3><p class="serlead">' + esc(say) + '</p>' +
+    '<div class="fbar" aria-hidden="true">' + list.map(([, n, k]) => '<i class="' + k + '" style="width:' + n + '%"></i>').join('') + '</div>' +
+    '<div class="fsay">' + list.map(([w, n]) => '<span><b>' + n + '%</b> ' + esc(w) + '</span>').join('') + '</div>' +
+    '<small class="by">Worked out from bookmakers\u2019 odds</small></div>';
+}
+function scorerPanel(d) {
+  if (!(d.scorers || []).length) return '';
+  const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  return '<div class="panel"><h3>Top scorers this season</h3>' + d.scorers.map(s => '<div class="frow">' + crestImg(s.logo, 'fcrest') +
+    '<span class="scn"><b>' + esc(s.player) + '</b><small>' + esc([s.played && many(s.played, 'match').replace('matchs', 'matches'), s.assists && many(s.assists, 'assist')].filter(Boolean).join(' · ')) + '</small></span>' +
+    '<span class="tv">' + s.goals + '</span></div>').join('') + '</div>';
+}
 function tabPreview(e, d) {
   if (!d) return skel();
-  const h = standPanel(e) + meetingsPanel(e, d) + formPanel(d);
+  const h = oddsPanel(e, d) + standPanel(e) + scorerPanel(d) + meetingsPanel(e, d) + formPanel(d);
   if (h) return h + (e.sport === 'football' && !(d.lineups || []).length
     ? '<p class="note" style="text-align:center">Line-ups come out about an hour before kick-off.</p>' : '');
+  const rest = e.sport === 'cricket' ? latelyPanel(e) + (seriesOf(e, d) ? tabSeries(e, d) : '') : '';
+  if (rest) return rest;
   if (e.sport === 'cricket') {
     return note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
       '. The scorecard opens with the first ball.');
@@ -3594,10 +3693,11 @@ function tabLineups(e, d) {
   }
   const home = sides.find(s => s.homeAway === 'home') || sides[0];
   const away = sides.find(s => s.homeAway === 'away') || sides[1] || sides[0];
-  let h = '<div class="panel">' + fmtRow(away) +
-    '<div class="pitch">' + pitchHalf(away, 'visitors') + pitchHalf(home, 'home') + '</div>' +
-    fmtRow(home) + '</div>';
-  const benches = [away, home].map(benchList).filter(Boolean).join('');
+  // Home first, as in the header over it and the substitutes under it.
+  let h = '<div class="panel">' + fmtRow(home) +
+    '<div class="pitch">' + pitchHalf(home, 'home') + pitchHalf(away, 'visitors') + '</div>' +
+    fmtRow(away) + '</div>';
+  const benches = [home, away].map(benchList).filter(Boolean).join('');
   if (benches) h += '<div class="panel"><h3>Substitutes</h3>' + benches + '</div>';
   return h;
 }
@@ -3607,12 +3707,14 @@ function tabStats(e, d) {
   if (!d) return skel();
   const s = d.stats;
   if (!s || !(s.rows || []).length) return meetingsPanel(e, d) + formPanel(d) || note('No match stats published for this one.');
-  // Nought each is not a statistic, and the lit bar is whoever has more.
+  // Nought each is not a statistic, and the bold number is whoever has more.
+  // The bars are the sides' own colours, the ones the analysis draws them in.
+  const word = t => teamWord(sideNamed(e, t.id).id ? sideNamed(e, t.id) : t, 'football');
   const rows = s.rows.filter(r => r.homeNum || r.awayNum);
   let h = '<div class="panel">' +
     '<div class="fmt spread">' +
-    '<span class="fteam">' + crestImg(s.home.logo, 'fcrest') + esc(s.home.abbr || s.home.name) + '</span>' +
-    '<span class="fteam">' + esc(s.away.abbr || s.away.name) + crestImg(s.away.logo, 'fcrest') + '</span></div>' +
+    '<span class="fteam">' + crestImg(s.home.logo, 'fcrest') + esc(word(s.home)) + '</span>' +
+    '<span class="fteam">' + esc(word(s.away)) + crestImg(s.away.logo, 'fcrest') + '</span></div>' +
     rows.map(r => {
       // More fouls is not winning at fouls, so nobody is lit for it.
       const bad = /foul|offside|card/i.test(r.name || r.label);
@@ -3621,8 +3723,8 @@ function tabStats(e, d) {
       const hp = tot ? Math.round(r.homeNum * 100 / tot) : 0;
       return '<div class="strow"><div class="sthead"><b' + (a1 ? ' class="dn"' : '') + '>' + esc(r.home + r.unit) + '</b>' +
         '<span>' + esc(r.label) + '</span><b' + (h1 ? ' class="dn"' : '') + '>' + esc(r.away + r.unit) + '</b></div>' +
-        '<div class="stbars"><div class="bl' + (h1 ? ' up' : '') + '"><i style="width:' + (tot ? hp : 0) + '%"></i></div>' +
-        '<div class="br' + (a1 ? ' up' : '') + '"><i style="width:' + (tot ? 100 - hp : 0) + '%"></i></div></div></div>';
+        '<div class="stbars"><div class="bl"><i style="width:' + (tot ? hp : 0) + '%"></i></div>' +
+        '<div class="br"><i style="width:' + (tot ? 100 - hp : 0) + '%"></i></div></div></div>';
     }).join('') + '</div>';
   return h + meetingsPanel(e, d) + formPanel(d);
 }

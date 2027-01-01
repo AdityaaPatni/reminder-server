@@ -1112,6 +1112,7 @@ async function leagueTeams(leagueId) {
         id: String(t.id),
         abbr: t.abbreviation || t.shortDisplayName || '',
         name: t.displayName || t.name,
+        short: t.shortDisplayName || '',
         logo: t.logo || (((t.logos || [])[0] || {}).href) || '',
         colour: hex6(t.color),
         colour2: hex6(t.alternateColor),
@@ -1131,6 +1132,27 @@ async function leagueTeams(leagueId) {
   teams.sort((a, b) => a.name.localeCompare(b.name));
   teamCache.set(leagueId, { at: Date.now(), teams });
   return teams;
+}
+
+/**
+ * A match further off than its own league's scoreboard comes from a feed that
+ * has no short names and no colours, so "Brighton & Hove Albion" had to be cut
+ * off where the match beside it said "Leeds". The league's own list has both.
+ * Waited for briefly: the board is not late for the sake of a colour.
+ */
+async function dressTeams(events, { teamsOf = leagueTeams, wait = 1200 } = {}) {
+  const bare = e => e.sport === 'football' && (e.teams || []).some(t => t.id && !t.short);
+  const leagues = [...new Set(events.filter(bare).map(e => e.league))].slice(0, 8);
+  if (!leagues.length) return events;
+  const looks = new Map();
+  let timer;
+  await Promise.race([new Promise(r => { timer = setTimeout(r, wait); }), Promise.all(leagues.map(l => teamsOf(l).catch(() => [])
+    .then(ts => ts.forEach(t => looks.set(l + '|' + t.id, t)))))]);
+  clearTimeout(timer);
+  return events.map(e => (!bare(e) ? e : { ...e, teams: e.teams.map(t => {
+    const look = looks.get(e.league + '|' + t.id);
+    return !look ? t : { ...t, short: t.short || look.short, colour: t.colour || look.colour, colour2: t.colour2 || look.colour2 };
+  }) }));
 }
 
 /* ------------------------------------------------------------- service */
@@ -2324,7 +2346,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const { mine, names, comps, knowsYou, stale } =
         await buildBoard(String(req.query.userId || ''), req.query.prefs);
       res.json({
-        events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
+        events: (await dressTeams(mine.slice(0, 40))).map(ev => ({ ...ev, line: scoreline(ev) })),
         leagueNames: names,
         comps,
         at: new Date().toISOString(),
@@ -2465,6 +2487,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         try { out.series = footballSeries(summary, ev); } catch { out.series = null; }
         try { out.form = detail.footballForm(summary); } catch { out.form = null; }
         try { out.stats = ev.state === 'pre' ? null : detail.footballTeamStats(summary); } catch { out.stats = null; }
+      }
+
+      if (ev.sport === 'football' && summary && ev.state === 'pre') {
+        try { out.chances = detail.footballChances(summary); } catch { out.chances = null; }
+        try { out.scorers = detail.footballScorers(summary); } catch { out.scorers = null; }
       }
 
       if (ev.sport === 'football' && summary && ev.state !== 'pre') {
@@ -2697,6 +2724,6 @@ module.exports = {
   normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
   tossOf, tightFinish, scorersOf, surname,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
-  keepFew, mirrorUrl, readScoreboard, diag, __fetchLeagueFrom: fetchLeague, __lastFull: lastFull, __liveCache: liveCache,
+  keepFew, dressTeams, mirrorUrl, readScoreboard, diag, __fetchLeagueFrom: fetchLeague, __lastFull: lastFull, __liveCache: liveCache,
   width, oneLine, fit, alertLine, competition, titleLine, plain, requirement, minuteFirst,
 };
