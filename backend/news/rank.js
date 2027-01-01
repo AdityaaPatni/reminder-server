@@ -3,22 +3,26 @@
 const crypto = require('crypto');
 
 const HOUR = 3600e3, JOIN = 0.33;
-const STOP = new Set(('a an and are as at be been but by can could day days did do does for from had has have he her his how i if in into is it its just like may more most new news no not now of off on one or our out over said says say she so some than that the their them they this to today two under up us was we were what when where which who why will with would year years after before amid against about all also between first get gets how make makes man men woman people per set top via while your you report reports live updates update').split(' '));
+const STOP = new Set(('a an and are as at be been but by can could day days did do does for from had has have he her his how i if in into is it its just like may more most new news no not now of off on one or our out over said says say she so some than that the their them they this to today two under up us was we were what when where which who why will with would year years after before amid against about all also between first get gets how make makes man men woman people per set top via while your you report reports live updates update '
+  + 'का की के को से में पर ने और है हैं था थी थे हो हुई हुआ हुए यह वह एक भी ही तो तक अब लिए बाद साथ गया गई गए कर किया करने रहे रहा रही कहा बोले बोलीं बोली नए इस उस जो कि या').split(' ').map(w => w.normalize('NFKD')));
 
 // On the first of January everything says January 2027. It joins nothing.
 const DATE = /^(20\d\d|january|february|april|june|july|august|september|october|november|december)$/;
 const stem = w => w.replace(/'s$|’s$/, '').replace(/(ies)$/, 'y').replace(/(?<=\w{3})(es|s)$/, '').replace(/(?<=\w{4})(ing|ed)$/, '').replace(/(?<=\w{3})e$/, '');
+const HINDI = /[\u0900-\u097f]/;
 function words(s) {
-  const found = String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || [];
+  const found = String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu) || [];
   return [...new Set(found.filter(w => !STOP.has(w) && !DATE.test(w) && (w.length > 2 || /\d/.test(w))).map(stem))];
 }
 
 // Things papers publish that are not news, and sport, which SCORES has.
 const NOT_NEWS = /\b(horoscope|rashifal|zodiac|panchang|ekadashi|dividend|quiz|crossword|wordle|connections hint|sudoku|recipe|gold (rate|price)s?|silver (rate|price)s?|petrol (rate|price)s?|lottery|optical illusion|photos?:|in (pics|photos|pictures)|watch:|video:|podcast|opinion|editorial|explained:|^(why|how|what|inside|meet|who is)\b|according to|flight schedule|price in|#gallery|matches, scorecards|coupon|promo code|% off|deals?\b.*\b(amazon|flipkart)|admit card|answer key|recruitment|vacanc(y|ies)|stocks? to (buy|watch)|happy new year|wishes|top \d+|used .*\bcars?\b|year ender|epaper|e-paper|caf[eé]|resort part|restaurants?|review:|hands-on|how to|weather today|today'?s weather|aqi today|obituar(y|ies)|letters? to the editor|newsletter|book(s)? of the week)\b|^(the )?(\d+ )?best\b/i;
+// Hindi has no \b in a pattern.
+const HINDI_NOT = /राशिफल|पंचांग|सर्राफा|सोने-चांदी|सोना-चांदी|के भाव|क्या है खास|फोटो|वीडियो देखें|देखें वीडियो|क्रिकेट|टूर्नामेंट|ट्रॉफी|व्रत|मुहूर्त/;
 const SPORT = /\b(cricket|ipl|odi|t20i?|test match|world cup|premier league|football(er)?|fifa|uefa|nba|nfl|tennis|grand slam|australian open|grand prix|formula (1|one)|olympic|hockey|badminton|wicket|batter|bowler|goalkeeper|chess|kabaddi|ashes|ranji|trophy|stadium|sixes|innings|gambhir|kohli|bcci|icc)\b/i;
 const NOT_URL = /\/(sports?|cricket|football|opinion|editorial|horoscopes?|astrology|lifestyle|life-style|entertainment|videos?|photos?|web-stories|podcasts?|live-blog|liveblog|deals?|coupons?|gallery|av|sounds|recipes?|trending|eye|parenting)\//i;
 const PAPERS = /bhaskar|kiran|indore talk|hitavada|pioneer|urban acres|newspoint|india tv|moneycontrol|free press|times of india|hindu|week|newsbytes|patrika|jagran|ndtv|express|news18|ani\b|pti|ians|mint|economic times|india today|print|business standard|indian masterminds|theprint|deccan|telegraph|lokmat|zee|etv|dd news/i;
-const isNews = it => (it.topic !== 'indore' || PAPERS.test(it.outlet)) && !NOT_NEWS.test(it.title) && !SPORT.test(it.title) && !NOT_URL.test(it.url) && words(it.title).length >= 3;
+const isNews = it => (it.topic !== 'indore' || PAPERS.test(it.outlet)) && !NOT_NEWS.test(it.title) && !HINDI_NOT.test(it.title) && !SPORT.test(it.title) && !NOT_URL.test(it.url) && words(it.title).length >= 3;
 
 // Half the stories in India have one of these in them, so they say little.
 const COMMON = new Set(words('India Indian Maharashtra Delhi Mumbai Gujarat Karnataka Bengaluru Hyderabad Telangana Kerala Tamil Nadu Bengal Bihar Punjab Rajasthan Madhya Pradesh Uttar cops police accused arrested case court government govt minister chief state man woman killed dead death death timings express stops route check schedule travel new year first day'));
@@ -32,7 +36,10 @@ const COMMON = new Set(words('India Indian Maharashtra Delhi Mumbai Gujarat Karn
  */
 function group(items) {
   const docs = items.map(it => {
-    const t = words(it.title), b = words(it.about.slice(0, 220)).filter(w => !t.includes(w));
+    // Bhaskar's address is the story in English, which is how a Hindi report
+    // finds the English ones of the same event.
+    const slug = HINDI.test(it.title) ? (it.url.match(/bhaskar\.com\/.*\/([a-z0-9-]+?)(?:-\d+)?\.html/) || [])[1] || '' : '';
+    const t = words(it.title + ' ' + slug.replace(/-/g, ' ')), b = words(it.about.slice(0, 220)).filter(w => !t.includes(w));
     return { it, home: it.topic === 'indore', away: it.topic !== 'indore' && !/indore|madhya pradesh|\bMP\b/.test((it.title + ' ' + it.about).replace(/indore/gi, 'indore').replace(/madhya pradesh/gi, 'madhya pradesh')), w: new Map([...t.map(x => [x, 1]), ...b.map(x => [x, 0.4])]) };
   });
   const df = new Map();
@@ -86,14 +93,14 @@ function weigh(items, now) {
   const outlets = new Set(items.map(i => i.outlet)).size;
   const placed = Math.min(...items.map(i => i.pos));
   const latest = Math.max(...items.map(i => i.at));
-  const home = items[0].topic === 'indore' && items.some(i => /indore/i.test(i.title)) ? 1.4 : 1;      // the city before the district
+  const home = items[0].topic === 'indore' && items.some(i => /indore|इंदौर|इन्दौर/i.test(i.title)) ? 1.4 : 1;      // the city before the district
   return home * Math.pow(outlets, 1.1) * (1 + 0.6 * Math.max(0, 1 - placed / 12)) * Math.pow(0.5, (now - latest) / (10 * HOUR));
 }
 
 function stories(items, now, was = new Map()) {
   const seen = new Set();
   const fresh = items.filter(it => now - it.at < 30 * HOUR && isNews(it)
-    && (it.topic !== 'indore' || /indore/i.test(it.title + it.about + it.url))
+    && (it.topic !== 'indore' || /indore|इंदौर|इन्दौर/i.test(it.title + it.about + it.url))
     && !seen.has(it.url) && seen.add(it.url));
   const taken = new Set();
   return group(fresh).map(g => {
@@ -120,4 +127,4 @@ function pick(list, topics, n = 5) {
 
 const overlap = (a, b) => { const A = words(a), B = new Set(words(b)); return A.filter(w => B.has(w)).length / (Math.min(A.length, B.size) || 1); };
 
-module.exports = { stories, pick, isNews, words, overlap, HOUR };
+module.exports = { stories, pick, isNews, HINDI, words, overlap, HOUR };

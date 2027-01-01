@@ -79,13 +79,13 @@ test('the model is not believed about numbers or names nobody reported', async (
 const RSS = its => `<rss>${its.map(i => `<item><title>${i.title}</title><link>${i.url}</link><description>${i.about}</description><pubDate>${new Date(i.at).toUTCString()}</pubDate></item>`).join('')}</rss>`;
 const SUB = { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'p', auth: 'a' } };
 const ID = 'phone-0123456789abcdef';
-function rig(items, start) {
+function rig(items, start, most = 3) {
   const sent = [], store = {}, r = { now: start, sent, store, items, fail: null };
   const names = ['A', 'B', 'C', 'D', 'E'];
   r.news = createNewsService({ store, clock: () => r.now, writer: createWriter({ key: '' }), feeds: names.map(n => ({ topic: 'india', outlet: n, url: 'https://f.test/' + n })),
     fetcher: async u => { const n = String(u).split('/').pop(); return new Response(RSS(r.items.filter(i => i.outlet === n))); },
     send: async (s, body, opts) => { if (r.fail) throw r.fail; sent.push({ ...JSON.parse(body), opts }); } });
-  store.briefSubs[ID] = { subscription: SUB, prefs: cleanPrefs({ tz: 'Asia/Kolkata' }) };
+  store.briefSubs[ID] = { subscription: SUB, prefs: cleanPrefs({ tz: 'Asia/Kolkata', most }) };
   return r;
 }
 const at = s => Date.parse(`2027-01-01T${s}:00+05:30`);
@@ -108,7 +108,7 @@ test('a big new story rings once, and a small or old one never', async () => {
 
 test('nothing at night, no more than three a day, and two hours between', () => {
   const s = n => ({ id: 's' + n, topic: 'india', title: `Subject${n} thing${n} place${n}`, line: 'x', outlets: [1, 2, 3, 4, 5], first: 0 });
-  const rec = { prefs: cleanPrefs({}) }, ask = (t, n) => alerts.urgent(rec, [{ ...s(n), first: at(t) - H }], at(t));
+  const rec = { prefs: cleanPrefs({ most: 3 }) }, ask = (t, n) => alerts.urgent(rec, [{ ...s(n), first: at(t) - H }], at(t));
   assert.equal(ask('23:10', 1), null); assert.equal(ask('05:00', 1), null); assert.ok(ask('13:00', 1));
   rec.breaks = { day: '2027-01-01', n: 1, at: at('12:00') }; assert.equal(ask('13:00', 2), null); assert.ok(ask('14:30', 2));
   rec.breaks.n = 3; assert.equal(ask('16:30', 3), null);
@@ -247,9 +247,59 @@ test('how a story unfolded is told by headlines that each add something', () => 
 
 test('somebody who asked for one breaking alert a day gets one', () => {
   const { cleanPrefs } = require('../backend/news'), alerts = require('../backend/news/alerts');
-  assert.equal(cleanPrefs({}).most, 3); assert.equal(cleanPrefs({ most: 99 }).most, 3);
+  assert.equal(cleanPrefs({}).most, 0); assert.equal(cleanPrefs({ most: 99 }).most, 0);
   const now = Date.parse('2027-01-01T14:00:00+05:30'), story = { id: 'a', topic: 'india', title: 'Big thing happens somewhere', line: 'It did.', outlets: [1, 2, 3, 4, 5, 6], first: now - H };
   const rec = most => ({ prefs: cleanPrefs({ most }), breaks: { day: '2027-01-01', n: 1, at: now - 5 * H }, told: [] });
   assert.equal(alerts.urgent(rec(1), [story], now), null);
   assert.equal(alerts.urgent(rec(2), [story], now).id, 'a');
+});
+
+test('the bold line of an alert is never cut by the lock screen', () => {
+  const alerts = require('../backend/news/alerts'), { createWriter } = require('../backend/news/lines');
+  const long = 'Army team finds another avalanche-hit village in Gurez, 13 bodies found', five = [{ short: long }, { short: 'Two' }];
+  const a = alerts.summary(five, 'evening');
+  assert.ok(a.title.length <= 46); assert.ok(a.body.includes(long));
+  assert.equal(alerts.summary([{ short: 'Short lead' }, { short: 'Two' }], 'evening').title, 'Short lead');
+  assert.ok(alerts.breaking({ id: 'x', short: long, title: long, line: 'More.' }).body.startsWith(long));
+  assert.equal(shortFor('Indore police crack down on drunk driving with 267 arrests on New Year Eve'), 'Indore police crack down on drunk driving');
+  const charged = 'Former finance minister is charged with murder of a rival politician'; assert.equal(shortFor(charged), charged);
+  const s = { id: 's', latest: NOW, items: [{ outlet: 'The Hindu', title: 'Another avalanche-hit village found in the Gurez valley of Kashmir', about: '', url: 'https://a/1', at: NOW }, { outlet: 'B', title: 'Another avalanche-hit village found in Gurez', about: '', url: 'https://b/1', at: NOW - H }] };
+  assert.ok(createWriter({ key: '' }).say(s).short.length <= 46);
+});
+
+test('each story that breaks is its own alert, the moment papers race to it', () => {
+  const { cleanPrefs } = require('../backend/news'), alerts = require('../backend/news/alerts'), m = 60e3;
+  const now = Date.parse('2027-01-01T14:00:00+05:30'), rec = { prefs: cleanPrefs({}), breaks: { day: '2027-01-01', n: 12, at: now - m }, told: [] };
+  const s = (id, title, topic, ...ago) => ({ id, topic, title, short: title, line: '', outlets: ago.map(String), reports: ago.map(a => now - a * m), first: now });
+  const list = [s('a', 'Bridge collapses in Morbi town', 'india', 30, 5), s('b', 'Fire at Rajwada market building', 'indore', 150, 20), s('c', 'Parliament passes water bill', 'india', 200, 10), s('d', 'Earthquake shakes northern Chile', 'world', 300, 250, 240)];
+  const got = []; for (let x; (x = alerts.urgent(rec, list, now));) { got.push(x.id); alerts.remember(rec, [x], now); }
+  assert.deepEqual(got, ['b', 'a']);           // c: two papers hours apart. d: broke four hours ago.
+  assert.equal(alerts.urgent({ ...rec, told: [] }, list, Date.parse('2027-01-01T23:30:00+05:30')), null);
+});
+
+test('Hindi is read, kept in Hindi, and found with the English report of the same event', () => {
+  const { parse } = require('../backend/news/feeds'), rank = require('../backend/news/rank'), { createWriter } = require('../backend/news/lines');
+  const xml = '<rss><item><title>इंदौर-बेडरूम में मिला नाग-नागिन का जोड़ा:टाइल्स के नीचे छिपे थे कोबरा</title><link>https://www.bhaskar.com/local/mp/indore/news/indore-bedroom-tiles-cobra-pair-rescue-140158478.html</link><description>इंदौर के जयभवानी नगर में एक घर के बेडरूम से नाग-नागिन का जोड़ा मिला। गुरुवार को टाइल्स में हलचल होने पर परिवार को शक हुआ।</description><pubDate>Fri, 01 Jan 2027 03:00:00 GMT</pubDate></item></rss>';
+  const [hi] = parse(xml, { topic: 'indore', outlet: 'Dainik Bhaskar' }, NOW);
+  assert.ok(rank.words(hi.title).includes('बेडरूम'.normalize('NFKD')));
+  const en = { topic: 'indore', outlet: 'Free Press Journal', title: 'Cobra pair found under bedroom tiles in Indore', about: '', url: 'https://f/1', at: NOW - 3 * H, pos: 1 };
+  const all = rank.stories([{ ...hi, at: NOW - 2 * H }, en], NOW, new Map());
+  assert.equal(all.length, 1);
+  const w = createWriter({ key: '' }), alone = w.say(rank.stories([hi], NOW, new Map())[0]);
+  assert.match(alone.line, /^(इंदौर के जयभवानी नगर|गुरुवार को टाइल्स) .*।$/);
+  const both = w.say(all[0]); assert.ok(!both.line || /[\u0900-\u097f]/.test(both.line) === /[\u0900-\u097f]/.test(both.title));
+});
+
+test('an alert says what happened, the fact that matters, and how many papers have it', () => {
+  const alerts = require('../backend/news/alerts');
+  const a = alerts.breaking({ id: 'x', topic: 'world', short: 'Quake kills 30 in Nepal', title: 'Quake kills 30 in Nepal', line: 'Rescuers are still digging.', outlets: ['A', 'B', 'C'], reports: [NOW - 9e5, NOW] });
+  assert.deepEqual([a.title, a.body, a.at], ['Quake kills 30 in Nepal', 'Rescuers are still digging.\nWorld, 3 papers', NOW]);
+  const b = alerts.breaking({ id: 'y', topic: 'indore', short: 'x'.repeat(60), title: 'x'.repeat(60), line: '', outlets: ['Dainik Bhaskar'] });
+  assert.deepEqual([b.title, b.body], ['Breaking: Indore', 'x'.repeat(60) + '\nDainik Bhaskar']);
+});
+
+test('stories breaking together ring one at a time, each its own alert', async () => {
+  const two = [...fresh('12:50'), ...['A', 'B', 'C'].map(o => it(o, 'Parliament passes telecom bill after long debate', 'The bill was passed by 300 votes to 120 late on Thursday.', { at: at('12:55') }))];
+  const r = rig(two, at('13:00'), 0); await r.news.build(); await r.news.ring(); await r.news.ring();
+  assert.equal(r.sent.length, 2); assert.equal(new Set(r.sent.map(x => x.tag)).size, 2); assert.ok(r.sent.every(x => /^\/news\/#/.test(x.url)));
 });

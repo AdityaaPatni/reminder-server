@@ -1,6 +1,9 @@
 'use strict';
 /** One headline, one line that says what happened, one short form for a lock screen. */
-const { overlap, words } = require('./rank');
+const { overlap, words, HINDI } = require('./rank');
+
+/** A story told in two languages is shown in one: the language of its headline. */
+const alike = (a, b) => HINDI.test(a) === HINDI.test(b);
 
 const LINE = 140, SHORT = 46;
 const TRUST = ['BBC', 'The Hindu', 'Indian Express', 'Al Jazeera', 'Mint', 'Ars Technica', 'The Verge', 'New York Times'];
@@ -40,14 +43,14 @@ const LITTLE = new Set('a an and as at but by for from in into is it its of off 
 
 function tidy(t) {
   if (t.length > 85 && t.indexOf('; ') > 30) t = t.slice(0, t.indexOf('; '));
-  return t.replace(/^[^:]{0,50}\b(live updates?|updates?|live)\s*:\s*/i, '').replace(/^(ujjain|bhopal|gwalior|jabalpur|ratlam|dewas|mandsaur|khandwa|dhar) news\s*:\s*/i, '').replace(/^🔴\s*/u, '').replace(/^(live|breaking|breaking news|just in|exclusive|indore( news)?|madhya pradesh|mp news|mp|india news|big update)\s*[:|]\s*/i, '')
+  return t.replace(/^[^:]{0,50}\b(live updates?|updates?|live)\s*:\s*/i, '').replace(/^(ujjain|bhopal|gwalior|jabalpur|ratlam|dewas|mandsaur|khandwa|dhar) news\s*:\s*/i, '').replace(/^🔴\s*/u, '').replace(/^(live|breaking|breaking news|just in|exclusive|indore( news)?|madhya pradesh|mp news|mp|india news|big update|(?:morning|evening|daily|news) (?:newswrap|news ?wrap|briefing|brief|digest|headlines))\s*[:|]\s*/i, '')
     .replace(/\s*[|]\s*[^|]*$/, '').replace(/\s+[-–]\s+(live updates?|report|sources?|indore news)$/i, '').replace(/;\s*(video|watch|details inside|see pics).*$/i, '').trim();
 }
 
 const ABBR = /\b(Mr|Mrs|Ms|Dr|St|Rs|No|vs|Gen|Lt|Col|Sgt|Capt|Gov|Sen|Rep|Jr|Sr|Prof|Inc|Ltd|Co|Corp|approx|[A-Z])\.$/;
 function sentences(s) {
   const out = []; let from = 0;
-  for (const m of s.matchAll(/[.!?]["”’)]?\s+(?=["“‘(]?[A-Z0-9₹$£€])/g)) {
+  for (const m of s.matchAll(/[.!?]["”’)]?\s+(?=["“‘(]?[A-Z0-9₹$£€])|[।!?]["”’)]?\s+(?=\S)/g)) {
     const bit = s.slice(from, m.index + m[0].length).trim();
     if (ABBR.test(bit)) continue;
     out.push(bit); from = m.index + m[0].length;
@@ -57,11 +60,11 @@ function sentences(s) {
   return out;
 }
 
-const cleanAbout = s => s.replace(/^[A-Z][A-Za-z ]{2,25},\s+[A-Z][a-z]{2,8}\.? \d{1,2}\s*(\([^)]{2,30}\))?\s*[:–—-]*\s*(?=[A-Z])/, '').replace(/^[A-Z][A-Z\s&/-]{2,40}:\s*/, '').replace(/^(FP News Service|PTI|ANI|IANS)?\s*[A-Z][A-Za-z .]{2,40}(\([^)]{2,30}\))?\s*[:–—-]{1,2}\s+(?=[A-Z])/, '')
+const cleanAbout = s => s.replace(/\s+-\s+[A-Z][a-z]+ News\s*$/, '').replace(/^[A-Z][A-Za-z ]{2,25},\s+[A-Z][a-z]{2,8}\.? \d{1,2}\s*(\([^)]{2,30}\))?\s*[:–—-]*\s*(?=[A-Z])/, '').replace(/^[A-Z][A-Z\s&/-]{2,40}:\s*/, '').replace(/^(FP News Service|PTI|ANI|IANS)?\s*[A-Z][A-Za-z .]{2,40}(\([^)]{2,30}\))?\s*[:–—-]{1,2}\s+(?=[A-Z])/, '')
   .replace(/\s*(Read more|Continue reading|The post .* appeared first on|Also read|Click here).*$/i, '').replace(/\s*\[(…|\.\.\.)\]\s*$/, '…').trim();
 
-const whole = s => /[.!?]["”’)]?$/.test(s) && !/(\.\.\.|…)["”’)]?$/.test(s);
-const close = s => (/[.!?]["”’)]?$/.test(s) ? s : s.replace(/[,;:–—-]+$/, '') + '.');
+const whole = s => /[.!?।]["”’)]?$/.test(s) && !/(\.\.\.|…)["”’)]?$/.test(s);
+const close = s => (/[.!?।]["”’)]?$/.test(s) ? s : s.replace(/[,;:–—-]+$/, '') + (HINDI.test(s) ? '।' : '.'));
 
 /** Cut at a join in the sentence, never in the middle of a thought. */
 function trim(s, max) {
@@ -79,6 +82,7 @@ const opposed = (a, b) => MARKET.test(a) && MARKET.test(b) && ((UP.test(a) && !D
 function lineFor(story, title, from) {
   let best = '', top = -Infinity;
   for (const it of story.items) {
+    if (!alike(it.title, title)) continue;
     const about = cleanAbout(it.about), all = sentences(about);
     // An older report can contradict the headline: the truce holds, the truce fails.
     const same = it === from ? 0.7 : from && it.at < from.at - 3 * 3600e3 ? -0.6 : 0;
@@ -114,8 +118,22 @@ const titleFor = s => titleFrom(s).title;
 
 function shortFor(title) {
   if (title.length <= SHORT) return title;
-  const t = trim(title, SHORT);
+  let t = trim(title, SHORT);
+  // "Police crack down on drunk driving" stands without "with 267 arrests".
+  // "Minister charged" does not stand without "with murder".
+  if (t.length < 22) for (const m of title.matchAll(/(?<!\b(?:charged|deal|talks|ties|clash|clashes|war|pact|agreement|truce|ceasefire|meets?|met))\s(?=(?:with|during|ahead of|before)\s)/gi)) if (m.index <= SHORT && m.index >= 22) t = title.slice(0, m.index);
+  // "In New Year wish to PM Modi" is the way in and not the news.
+  if (/^(in|after|amid|as|with|despite|on|at|from|for|while|when|days|hours|weeks|months)\b/i.test(t)) return title;
   return t.length >= 22 ? t.replace(/[,;:]$/, '') : title;
+}
+
+/** When the headline is too long for a lock screen, another paper's may not be. */
+function shortOf(story, title, recase) {
+  const own = shortFor(title);
+  if (own.length <= SHORT) return own;
+  const other = [...story.items].sort((a, b) => b.at - a.at).filter(i => story.latest - i.at < 6 * 3600e3 && alike(i.title, title)).map(i => shortFor(recase(tidy(i.title))))
+    .find(t => t.length <= SHORT && t.length >= 22 && !/[?!…]|^['‘"“]/.test(t) && overlap(t, title) >= 0.5 && !undercounts(t, story));
+  return other || own;
 }
 
 /**
@@ -124,7 +142,7 @@ function shortFor(title) {
  * story must not disagree with its own headline.
  */
 function moreFor(story, line, from) {
-  const may = [from, ...story.items.filter(i => i !== from && i.at >= from.at)];
+  const may = [from, ...story.items.filter(i => i !== from && i.at >= from.at && alike(i.title, from.title))];
   for (const it of may) {
     let more = '';
     for (const x of sentences(cleanAbout(it.about)).filter(whole)) { if (more.length + x.length > 520) break; more += (more ? ' ' : '') + x; }
@@ -169,7 +187,7 @@ function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay 
   const told = new Map(), state = { day: 0, used: 0, lastError: null };
   // Newest first, and nothing much older than the newest: the count of the dead
   // on Tuesday is wrong on Friday.
-  const recent = s => [...s.items].sort((a, b) => b.at - a.at).filter(i => s.latest - i.at < 8 * 3600e3).slice(0, 4);
+  const recent = s => [...s.items].sort((a, b) => b.at - a.at).filter(i => s.latest - i.at < 8 * 3600e3 && !HINDI.test(i.title)).slice(0, 4);
   const factsOf = s => recent(s).map(i => `${i.title}. ${i.about.slice(0, 320)}`).join('\n');
 
   async function ask(batch) {
@@ -193,7 +211,8 @@ function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay 
     // A story that has moved on is written again; its old words may now be wrong.
     for (const s of list) { const t = told.get(s.id); if (t && s.latest - t.latest > 2 * 3600e3) told.delete(s.id); }
     // SCORES uses the same free allowance, so a few at a time, the first ones first.
-    const todo = key ? list.filter(s => !told.has(s.id)).slice(0, 6 * perBuild) : [];
+    // What it writes cannot be checked in Hindi, so Hindi stays as printed.
+    const todo = key ? list.filter(s => !told.has(s.id) && recent(s).length).slice(0, 6 * perBuild) : [];
     for (let i = 0; i < todo.length && state.used < perDay; i += 6) {
       const batch = todo.slice(i, i + 6);
       state.used += 1;
@@ -215,7 +234,7 @@ function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay 
     const { title: printed, from } = titleFrom(s), title = recase(printed);
     if (ai) return { title: ai.title, line: ai.line, short: ai.short, more: moreFor(s, ai.line, from), by: 'ai' };
     const line = lineFor(s, title, from);
-    return { title, line, short: shortFor(title), more: moreFor(s, line, from), by: 'papers' };
+    return { title, line, short: shortOf(s, title, recase), more: moreFor(s, line, from), by: 'papers' };
   }
   /**
    * How it got here, in the papers' own headlines, newest first. Only ones that
@@ -225,6 +244,7 @@ function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay 
     const out = [];
     for (const it of [...s.items].sort((a, b) => b.at - a.at)) {
       const t = recase(tidy(it.title));
+      if (!alike(t, title)) continue;
       if (t.length < 25 || t.length > 110 || /\?|…|\.\.\.|!|^['‘"“]|^(why|how|what|who|inside|meet|here|watch|from)\b/i.test(t)) continue;
       if ([title, ...out.map(o => o.title)].some(x => overlap(t, x) >= 0.5)) continue;
       out.push({ at: it.at, name: it.outlet, title: t, url: it.url });

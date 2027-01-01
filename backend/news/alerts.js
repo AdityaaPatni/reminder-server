@@ -30,21 +30,48 @@ function due(rec, now) {
   return null;
 }
 
-/** The lead is the bold line; the other four are a line each. */
+/**
+ * The lead is the bold line; the other four are a line each. A lock screen cuts
+ * the bold line at about 45 letters and wraps the rest, so a lead that is longer
+ * goes below, whole.
+ */
+const BOLD = 46;
 const summary = (five, kind) => ({
-  title: five[0].short,
-  body: five.slice(1).map(s => '• ' + s.short).join('\n'),
+  title: five[0].short.length <= BOLD ? five[0].short : kind === 'morning' ? 'This morning’s news' : kind === 'evening' ? 'This evening’s news' : 'The news now',
+  body: five.slice(five[0].short.length <= BOLD ? 1 : 0).map(s => '• ' + s.short).join('\n'),
   tag: 'news:' + kind, url: '/news/',
 });
 
-const breaking = s => ({ title: s.short, body: s.line || s.title, tag: 'news:' + s.id, url: '/news/#' + s.id });
+/**
+ * What happened in bold, the fact that matters under it, and last where it is
+ * and how many papers have it, which is how sure it is.
+ */
+const WHERE = { indore: 'Indore', india: 'India', world: 'World', business: 'Business', tech: 'Tech & AI' };
+function breaking(s) {
+  const fits = s.short.length <= BOLD, names = s.outlets || [], where = WHERE[s.topic] || 'News';
+  const fact = fits ? s.line || (s.title !== s.short ? s.title : '') : s.title + (s.line ? (/[.!?।]$/.test(s.title) ? ' ' : '. ') + s.line : '');
+  return { title: fits ? s.short : 'Breaking: ' + where, body: [fact, [fits ? where : '', names.length > 1 ? names.length + ' papers' : names[0] || ''].filter(Boolean).join(', ')].filter(Boolean).join('\n'), tag: 'news:' + s.id, url: '/news/#' + s.id, at: broke(s) || s.first || 0 };
+}
 
-const told = (rec, s) => (rec.told || []).some(t => t.id === s.id || overlap(t.title, s.title) >= 0.6);
+const told = (rec, s) => (rec.told || []).some(t => t.id === s.id || overlap(t.title, s.title) >= 0.55);
+
+/**
+ * When a story broke: the moment a second paper had it within three quarters of
+ * an hour, or a third within four hours. Two are enough in Indore, which has
+ * few. One paper alone is a story; papers racing each other is news breaking.
+ */
+function broke(s) {
+  const r = s.reports || [], k = s.topic === 'indore' ? 2 : 3;
+  if (r.length > 1 && r[1] - r[0] <= 0.75 * HOUR) return r[1];
+  return r.length >= k && r[k - 1] - r[0] <= 4 * HOUR ? r[k - 1] : 0;
+}
 
 function urgent(rec, list, now) {
   const c = clock(rec.prefs.tz, now), b = rec.breaks || {};
   if (!rec.prefs.breaking || c.hour >= QUIET_FROM || c.hour < QUIET_TO) return null;
-  if (b.day === c.day && b.n >= (rec.prefs.most || PER_DAY)) return null;
+  // All of it, each on its own, as it breaks.
+  if (!rec.prefs.most) return list.filter(s => rec.prefs.topics.includes(s.topic) && broke(s) && now - broke(s) < 1.25 * HOUR && !told(rec, s)).sort((a, b) => broke(a) - broke(b))[0] || null;
+  if (b.day === c.day && b.n >= Math.min(PER_DAY, rec.prefs.most)) return null;
   if (now - (b.at || 0) < GAP) return null;
   // Half an hour before a summary, it can wait for the summary.
   if (['morning', 'evening'].some(k => rec.prefs[k] !== null && c.hour === rec.prefs[k] - 1 && c.minute >= 30)) return null;
@@ -56,4 +83,4 @@ function remember(rec, stories, now) {
   rec.told = [...(rec.told || []).filter(t => now - t.at < 48 * HOUR), ...stories.map(s => ({ id: s.id, title: s.title, at: now }))].slice(-40);
 }
 
-module.exports = { clock, due, summary, breaking, urgent, remember, told };
+module.exports = { clock, due, summary, broke, breaking, urgent, remember, told };

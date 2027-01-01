@@ -2,7 +2,7 @@
    It shares an origin with SCORES, so it only ever touches its own cache. That
    app's worker clears every cache but its own when it updates, so the shell is
    put back on each load and who this phone is lives in IndexedDB. */
-const SHELL = 'news-shell-v5';
+const SHELL = 'news-shell-v7';
 const FILES = ['/news/', '/news/manifest.json', '/news/fonts/archivo-var.woff2', '/news/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
@@ -26,10 +26,21 @@ self.addEventListener('fetch', e => {
   e.waitUntil(fresh.catch(() => {}));
 });
 
+const oneMore = () => new Promise(done => {
+  const r = indexedDB.open('news', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => done(1);
+  r.onsuccess = () => { const kv = r.result.transaction('kv', 'readwrite').objectStore('kv'), g = kv.get('unseen'); g.onerror = () => done(1); g.onsuccess = () => { const n = (g.result || 0) + 1; kv.put(n, 'unseen'); done(n); }; };
+});
+
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch { /* an alert with nothing in it still has to show */ }
-  e.waitUntil(self.registration.showNotification(d.title || 'News', { body: d.body || '', tag: d.tag || 'news', icon: '/news/icon-192.png', badge: '/news/icon-192.png', data: { url: d.url || '/news/' } }));
+  e.waitUntil((async () => {
+  await self.registration.showNotification(d.title || 'News', { body: d.body || '', tag: d.tag || 'news', icon: '/news/icon-192.png', badge: '/news/icon-192.png', timestamp: d.at || Date.now(), data: { url: d.url || '/news/' } });
+  // The number on the icon is how many have come since the app was last opened.
+  if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(await oneMore()).catch(() => {});
+  })());
 });
 
 self.addEventListener('notificationclick', e => {

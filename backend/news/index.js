@@ -8,12 +8,12 @@
  * It keeps its sign-ups in store.briefSubs and touches nothing else. Not
  * newsSubs: that was Indore Daily's, and the off-box store wipes it on sight.
  */
-const { TOPICS, FEEDS, fetchAll, aboutPage } = require('./feeds');
+const { TOPICS, FEEDS, fetchAll, aboutPage, QUICK } = require('./feeds');
 const rank = require('./rank');
 const { createWriter, sentences } = require('./lines');
 const alerts = require('./alerts');
 
-const EVERY = 10 * 60e3, PER_TOPIC = 8, MAX_SUBS = 50;
+const EVERY = 9 * 60e3, PER_TOPIC = 8, MAX_SUBS = 50;
 const ALL = Object.keys(TOPICS);
 const PUSH_HOSTS = /(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
 
@@ -21,7 +21,14 @@ function cleanPrefs(given) {
   const p = given && typeof given === 'object' ? given : {};
   const hour = (v, d) => (v === null ? null : Number.isInteger(v) && v >= 5 && v <= 21 ? v : d);
   const topics = Array.isArray(p.topics) ? ALL.filter(t => p.topics.includes(t)) : ALL;
-  return { topics: topics.length ? topics : ALL, morning: hour(p.morning, 8), evening: hour(p.evening, 19), breaking: p.breaking !== false, most: [1, 2, 3].includes(p.most) ? p.most : 3, tz: typeof p.tz === 'string' && p.tz.length < 60 ? p.tz : 'Asia/Kolkata' };
+  return { topics: topics.length ? topics : ALL, morning: hour(p.morning, 8), evening: hour(p.evening, 19), breaking: p.breaking !== false, most: [1, 2, 3].includes(p.most) ? p.most : 0, tz: typeof p.tz === 'string' && p.tz.length < 60 ? p.tz : 'Asia/Kolkata' };
+}
+
+/** When each paper first had it, soonest first. Bhaskar in two languages is one paper. */
+function reportTimes(items) {
+  const t = new Map();
+  for (const i of items) { const k = /bhaskar/i.test(i.outlet) ? 'bhaskar' : i.outlet; t.set(k, Math.min(t.get(k) ?? Infinity, i.at)); }
+  return [...t.values()].sort((a, b) => a - b);
 }
 
 function goodSubscription(s) {
@@ -47,9 +54,10 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     while (abouts.size > 600) abouts.delete(abouts.keys().next().value);
   }
 
-  async function make() {
-    const now = clock(), got = await fetchAll(feeds, last, { fetcher, now });
-    failed = got.failed;
+  /** All the feeds, or only the quick ones with what the others last said. */
+  async function make(quick) {
+    const now = clock(), got = await fetchAll(quick || feeds, last, { fetcher, now });
+    if (quick) got.items = feeds.flatMap(f => last.get(f.url) || []); else failed = got.failed;
     for (const it of got.items) if (!it.about && abouts.get(it.url)) it.about = abouts.get(it.url);
     writer.learn(got.items);
     const all = rank.stories(got.items, now, was);
@@ -57,18 +65,19 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     const keep = ALL.flatMap(t => all.filter(s => s.topic === t).slice(0, PER_TOPIC));
     await enrich(keep);
     const five = rank.pick([...keep].sort((a, b) => b.score - a.score), ALL);
-    await writer.write([...five, ...keep.filter(s => !five.includes(s)).sort((a, b) => b.score - a.score)]);
+    // The free allowance is small, so a quick look uses the papers' own words.
+    if (!quick) await writer.write([...five, ...keep.filter(s => !five.includes(s)).sort((a, b) => b.score - a.score)]);
     was = new Map(all.flatMap(s => s.items.map(i => [i.url, s.id])));
     list = keep.map(s => {
       const w = writer.say(s), names = new Map();
       for (const it of [...s.items].reverse()) if (!names.has(it.outlet)) names.set(it.outlet, it.url);
-      return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
+      return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, reports: reportTimes(s.items), past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
         // A story nobody can say a line about is not one of the day's five.
         score: w.line ? s.score : s.score * 0.4, links: [...names].slice(0, 6).map(([name, url]) => ({ name, url })) };
     }).sort((a, b) => b.score - a.score);
     at = now; lastError = null;
   }
-  const build = () => building || (building = make().catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
+  const build = quick => building || (building = make(Array.isArray(quick) ? quick : null).catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
 
   const shown = s => ({ id: s.id, topic: s.topic, title: s.title, line: s.line, more: s.more, points: s.points, past: s.past, papers: s.outlets.length, at: s.latest, links: s.links });
   // A story somebody was alerted to can still be opened after it leaves the page.
@@ -108,8 +117,9 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
           }
           continue;
         }
-        const s = alerts.urgent(rec, list, now);
-        if (s && await push(id, alerts.breaking(s), { TTL: 3600, urgency: 'high' })) {
+        // Each has its own alert. A few a minute, so one does not bury another.
+        for (let k = 0, s; k < 3 && (s = alerts.urgent(rec, list, now)); k++) {
+          if (!await push(id, alerts.breaking(s), { TTL: 3600, urgency: 'high' })) break;
           const day = alerts.clock(rec.prefs.tz, now).day, b = rec.breaks || {};
           rec.breaks = { day, n: (b.day === day ? b.n : 0) + 1, at: now }; alerts.remember(rec, [s], now); keepRung(s); persist();
         }
@@ -150,7 +160,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
 
   let timers = [];
   return { register, build, ring, today, stop: () => timers.forEach(clearInterval),
-    start() { build(); timers = [setInterval(build, EVERY), setInterval(() => ring().catch(e => console.error('[news]', e.message)), 60e3)]; timers.forEach(t => t.unref()); } };
+    start() { let n = 0; build(); timers = [setInterval(() => build(++n % 3 ? QUICK : null), EVERY / 3), setInterval(() => ring().catch(e => console.error('[news]', e.message)), 60e3)]; timers.forEach(t => t.unref()); } };
 }
 
 module.exports = { createNewsService, cleanPrefs, goodSubscription };

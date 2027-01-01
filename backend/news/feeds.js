@@ -20,7 +20,9 @@ const FEEDS = [
   ['indore', 'The Hindu', hindu('news/national/madhya-pradesh')],
   ['indore', '', 'https://www.bing.com/news/search?q=Indore&format=rss&qft=sortbydate%3d%221%22&setmkt=en-IN'],
   ['indore', '', 'https://news.google.com/rss/search?q=Indore+when:1d&hl=en-IN&gl=IN&ceid=IN:en'],
-  ['indore', 'Bhaskar English', 'https://www.bhaskarenglish.in/rss-v1--category-16361.xml'],
+  // In Hindi. The second is for when Bhaskar will not answer a server.
+  ['indore', 'Dainik Bhaskar', 'https://www.bhaskar.com/rss-v1--category-1701.xml'],
+  ['indore', '', 'https://news.google.com/rss/search?q=indore+site:bhaskar.com/local/mp/indore+when:1d&hl=hi&gl=IN&ceid=IN:hi'],
   ['india', 'The Hindu', hindu('news/national')],
   ['india', 'Indian Express', ie('india')],
   ['india', 'NDTV', ndtv('india-news')],
@@ -54,6 +56,9 @@ const FEEDS = [
   ['tech', 'Mint', 'https://www.livemint.com/rss/technology'],
   ['tech', 'Indian Express', ie('technology')],
 ].map(([topic, outlet, url]) => ({ topic, outlet, url }));
+
+// Read every three minutes, so that news is known while it is breaking.
+const QUICK = FEEDS.filter(f => /bhaskar\.com\/rss|freepressjournal|9644624|ndtvnews|news\/national\/feeder|section\/(india|world)\/|india-news\/rssfeed|-2128936835|296589292|news\/world\/rss|aljazeera|rssfeedstopstories/.test(f.url));
 
 const PER_FEED = 40;
 const MAX_BYTES = 3e6;
@@ -113,7 +118,7 @@ function parse(xml, feed, now = Date.now()) {
     }
     about = about.replace(/^Preferred Source Google Discover\s*/i, '').replace(/([a-z]{3}[.!?])(?=[A-Z][a-z]* )/g, '$1 ');
     if (SHOPS.test(outlet)) continue;
-    if (feed.topic === 'indore' && !/indore/i.test(title + about.slice(0, 400) + url)) continue;
+    if (feed.topic === 'indore' && !/indore|इंदौर|इन्दौर/i.test(title + about.slice(0, 400) + url)) continue;
     const at = Date.parse(text(tag(x, 'pubDate') || tag(x, 'published') || tag(x, 'news:publication_date') || tag(x, 'dc:date') || tag(x, 'updated')));
     // Bhaskar runs the headline and the line under it together with a colon.
     if (/bhaskar/i.test(outlet)) {
@@ -160,7 +165,7 @@ async function aboutPage(url, { fetcher = fetch, wait = 8000 } = {}) {
     return c ? own(text(c[2]).slice(0, 700)) : '';
   } catch { return null; } finally { clearTimeout(timer); ctl.abort(); }     // null: worth asking again
 }
-const PAGES = ['freepressjournal.in', 'thehindu.com', 'indianexpress.com', 'indiatimes.com', 'bhaskarenglish.in', 'hindustantimes.com', 'livemint.com', 'bbc.co.uk', 'bbc.com', 'aljazeera.com', 'theverge.com', 'techcrunch.com', 'dailykiran.com', 'indoretalk.com', 'newindianexpress.com', 'lokmattimes.com', 'thehitavada.com', 'theprint.in'];
+const PAGES = ['bhaskar.com', 'freepressjournal.in', 'thehindu.com', 'indianexpress.com', 'indiatimes.com', 'bhaskarenglish.in', 'hindustantimes.com', 'livemint.com', 'bbc.co.uk', 'bbc.com', 'aljazeera.com', 'theverge.com', 'techcrunch.com', 'dailykiran.com', 'indoretalk.com', 'newindianexpress.com', 'lokmattimes.com', 'thehitavada.com', 'theprint.in'];
 
 /** Every feed, six at a time. One that fails keeps what it last gave. */
 async function fetchAll(feeds, last, opts = {}) {
@@ -174,4 +179,4 @@ async function fetchAll(feeds, last, opts = {}) {
   return { items: feeds.flatMap(f => last.get(f.url) || []), failed };
 }
 
-module.exports = { TOPICS, FEEDS, parse, text, fetchAll, aboutPage };
+module.exports = { TOPICS, FEEDS, QUICK, parse, text, fetchAll, aboutPage };
