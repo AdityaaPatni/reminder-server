@@ -303,3 +303,11 @@ test('stories breaking together ring one at a time, each its own alert', async (
   const r = rig(two, at('13:00'), 0); await r.news.build(); await r.news.ring(); await r.news.ring();
   assert.equal(r.sent.length, 2); assert.equal(new Set(r.sent.map(x => x.tag)).size, 2); assert.ok(r.sent.every(x => /^\/news\/#/.test(x.url)));
 });
+
+test('it greets Aditya on top and is signed at the bottom, on every screen', () => {
+  const page = require('fs').readFileSync(require('path').join(__dirname, '../frontend/news/index.html'), 'utf8'), body = page.slice(page.indexOf('<body>'), page.indexOf('<script>'));
+  // Outside the three screens, so that none of them can be without it.
+  assert.ok(body.indexOf('Hi Aditya') > 0 && body.indexOf('Hi Aditya') < body.indexOf('<main'));
+  assert.ok(body.indexOf('<footer>Created by <b>Aditya Patni</b></footer>') > body.lastIndexOf('</main>'));
+  const a = require('../backend/news/alerts').summary([{ short: 'x'.repeat(60) }, { short: 'Two' }], 'morning'); assert.equal(a.title, 'Hi Aditya, this morning’s news');
+});

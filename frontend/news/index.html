@@ -33,6 +33,8 @@ a{color:var(--accent)}
 [hidden]{display:none!important}
 
 header{display:flex;align-items:flex-end;justify-content:space-between;padding:var(--top) 0 8px;border-bottom:1px solid var(--sep)}
+#hi{margin-bottom:3px;font-size:14px;font-weight:650;line-height:1.15;color:var(--accent)}
+footer{padding:22px 0 10px;font-size:13px;color:var(--label-3);text-align:center} footer b{font-weight:650;color:var(--label-2)}
 h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 #when{display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0;font-size:13px;line-height:1.3;color:var(--label-3);text-align:right}
 #when svg{width:18px;height:18px;color:var(--accent)} #when.busy svg{animation:turn .9s linear infinite} @keyframes turn{to{transform:rotate(360deg)}}
@@ -88,7 +90,8 @@ h2.sec{scroll-margin-top:calc(env(safe-area-inset-top) + 48px)} .story{scroll-ma
 .box h2{text-wrap:balance;font-size:19px;font-weight:700;margin-bottom:4px} .box p,.box li{font-size:15px;color:var(--label-2)} .box ol{padding-left:20px;margin-top:6px}
 .btn{display:block;width:100%;min-height:50px;margin-top:14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:650;text-align:center}
 .btn.quiet{background:var(--fill);color:var(--label)} .btn:disabled{opacity:.5}
-#note:empty{display:none} #note{padding-top:10px;font-size:14px;color:var(--label-2)} #note.bad{color:var(--crit)}
+/* Over the page, so it is seen from whichever switch was touched. */
+#note:empty{display:none} #note{position:fixed;left:50%;bottom:calc(var(--foot) + 12px);transform:translateX(-50%);z-index:5;width:max-content;max-width:min(calc(100vw - 32px),560px);padding:11px 18px;border-radius:14px;background:var(--label);color:var(--bg);font-size:14px;font-weight:600;text-align:center;pointer-events:none} #note.bad{background:var(--crit);color:var(--bg)}
 
 nav{position:fixed;left:0;right:0;bottom:0;height:var(--foot);padding-bottom:env(safe-area-inset-bottom);display:flex;background:var(--bg);border-top:1px solid var(--sep);z-index:5}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:550;color:var(--label-3)}
@@ -96,16 +99,19 @@ nav svg,#when svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 nav button[aria-current]{color:var(--accent);font-weight:650}
 .wait{padding:12px 0 14px;border-bottom:1px solid var(--sep);animation:wait 1.4s ease-in-out infinite alternate} @keyframes wait{from{opacity:1}to{opacity:.45}}
 .wait::before,.wait::after{content:"";display:block;height:44px;border-radius:8px;background:var(--fill)} .wait::after{height:28px;width:72%;margin-top:8px}
+/* A short phone gives the greeting its room from the header, not from the fifth story. */
+@media (max-height:700px) and (orientation:portrait){:root{--top:calc(max(env(safe-area-inset-top),20px) + 2px)} h1{font-size:26px} #hi{font-size:13px;margin-bottom:2px} header{padding-bottom:6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important} .wait{animation:none} #when.busy svg{animation-duration:3s}}
 </style>
 </head>
 <body>
-<header><h1>NEWS</h1><button id="when" aria-label="Refresh the news"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></header>
+<header><div><p id="hi">Hi Aditya</p><h1>NEWS</h1></div><button id="when" aria-label="Refresh the news"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></header>
 <div id="tell" class="hush" role="status"></div>
 <div id="say" role="status" hidden></div>
 <main id="today"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></main>
 <main id="topics" hidden></main>
 <main id="alerts" hidden></main>
+<footer>Created by <b>Aditya Patni</b></footer>
 <nav aria-label="Sections"><button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg>Today</button><button data-v="topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Topics</button><button data-v="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alerts</button></nav>
 <script>
 'use strict';
@@ -186,7 +192,7 @@ function story(s, lead, inTopic) {
 
 function next() {
   const h = new Date().getHours();
-  if (!ringing()) return el('button', { textContent: 'Get this as an alert, morning and evening', onclick: () => show('alerts') });
+  if (!ringing()) return el('button', { textContent: 'Get alerts for this and breaking news', onclick: () => show('alerts') });
   const t = [prefs.morning, prefs.evening].filter(x => x !== null);
   if (!t.length) return '';
   const later = t.find(x => x > h);
@@ -280,13 +286,13 @@ function reveal(id) {
   return true;
 }
 
-/* An alert was tapped. Its story at once if it is here, and if it has left the
-   page the server still has it. */
 /* Opening the app clears the number on its icon. The alerts stay where they
    are: opening one story is not having read the others. */
 async function looked() {
   try { keep(0, 'unseen'); if (navigator.clearAppBadge) await navigator.clearAppBadge(); } catch { /* not on this phone */ }
 }
+/* An alert was tapped. Its story at once if it is here, and if it has left the
+   page the server still has it. */
 async function openAlert(id) {
   if (!id) { open = null; show('today'); return refresh(); }
   if (reveal(id)) return refresh();
@@ -320,7 +326,12 @@ const ringing = () => prefs.on && can && Notification.permission === 'granted';
 const iphone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const post = async (path, body) => { const r = await fetch('/news/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, ...body }) }); if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'The server did not answer.'), { status: r.status }); };
 const sent = () => ({ ...prefs, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-const note = (t, bad) => { const n = $('#note'); if (n) { n.textContent = t; n.className = bad ? 'bad' : ''; } };
+let noteTimer = 0;
+const note = (t, bad) => {
+  const n = $('#note'); clearTimeout(noteTimer); if (!n) return;
+  n.textContent = t; n.className = bad ? 'bad' : '';
+  if (!t.endsWith('…')) noteTimer = setTimeout(() => note(''), bad ? 8000 : 2500);
+};
 
 const keepUid = () => keep(uid, 'uid');
 function keep(value, name) {
@@ -372,7 +383,7 @@ function drawAlerts() {
   const out = [], blocked = can && Notification.permission === 'denied';
   if (ringing()) out.push(el('div', { className: 'box' }, el('h2', { textContent: 'Alerts are on' }), el('p', { id: 'nextup', textContent: next() }), el('button', { className: 'btn quiet', textContent: 'Send me one now', onclick: async e => { const b = e.target; b.disabled = true; note('Sending…'); try { await post('try'); note('Sent.'); } catch (x) { note(x.message, true); } b.disabled = false; } })));
   else {
-    const b = el('div', { className: 'box' }, el('h2', { textContent: blocked ? 'Alerts are blocked' : 'Get the news without opening the app' }), el('p', { textContent: blocked ? 'Your phone is stopping them. Open Settings, then Notifications, then News, and allow them.' : 'Five headlines in one notification, morning and evening.' }));
+    const b = el('div', { className: 'box' }, el('h2', { textContent: blocked ? 'Alerts are blocked' : 'Get the news without opening the app' }), el('p', { textContent: blocked ? 'Your phone is stopping them. Open Settings, then Notifications, then News, and allow them.' : 'Five headlines morning and evening, and breaking news as it happens.' }));
     if (blocked) { /* only the phone's own settings can undo it */ }
     else if (can) b.append(el('button', { className: 'btn', textContent: 'Turn on alerts', onclick: turnOn }));
     else if (iphone) b.append(el('ol', {}, el('li', { textContent: 'In Safari, tap Share, then Add to Home Screen.' }), el('li', { textContent: 'Open News from your Home Screen.' }), el('li', { textContent: 'Come back to Alerts and turn them on.' })));

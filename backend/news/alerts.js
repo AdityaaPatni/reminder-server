@@ -37,7 +37,7 @@ function due(rec, now) {
  */
 const BOLD = 46;
 const summary = (five, kind) => ({
-  title: five[0].short.length <= BOLD ? five[0].short : kind === 'morning' ? 'This morning’s news' : kind === 'evening' ? 'This evening’s news' : 'The news now',
+  title: five[0].short.length <= BOLD ? five[0].short : 'Hi Aditya, ' + (kind === 'morning' ? 'this morning’s news' : kind === 'evening' ? 'this evening’s news' : 'here’s the news'),
   body: five.slice(five[0].short.length <= BOLD ? 1 : 0).map(s => '• ' + s.short).join('\n'),
   tag: 'news:' + kind, url: '/news/',
 });
