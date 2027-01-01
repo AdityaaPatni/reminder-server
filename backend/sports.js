@@ -27,6 +27,7 @@ const { createCup } = require('./cup.js');
 const { calendar } = require('./calendar.js');
 const { createAnalysis } = require('./analysis.js');
 const { createAi } = require('./ai.js');
+const { clip, createRecap } = require('./recap.js');
 const { createCricketSeries, cricketSaid, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
 const { createDiag } = require('./diag');
 
@@ -188,6 +189,7 @@ const DEFAULT_PREFS = {
   digestMinutes: 0,
   quiet: { on: false, from: 23, to: 7 },     // local hours, inclusive of `from`
   morning: { on: true, at: 8 },              // today's matches, at that hour
+  evening: { on: true, at: 21 },             // how today went, and tomorrow; on a Sunday, the week
   tz: null,                                  // minutes, as getTimezoneOffset reports
   enabled: true,
 };
@@ -213,6 +215,8 @@ function migratePrefs(p = {}) {
       to: clampHour((p.quiet || {}).to, 7),
     },
     morning: { on: (p.morning || {}).on !== false, at: clampHour((p.morning || {}).at === undefined ? 8 : p.morning.at, 8) },
+    evening: { on: (p.evening || {}).on !== false, at: clampHour((p.evening || {}).at === undefined ? 21 : p.evening.at, 21) },
+    hideScores: p.hideScores === true,
     tz: Number.isFinite(Number(p.tz)) ? Number(p.tz) : null,
     matches: (p.matches || [])
       .map(m => (m && typeof m === 'object'
@@ -1260,6 +1264,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
   });
   const ai = suppliedAi || createAi({ keepFew });
+  const recaps = createRecap({ dayFeed, onBoard, keenly: keenlyFollowed, unplayable, ai, keepFew,
+    labelFor: (id, name) => { const l = labelFor(id); return l !== id ? l : name || ''; },
+    live: () => [...liveCache.values()].flatMap(c => c.events || []),
+    note: why => diag.note('discovery', 'recap', why) });
   const season = suppliedSeason || createSeason({ keepFew, standings: detail.standings });
   /* Gone, except for the address of its calendar. A phone whose app was deleted
      and added again comes back under the same id, and the calendar on it is
@@ -1736,25 +1744,48 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     return { title: `${list.length} matches ${(days[0] === 'Tonight' ? 'tonight' : days.length > 1 ? 'today and ' + days[days.length - 1].toLowerCase() : days[0].toLowerCase())}`, body: rows.join('\n') };
   }
 
-  async function sendMorning(userId, prefs, now) {
+  /* `wait` is how long to hold on for the AI. The poller holds on for nothing,
+     because a goal would be waiting behind it: told null, it comes back round. */
+  async function sendMorning(userId, prefs, now, wait = 20000) {
     const list = await todaysMatches(prefs, now);
-    if (!list.length) return 0;
+    // How yesterday went, in a line under it. The list does not wait on it.
+    const got = await recaps.recap(prefs, { user: userId, tz: prefs.tz, now, wait }).catch(() => null);
+    if (got && got.pending && !wait) return null;
+    const was = ((got || {}).parts || []).find(p => p.id === 'yesterday' && p.yours);
+    if (!list.length && !was) return 0;
     const one = list.length === 1 ? list[0] : null;
-    const ok = await send(userId, { kind: 'sports', ...morningList(list, prefs.tz, now), tag: 'sports:morning', ts: now,
-      id: one ? String(one.id) : null, league: one ? one.league : null, tab: one ? 'preview' : null,
-      url: one ? matchUrl(one, 'soon') : '/sports.html' }, { urgency: 'normal', TTL: 3 * 3600 });
-    return ok ? list.length : 0;
+    const said = list.length ? morningList(list, prefs.tz, now) : { title: 'How yesterday went', body: '' };
+    if (was) said.body = [said.body, (said.body ? 'Yesterday: ' : '') + clip(was.text, 150)].filter(Boolean).join('\n');
+    const ok = await send(userId, { kind: 'sports', ...said, tag: 'sports:morning', ts: now,
+      id: one ? String(one.id) : null, league: one ? one.league : null, tab: one ? 'preview' : 'recap',
+      url: one ? matchUrl(one, 'soon') : '/sports.html?t=recap' }, { urgency: 'normal', TTL: 3 * 3600 });
+    return ok ? list.length || 1 : 0;
+  }
+
+  /** The evening's: today and tomorrow, or on a Sunday the week gone and the week coming. */
+  async function sendEvening(userId, prefs, now, wait = 20000) {
+    const { parts, pending } = await recaps.recap(prefs, { user: userId, tz: prefs.tz, now, wait });
+    if (pending && !wait) return null;
+    const sunday = new Date(now - prefs.tz * 60000).getUTCDay() === 0, at = id => parts.find(p => p.id === id);
+    const was = at(sunday ? 'week' : 'today'), next = at('tomorrow'), later = sunday && at('ahead');
+    if (!was && !next && !later) return 0;
+    const body = [was && clip(was.text, 190), next && `Tomorrow: ${clip(next.text, 150)}`, later && `Later this week: ${clip(later.text, 150)}`].filter(Boolean).join('\n');
+    const ok = await send(userId, { kind: 'sports', title: sunday ? 'Your week in sport' : was ? 'Today in sport' : 'Tomorrow in sport', body: was || sunday ? body : body.replace(/^Tomorrow: /, ''),
+      tag: 'sports:evening', ts: now, id: null, league: null, tab: 'recap', url: '/sports.html?t=recap' }, { urgency: 'normal', TTL: 3 * 3600 });
+    return ok ? 1 : 0;
   }
 
   /** Once a day, at the hour asked for on that phone's own clock. */
   async function morning(now = Date.now()) {
     for (const [userId, prefs, rec] of activeSubs()) {
-      if (!prefs.morning.on || prefs.tz === null || inQuietHours(prefs, new Date(now))) continue;
+      if (prefs.tz === null || inQuietHours(prefs, new Date(now))) continue;
       const local = new Date(now - prefs.tz * 60000), day = local.toISOString().slice(0, 10);
-      const late = local.getUTCHours() - prefs.morning.at;
-      if (rec.lastMorning === day || late < 0 || late > 2) continue;
-      try { await sendMorning(userId, prefs, now); rec.lastMorning = day; }
-      catch (e) { diag.note('discovery', 'morning', e.message); }   // and again next time round
+      for (const [which, last, go] of [['morning', 'lastMorning', sendMorning], ['evening', 'lastEvening', sendEvening]]) {
+        const late = local.getUTCHours() - prefs[which].at;
+        if (!prefs[which].on || rec[last] === day || late < 0 || late > 2) continue;
+        try { if (await go(userId, prefs, now, 0) !== null) rec[last] = day; }
+        catch (e) { diag.note('discovery', which, e.message); }   // and again next time round
+      }
     }
   }
 
@@ -2258,7 +2289,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const rec = store.sportsSubs[String((req.body || {}).userId || '')];
       if (!rec || !rec.subscription) return res.status(404).json({ error: 'not subscribed' });
       const prefs = migratePrefs(rec.prefs || {});
-      try { res.json({ matches: await sendMorning(String(req.body.userId), { ...prefs, tz: prefs.tz || 0 }, Date.now()) }); }
+      const go = req.body.which === 'evening' ? sendEvening : sendMorning;
+      try { res.json({ matches: await go(String(req.body.userId), { ...prefs, tz: prefs.tz || 0 }, Date.now()) }); }
       catch { res.status(502).json({ error: 'the fixtures could not be fetched' }); }
     });
 
@@ -2454,6 +2486,21 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       return { mine, names, comps, knowsYou: userId ? !!(rec && rec.subscription) : undefined,
         stale: [...ids].some(id => staleBoards.has(id)) };
     }
+
+    /* Yesterday, today, tomorrow and a week either way, in words. */
+    app.get('/sports/recap', async (req, res) => {
+      const user = String(req.query.userId || ''), rec = store.sportsSubs[user], tz = Number(req.query.tz);
+      let sent = {};
+      try { sent = JSON.parse(String(req.query.prefs || '{}')) || {}; } catch { /* none, then */ }
+      const has = p => !!p && ((p.leagues || []).length || Object.values(p.follow || {}).some(l => (l || []).length) || (p.matches || []).length);
+      const prefs = migratePrefs(rec && has(rec.prefs) ? { ...rec.prefs, hideScores: sent.hideScores === true } : sent);
+      if (!has(prefs)) return res.json({ parts: [] });
+      // Only a phone this server sends alerts to may spend the day's allowance.
+      try {
+        const got = await recaps.recap(prefs, { user: rec && rec.subscription ? user : '', tz: Math.abs(tz) <= 900 ? tz : 0 });
+        res.json({ ...got, parts: await Promise.all(got.parts.map(async p => ({ ...p, rows: (await dressTeams(p.rows)).map(ev => ({ ...ev, line: scoreline(ev) })) }))) });
+      } catch { res.status(502).json({ error: 'the fixtures could not be fetched' }); }
+    });
 
     app.get('/sports/my-board', async (req, res) => {
       const { mine, names, comps, knowsYou, stale } =

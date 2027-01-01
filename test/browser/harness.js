@@ -48,6 +48,10 @@ function serve(routes = {}) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end('{"teams":[]}');
     }
+    if (url.pathname === '/sports/recap') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{"parts":[]}');
+    }
     if (url.pathname === '/sports/cup') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end('{"cup":null}');

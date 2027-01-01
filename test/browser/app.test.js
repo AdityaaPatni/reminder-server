@@ -2489,21 +2489,60 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('up to speed: a card with two parts, a page with them all, and a cross that lasts', async () => {
+    const { ctx, page, errors } = await open();
+    const e = match({ state: 'post' }), part = (id, title, text, by = 'ai') => ({ id, title, text, by, rows: [e] });
+    let asked = 0;
+    await page.route('**/sports/recap*', r => { asked += 1; return r.fulfill({ json: { at: new Date().toISOString(), day: '2027-01-01T00:30:00.000Z', pending: asked === 1,
+      parts: [part('yesterday', 'Yesterday', 'Liverpool beat Chelsea 3–0.'), part('today', 'Today', asked === 1 ? 'Plain words.' : 'Arsenal are the ones to watch.'), part('tomorrow', 'Tomorrow', 'A quiet day.'), part('week', 'The last 7 days', 'Arsenal won twice.')] } }); });
+    await page.clock.install({ time: new Date(2027, 0, 1, 9, 0) });
+    await seed(page, {});
+    await page.goto(site.base + '/sports.html');
+    await page.waitForSelector('#recap:not([hidden])');
+    const card = async () => (await page.locator('#recap').innerText()).replace(/\s+/g, ' ');
+    assert.match(await card(), /Up to speed Yesterday Liverpool beat Chelsea 3–0\. Today Plain words\./);
+    await page.clock.runFor(6000);
+    await page.waitForFunction(() => /ones to watch/.test(document.querySelector('#recap').innerText));
+    await page.click('.rc-go');
+    await page.waitForSelector('.rcp');
+    assert.deepEqual(await page.$$eval('.rcp h3', hs => hs.map(h => h.textContent)), ['Yesterday', 'Today', 'Tomorrow', 'The last 7 days']);
+    assert.match(await page.locator('.rcn').innerText(), /Written by AI/);
+    await page.locator('.rcr').first().click();
+    await page.waitForFunction(() => !!openEvent);
+    await page.click('#sheetBack');
+    assert.equal(await page.locator('.rcp').count(), 4, 'back to the page it came from');
+    await page.click('#sheetClose');
+    await page.clock.runFor(1000);
+    await page.click('#recap .x');
+    assert.equal(await page.locator('#recap').isVisible(), false);
+    await page.evaluate(() => drawBoard());
+    assert.equal(await page.locator('#recap').isVisible(), false, 'and it stays closed');
+    await page.clock.setFixedTime(new Date(2027, 0, 1, 18, 0));
+    await page.evaluate(() => drawBoard());
+    assert.match(await card(), /Today .* Tomorrow /, 'the evening has one of its own');
+    await page.evaluate(() => { showSheet(false); openById(null, 'recap'); });
+    assert.equal(await page.locator('#sheetTitle').innerText(), 'Up to speed', 'which is where its alert opens');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('the morning list has a switch and an hour, and remembers both', async () => {
     const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
     await seed(page, { follow: { football: ['359'], cricket: ['6'] } });
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.click('.tabbar button[data-view="alerts"]');
-    assert.equal(await page.locator('#atMorning').innerText(), 'At 8am', 'on for a phone that never chose');
+    assert.equal(await page.locator('#atMorning').innerText(), '8am and 9pm', 'on for a phone that never chose');
     await page.locator('details:has(#morningRow) summary').click();
     await page.selectOption('#morningAt', '6');
-    assert.equal(await page.locator('#atMorning').innerText(), 'At 6am');
+    assert.equal(await page.locator('#atMorning').innerText(), '6am and 9pm');
     const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('sportsPrefs')).morning);
     assert.deepEqual(await kept(), { on: true, at: 6 });
     await page.locator('#morningRow [role="switch"], #morningRow button, #morningRow input').first().click();
     assert.deepEqual(await kept(), { on: false, at: 6 });
-    assert.equal(await page.locator('#atMorning').innerText(), 'Off');
+    assert.equal(await page.locator('#atMorning').innerText(), '9pm');
     assert.equal(await page.locator('#morningMore').isVisible(), false);
+    await page.locator('#eveningRow [role="switch"], #eveningRow button, #eveningRow input').first().click();
+    assert.equal(await page.locator('#atMorning').innerText(), 'Off');
     const names = await page.$$eval('#swFootball, #swCricket', hs => hs.map(h => h.textContent).join());
     for (const n of ['Line-ups', 'Toss', 'Tight finish']) assert.ok(names.includes(n), n);
     assert.deepEqual(errors, []);

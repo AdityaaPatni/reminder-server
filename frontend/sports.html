@@ -579,6 +579,24 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .aitem .ah{font-size:calc(14px * var(--ts));font-weight:600;color:var(--label);line-height:1.35}
 .aitem .ab{font-size:calc(12.5px * var(--ts));color:var(--label-2);line-height:1.4;white-space:pre-line}
 .aitem .aw{font-size:calc(11.5px * var(--ts));color:var(--label-3);margin-top:2px}
+.recap{position:relative;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:var(--gap)}
+.rc-go{display:block;width:100%;padding:12px var(--pad) 16px;border-radius:var(--r);text-align:left;color:inherit}
+.rc-go:active{background:var(--fill)}
+.rc-h{display:flex;align-items:center;gap:6px;min-height:24px;padding-right:40px;font-size:calc(15px * var(--ts));font-weight:700}
+.rc-h .chev{margin-left:0;color:var(--label-3)}
+.rc-p{display:block;margin-top:8px;font-size:calc(14px * var(--ts));line-height:1.45;color:var(--label)}
+.rc-p span{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.rc-p b{display:block;font-size:calc(12px * var(--ts));font-weight:600;color:var(--label-2)}
+.recap .x{position:absolute;top:2px;right:2px;width:44px;height:44px;color:var(--label-3);font-size:calc(17px * var(--ts));line-height:1}
+.recap .x:active{opacity:.5}
+.rcp > p{font-size:calc(15px * var(--ts));line-height:1.5}
+.rcl{margin:12px calc(var(--pad) * -1) calc(var(--pad) * -1);border-top:1px solid var(--sep);border-radius:0 0 16px 16px;overflow:hidden}
+.rcr{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px var(--pad);border-radius:0;text-align:left;color:inherit}
+.rcr + .rcr{border-top:1px solid var(--sep)}
+.rcr:active{background:var(--fill)}
+.rcc{flex:0 0 auto;display:flex;gap:4px}
+.rcc .logo,.rcc .logo-ph{width:22px;height:22px;flex:0 0 22px}
+.rcn{padding:0 var(--pad) 12px}
 .away{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px var(--pad);margin-bottom:var(--gap)}
 .away header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .away h3{font-size:calc(12px * var(--ts));font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--label-3);margin:0}
@@ -1256,6 +1274,7 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
       <div id="trouble" class="banner" hidden></div>
       <div id="away" hidden></div>
       <div id="livestrip" hidden></div>
+      <div id="recap" hidden></div>
       <div id="nextup" hidden></div>
       <div id="teamrail" role="group" aria-label="Your teams" hidden></div>
       <div id="predict" hidden></div>
@@ -1332,13 +1351,17 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <div id="swCricket"></div>
       </div></details>
 
-      <details class="fold"><summary><h2>Morning list</h2><span class="at" id="atMorning"></span></summary><div class="in">
-        <p class="sub">One alert a day with your teams’ matches and their times. Nothing on, nothing sent.</p>
+      <details class="fold"><summary><h2>Daily catch-up</h2><span class="at" id="atMorning"></span></summary><div class="in">
+        <p class="sub">In the morning, today’s matches and how yesterday went. In the evening, how today went and what is next. On Sunday evening, the whole week and the one coming. Nothing on, nothing sent.</p>
         <div id="morningRow"></div>
         <div id="morningMore" style="margin-top:12px">
-          <select id="morningAt" aria-label="Send the morning list at"></select>
-          <div class="btnrow" style="margin-top:12px"><button class="btn sec" id="morningNow">Send it now</button></div>
+          <select id="morningAt" aria-label="Send the morning catch-up at"></select>
         </div>
+        <div id="eveningRow" style="margin-top:12px"></div>
+        <div id="eveningMore" style="margin-top:12px">
+          <select id="eveningAt" aria-label="Send the evening catch-up at"></select>
+        </div>
+        <div class="btnrow" style="margin-top:12px"><button class="btn sec" id="morningNow">Send one now</button></div>
       </div></details>
 
       <details class="fold"><summary><h2>Score summary</h2><span class="at" id="atDigest"></span></summary><div class="in">
@@ -1548,6 +1571,7 @@ let prefs = {
   digestMinutes: 0, enabled: true,
   quiet: { on: false, from: 23, to: 7 },
   morning: { on: true, at: 8 },
+  evening: { on: true, at: 21 },
   tz: new Date().getTimezoneOffset(),
 };
 // The shape a phone starts from. A restore rebuilds on this rather than on
@@ -2355,6 +2379,7 @@ function drawBoard() {
   const host = $('#board');
   syncSportSeg();
   drawLiveStrip();
+  drawRecap();
   drawNext();
   drawRail();
   drawDays();
@@ -3045,7 +3070,7 @@ async function loadBoard(manual) {
     boardErr = null; offline = false; loadingBoard = false;
     drawTrouble();
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
-    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh); loadRail(); loadWorth(fresh); settlePicks();
+    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); loadRecap().then(ok => { if (ok) awayDone = true; else maybeShowAway(fresh); }); loadRail(); loadWorth(fresh); settlePicks();
     setBadge(fresh.filter(e => e.state === 'in').length);
   } catch (e) {
     if (token !== boardToken) return;
@@ -3252,6 +3277,100 @@ function clearAlertLog() {
   $('#alertLog').innerHTML = '';
 }
 
+/* -------------------------------- up to speed --------------------------- */
+/* Yesterday, today, tomorrow and a week either way, in a few sentences each.
+   The server writes it, from ESPN's own days; here it is a card with the two
+   parts that matter at this hour, and a page with all of them. */
+let recapGot = null, recapOpen = false, recapAsk = null, recapTries = 0;
+const RECAP_MS = 15 * 60000;
+const recapSlot = () => recapGot && recapGot.day + (new Date().getHours() >= 17 ? 'pm' : 'am');
+async function loadRecap(again) {
+  if (followsNothing()) return false;
+  if (recapAsk) return recapAsk;
+  if (!again && recapGot && Date.now() - recapGot.got < RECAP_MS) return recapGot.parts.length > 0;
+  const hide = !!prefs.hideScores;
+  recapAsk = api('/sports/recap?tz=' + new Date().getTimezoneOffset() + (subscribed ? '&userId=' + encodeURIComponent(uid) : '') +
+    '&prefs=' + encodeURIComponent(JSON.stringify({ leagues: prefs.leagues, follow: prefs.follow, hideScores: hide })))
+    .then(r => {
+      if (hide !== !!prefs.hideScores) return false;
+      recapGot = { ...r, parts: r.parts || [], got: Date.now() };
+      // The app's own words came first; the written ones are a moment behind.
+      if (r.pending && recapTries < 3) { recapTries += 1; setTimeout(() => loadRecap(true), 5000); } else recapTries = 0;
+      drawRecap();
+      if (recapOpen) drawRecapPage();
+      return recapGot.parts.length > 0;
+    }).catch(() => { if (recapOpen && !recapGot) { recapGot = { parts: [], got: 0, failed: true }; drawRecapPage(); } return false; })
+    .finally(() => { recapAsk = null; });
+  return recapAsk;
+}
+/** Whole sentences, as many as fit. */
+function fewWords(text, most) {
+  let out = '';
+  for (const s of text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/)) { if (out && (out + s).length > most) break; out += (out ? ' ' : '') + s; }
+  return out;
+}
+function drawRecap() {
+  const host = $('#recap'), parts = (recapGot || {}).parts || [], at = id => parts.find(p => p.id === id);
+  const late = new Date().getHours() >= 17;
+  // In the morning, how it went and what is on; in the evening, today and tomorrow.
+  const two = (late ? [at('today'), at('tomorrow'), at('week')] : [at('yesterday'), at('today'), at('tomorrow'), at('week')]).filter(Boolean).slice(0, 2);
+  let shut = '';
+  try { shut = localStorage.getItem('sportsRecapShut') || ''; } catch (_) {}
+  host.hidden = !two.length || !!dayAt || sportFilter !== 'all' || shut === recapSlot();
+  if (host.hidden) { host.innerHTML = ''; return; }
+  const html = '<div class="recap"><button class="rc-go"><span class="rc-h">Up to speed' + CHEV + '</span>' +
+    two.map(p => '<span class="rc-p"><b>' + esc(p.title) + '</b><span>' + esc(fewWords(p.text, 150)) + '</span></span>').join('') + '</button>' +
+    '<button class="x" aria-label="Close for now">&times;</button></div>';
+  if (host.innerHTML && host._html === html) return;
+  host.innerHTML = html; host._html = html;
+  host.querySelector('.rc-go').onclick = openRecap;
+  host.querySelector('.x').onclick = () => {
+    try { localStorage.setItem('sportsRecapShut', recapSlot()); } catch (_) {}
+    drawRecap();
+    toast(late ? 'Closed. A new one comes tomorrow.' : 'Closed. A new one comes this evening.');
+  };
+}
+function openRecap() {
+  stepIn();
+  openEvent = null; openDetail = null; leagueOpen = null; armSheet();
+  recapOpen = true;
+  $('#sheet').classList.remove('tight', 'brief');
+  $('#sheetHero').innerHTML = ''; heroShown = '';
+  $('#sheetBell').hidden = $('#sheetShare').hidden = $('#sheetSeg').hidden = true;
+  $('#sheetTitle').textContent = 'Up to speed';
+  drawRecapPage();
+  $('#sheetBody').scrollTop = 0;
+  showSheet(true);
+  loadRecap();
+}
+function drawRecapPage() {
+  const body = $('#sheetBody');
+  body.innerHTML = '';
+  if (!recapGot) { body.innerHTML = '<div class="panel catch"><div class="wait"></div><div class="wait"></div><div class="wait"></div></div>'; return; }
+  const parts = recapGot.parts;
+  if (!parts.length) {
+    body.innerHTML = '<div class="panel"><p class="note">' + (recapGot.failed ? 'This could not be fetched. Close it and try again in a minute.' : 'Nothing from your teams and competitions this week.') + '</p></div>';
+    return;
+  }
+  parts.forEach(p => {
+    const sec = el('section', 'panel rcp', '<h3>' + esc(p.title) + '</h3><p>' + esc(p.text) + '</p>'), rows = (p.rows || []).slice(0, 3);
+    if (rows.length) { const box = el('div', 'rcl'); rows.forEach(e => box.appendChild(recapRow(e, p.id))); sec.appendChild(box); }
+    body.appendChild(sec);
+  });
+  if (parts.some(p => p.by === 'ai')) body.appendChild(el('p', 'note rcn', 'Written by AI from the real results and fixtures, and checked against them.'));
+}
+/** One match on one line: who, and the score or the time. */
+function recapRow(e, part) {
+  const [a, b] = orderSides(e), hid = spoiled(e), d = new Date(e.date), cricket = e.sport === 'cricket';
+  const res = e.state === 'pre' ? kickoffHtml(e) : hid ? 'Hidden' : cricket ? '' : esc((a.score || 0) + '\u2013' + (b.score || 0));
+  const day = part === 'week' || part === 'ahead' ? d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const about = [e.state === 'in' ? 'Live' : day, cricket && e.state === 'post' && !hid ? e.summary : e.leagueLabel].filter(Boolean).join(' \u00b7 ');
+  const row = el('button', 'rcr', '<span class="rcc">' + logoOf(a) + logoOf(b) + '</span><span class="tn"><b>' + esc(teamWord(a, e.sport) + ' v ' + teamWord(b, e.sport)) + '</b><small>' + esc(about) + '</small></span>' +
+    (res ? '<span class="tv">' + (e.state === 'pre' ? '<span class="ko">' + res + '</span>' : res) + '</span>' : ''));
+  row.onclick = () => openMatch(e);
+  return row;
+}
+
 /* --------------------- what happened while you were away ---------------- */
 /* The board the app booted with, kept aside before the first refresh
    overwrites it. Comparing the two is the only way to say "City scored twice"
@@ -3377,7 +3496,7 @@ function showSheet(on) {
   document.body.style.overflow = on ? 'hidden' : '';
   if (on) $('#sheetClose').focus();
   else {
-    openEvent = null; openDetail = null; leagueOpen = null; teamOpen = null; picksOpen = null; trail = [];
+    openEvent = null; openDetail = null; leagueOpen = null; teamOpen = null; picksOpen = null; recapOpen = false; trail = [];
     clearInterval(sheetTimer); sheetTimer = null;
     dropWire();
     hush(true);
@@ -4007,14 +4126,15 @@ function drawTeam() {
 let trail = [], goingBack = false;
 function stepIn() {
   if (!goingBack && $('#sheet').classList.contains('open')) {
-    const at = $('#sheetBody').scrollTop, e = openEvent, d = openDetail, l = leagueOpen, t = teamOpen, p = picksOpen, tab = sheetTab;
+    const at = $('#sheetBody').scrollTop, e = openEvent, d = openDetail, l = leagueOpen, t = teamOpen, p = picksOpen, r = recapOpen, tab = sheetTab;
     const scroll = () => { $('#sheetBody').scrollTop = at; };
     if (e) trail.push(() => { openMatch(e); if (d) openDetail = d; if (tabsFor(openEvent, openDetail).includes(tab)) sheetTab = tab; drawSheet(openEvent, openDetail); scroll(); });
+    else if (r) trail.push(() => { openRecap(); scroll(); });
     else if (p) trail.push(() => { openPicks(p.tab); picksOpen.more = p.more; drawPicks(); scroll(); });
     else if (l) trail.push(() => { openLeague(l.id, l.label); leagueOpen = { ...l }; drawLeague(); scroll(); });
     else if (t) trail.push(() => { openTeam(t.key, t.face); teamOpen.tab = t.tab; drawTeam(); scroll(); });
   }
-  teamOpen = null; picksOpen = null;
+  teamOpen = null; picksOpen = null; recapOpen = false;
   $('#sheetBack').hidden = !trail.length;
 }
 function stepBack() {
@@ -5796,7 +5916,7 @@ function syncFolds() {
   const m = Number(prefs.digestMinutes || 0), q = prefs.quiet || {};
   $('#atDigest').textContent = !m ? 'Off' : m === 60 ? 'Every hour' : 'Every ' + m + ' min';
   const hour = h => (HOURS[h] || ['', ''])[1];
-  $('#atMorning').textContent = morningPref().on ? 'At ' + hour(morningPref().at) : 'Off';
+  $('#atMorning').textContent = [morningPref(), eveningPref()].filter(x => x.on).map(x => hour(x.at)).join(' and ').replace(/^./, c => c.toUpperCase()) || 'Off';
   $('#atQuiet').textContent = q.on ? hour(q.from) + ' to ' + hour(q.to) : 'Off';
 }
 function renderAlerts() {
@@ -5818,7 +5938,7 @@ function renderAlerts() {
     'Hide scores until I tap',
     'Scores, results and commentary stay blurred while you scroll. What you reveal is forgotten when you reopen the app.',
     () => !!prefs.hideScores,
-    v => { prefs.hideScores = v; revealed.clear(); savePrefs(); drawBoard(); },
+    v => { prefs.hideScores = v; revealed.clear(); savePrefs(); recapGot = null; drawBoard(); loadRecap(); },
   ));
   renderMorning();
   renderQuiet();
@@ -5831,25 +5951,23 @@ const HOURS = Array.from({ length: 24 }, (_, h) => [h,
   h === 0 ? 'midnight' : h === 12 ? 'noon' : (h % 12 || 12) + (h < 12 ? 'am' : 'pm')]);
 
 const morningPref = () => prefs.morning || (prefs.morning = { on: true, at: 8 });
+const eveningPref = () => prefs.evening || (prefs.evening = { on: true, at: 21 });
 function renderMorning() {
-  const m = morningPref(), host = $('#morningRow'), at = $('#morningAt');
-  host.innerHTML = '';
-  host.appendChild(toggleRow('Send the morning list', null, () => !!m.on, v => {
-    m.on = v;
-    $('#morningMore').hidden = !v;
-    savePrefs(); syncFolds();
-  }));
-  $('#morningMore').hidden = !m.on;
-  at.innerHTML = HOURS.slice(5, 13).map(([h, label]) =>
-    '<option value="' + h + '"' + (Number(m.at) === h ? ' selected' : '') + '>At ' + label + '</option>').join('');
-  at.onchange = () => { m.at = Number(at.value); savePrefs(); syncFolds(); };
-  const now = $('#morningNow');
-  now.hidden = !subscribed;
+  const now = $('#morningNow'), show = () => { now.hidden = !subscribed || !(morningPref().on || eveningPref().on); };
+  for (const [id, label, m, hours] of [['morning', 'In the morning', morningPref(), HOURS.slice(5, 13)], ['evening', 'In the evening', eveningPref(), HOURS.slice(17, 24)]]) {
+    const host = $('#' + id + 'Row'), at = $('#' + id + 'At'), more = $('#' + id + 'More');
+    host.innerHTML = '';
+    host.appendChild(toggleRow(label, null, () => !!m.on, v => { m.on = v; more.hidden = !v; show(); savePrefs(); syncFolds(); }));
+    more.hidden = !m.on;
+    at.innerHTML = hours.map(([h, t]) => '<option value="' + h + '"' + (Number(m.at) === h ? ' selected' : '') + '>At ' + t + '</option>').join('');
+    at.onchange = () => { m.at = Number(at.value); savePrefs(); syncFolds(); };
+  }
+  show();
   now.onclick = async () => {
     now.disabled = true;
     try {
-      const { matches } = await api('/sports/morning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid }) });
-      toast(matches ? 'Sent. It arrives in a moment.' : 'None of your teams plays in the next 24 hours.');
+      const { matches } = await api('/sports/morning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, which: eveningPref().on && (!morningPref().on || new Date().getHours() >= 14) ? 'evening' : 'morning' }) });
+      toast(matches ? 'Sent. It arrives in a moment.' : 'Nothing to catch up on just now.');
     } catch (e) { toast('Could not send it: ' + esc(e.message)); }
     now.disabled = false;
   };
@@ -5966,6 +6084,7 @@ function setBadge(live) {
 // A notification names one match, so a tap should land on that match, on the
 // tab the alert came from — the timeline for a goal, the commentary for a ball.
 async function openById(id, tab, league) {
+  if (tab === 'recap') { openRecap(); return true; }
   let e = (events || []).find(x => String(x.id) === String(id));
   let pre = null;
   if (!e) {
@@ -5992,7 +6111,7 @@ async function openFromLink() {
   let q;
   try { q = new URLSearchParams(location.search); } catch (_) { return; }
   const id = q.get('i');
-  if (!id) return;
+  if (!id && q.get('t') !== 'recap') return;
   // Clear the query so a reload, or returning to the app later, does not
   // reopen a match you have already closed.
   try { history.replaceState(null, '', location.pathname); } catch (_) {}
@@ -6053,7 +6172,7 @@ async function enablePush() {
  * the browser and cannot be moved.
  */
 const SETUP_FIELDS = ['leagues', 'follow', 'teams', 'teamMode', 'matches', 'football',
-  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'morning', 'tz', 'picks'];
+  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'morning', 'evening', 'tz', 'picks'];
 
 const b64urlEncode = str => btoa(unescape(encodeURIComponent(str)))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

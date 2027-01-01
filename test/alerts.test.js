@@ -84,16 +84,17 @@ test('scorers are listed only when they add up to the score', () => {
 
 /* ------------------------------------------------------- through the poller */
 
-function rig(t, { events, prefs, now = Date.UTC(2026, 11, 30, 2, 31), fixtures = [], summary = {}, series = null }) {
+function rig(t, { events, prefs, now = Date.UTC(2026, 11, 30, 2, 31), fixtures = [], days = [], ai = null, summary = {}, series = null }) {
   const pushed = [];
   t.mock.method(webpush, 'sendNotification', async (_s, body) => { pushed.push(JSON.parse(body)); });
   t.mock.timers.enable({ apis: ['Date'], now });
   sports.__liveCache.clear(); t.after(() => sports.__liveCache.clear());
-  const store = { sportsSubs: { a: { subscription: { endpoint: 'https://push/a' }, prefs: noPrefs({ morning: { on: false }, ...prefs }) } } };
+  const store = { sportsSubs: { a: { subscription: { endpoint: 'https://push/a' }, prefs: noPrefs({ morning: { on: false }, evening: { on: false }, ...prefs }) } } };
   const box = { events, summary, asked: 0 };
   const svc = sports.createSportsService({ store, persist() {},
     discovery: { competitions: async () => [], leaguesForTeams: async () => [], scanLeagues: async () => [], directory: () => [],
       fixtures: async feed => { if (box.down) throw new Error('503'); return fixtures.filter(f => (feed === 'soccer') === (f.sport === 'football')); } },
+    ...(ai ? { ai } : {}), dayFeed: async sport => (sport === 'soccer' ? [{ events: days }] : []),
     leagueEvents: async () => box.events, summaryOf: async () => { box.asked += 1; return box.summary; }, seriesOf: async () => series });
   return { svc, store, pushed, box, tick: m => t.mock.timers.tick(m * 60000) };
 }
@@ -164,6 +165,40 @@ test('a kick-off after midnight is tonight, not today', async t => {
   const two = rig(t, { events: [], prefs, fixtures: [fx('7', 20), fx('8', 12)] });
   await two.svc.poll();
   assert.equal(two.pushed[0].title, '2 matches today and tonight');
+});
+
+test('the evening says how today went and what is tomorrow, and a Sunday’s the week', async t => {
+  const fx = (id, at, state, a, b, x = '', y = '') => ({ id, sport: 'football', league: 'soccer/eng.1', leagueLabel: 'Premier League', state, date: at, summary: '', teams: [side('359', a, x), side(id + 'x', b, y)] });
+  const days = [fx('1', '2026-12-29T15:00Z', 'post', 'Arsenal', 'Leeds', '0', '0'), fx('2', '2026-12-30T12:30Z', 'post', 'Arsenal', 'Fulham', '2', '1'), fx('3', '2026-12-31T15:00Z', 'pre', 'Arsenal', 'Chelsea'), fx('4', '2027-01-05T15:00Z', 'pre', 'Arsenal', 'Everton')];
+  const prefs = { tz: -330, morning: { on: true, at: 8 }, evening: { on: true, at: 21 }, follow: { football: ['359'], cricket: [] } };
+  const r = rig(t, { now: Date.UTC(2026, 11, 30, 15, 31), events: [], prefs, days });
+  await r.svc.poll(); r.tick(3); await r.svc.poll();
+  assert.deepEqual(r.pushed.map(p => [p.title, p.body, p.tab, p.url]), [['Today in sport', 'Arsenal beat Fulham 2–1.\nTomorrow: Arsenal play Chelsea at 8:30 pm.', 'recap', '/sports.html?t=recap']]);
+  t.mock.restoreAll(); t.mock.timers.reset();
+  const s = rig(t, { now: Date.UTC(2027, 0, 3, 15, 31), events: [], prefs, days });
+  await s.svc.poll();
+  assert.deepEqual([s.pushed[0].title, s.pushed[0].body], ['Your week in sport', 'Arsenal beat Fulham 2–1. Arsenal and Leeds drew 0–0.\nLater this week: Arsenal play Everton on Tuesday 5 Jan at 8:30 pm.']);
+  t.mock.restoreAll(); t.mock.timers.reset();
+  const m = rig(t, { now: Date.UTC(2026, 11, 31, 2, 31), events: [], prefs, days });
+  await m.svc.poll();
+  assert.deepEqual([m.pushed[0].title, m.pushed[0].body], ['How yesterday went', 'Arsenal beat Fulham 2–1.']);
+  t.mock.restoreAll(); t.mock.timers.reset();
+  const h = rig(t, { now: Date.UTC(2026, 11, 30, 15, 31), events: [], prefs: { ...prefs, hideScores: true }, days });
+  await h.svc.poll();
+  assert.deepEqual([h.pushed[0].title, h.pushed[0].body], ['Tomorrow in sport', 'Arsenal play Chelsea at 8:30 pm.'], 'hidden scores stay hidden');
+});
+
+test('the evening one waits for the AI without holding a goal up', async t => {
+  const days = [{ id: '3', sport: 'football', league: 'soccer/eng.1', leagueLabel: 'Premier League', state: 'pre', date: '2026-12-31T15:00Z', summary: '', teams: [side('359', 'Arsenal'), side('363', 'Chelsea')] }];
+  let done, asked = 0;
+  const ai = { on: true, recap: () => { asked += 1; return new Promise(r => { done = r; }); } };
+  const r = rig(t, { now: Date.UTC(2026, 11, 30, 15, 31), events: [], ai, days, prefs: { tz: -330, evening: { on: true, at: 21 }, follow: { football: ['359'], cricket: [] } } });
+  await r.svc.poll();
+  assert.deepEqual(r.pushed, [], 'the poll came back before the AI did');
+  done({ tomorrow: 'Arsenal host Chelsea at 8:30 pm.' });
+  await new Promise(setImmediate); r.tick(1); await r.svc.poll(); r.tick(1); await r.svc.poll();
+  assert.deepEqual(r.pushed.map(p => [p.title, p.body]), [['Tomorrow in sport', 'Arsenal host Chelsea at 8:30 pm.']]);
+  assert.equal(asked, 1);
 });
 
 test('the morning list is on at eight for a phone that never chose, and stays off once off', () => {

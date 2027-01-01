@@ -191,6 +191,9 @@ if any of them cannot be read, nothing is said about the series.
 **The morning list.** Once a day, at 8am on the phone's own clock unless another
 hour is picked, the next 24 hours of matches for the teams you follow. Nothing on,
 nothing sent.
+How yesterday went is a line under it. **The evening** one, at 9pm, says how today went and what
+tomorrow holds, and on a Sunday the week gone and the week coming. Neither keeps a goal waiting: the
+poller asks the AI, goes on with its scores, and sends the catch-up on a later round.
 
 **Several matches at once.** Past six, the rest arrive as one summary —
 `3 more matches`, with a line each.
@@ -562,6 +565,16 @@ Asked for after the match itself, so the sheet never waits for it, and worked ou
   row while scores are hidden. The reasons never name a side or a number.
 - **Listen** reads new commentary aloud with the phone's own voice while the match is open.
 
+**Up to speed.** `backend/recap.js` says what happened yesterday, today and in the last seven days,
+and what tomorrow and the rest of the week hold, for the teams and competitions a phone follows.
+It reads ESPN's own list for each of those days and turns every match into a sentence, and those
+sentences are all the AI is given. Each part comes back on its own and is checked on its own: a
+number, name or scoreline that is not in the facts, or a side said to have won a match it lost,
+and that part is told in the app's own words instead. A day that could not be read leaves its part
+out. A day runs from six in the morning, so a 1:30 am kick-off belongs to the evening before.
+It is a card on the first page, closed until the next morning or evening by its cross, a page of
+its own, and two alerts a day.
+
 `backend/ai.js` writes **Catch me up** and answers **Ask about this match**. With no
 `GROQ_API_KEY` the app writes the three lines itself and the question box is not shown. With
 one, it sends the match's facts and the question, and nothing about the phone. Text that
@@ -723,14 +736,15 @@ GET  /sports/prefs?userId=...
 POST /sports/prefs       {userId, prefs}
 POST /sports/unsubscribe {userId}
 POST /sports/test        {userId}        send yourself a test notification
-POST /sports/morning     {userId}        send the morning list now
+GET  /sports/recap?userId=&tz=&prefs=       yesterday, today, tomorrow and a week either way, in words
+POST /sports/morning     {userId, which}  send the morning or the evening catch-up now
 POST /sports/poll-now                   force a poll cycle
 ```
 
 `prefs` is `{ leagues: [...], follow: { cricket: [teamId], football: [teamId] },
 matches: [{ id, league, at }], teams: { '<league>': [teamId] },
 teamMode: { '<league>': 'only' }, football: {...}, cricket: {...},
-digestMinutes, hideScores, quiet: { on, from, to }, morning: { on, at }, tz }`. `quiet` is in whole local
+digestMinutes, hideScores, quiet: { on, from, to }, morning: { on, at }, evening: { on, at }, tz }`. `quiet` is in whole local
 hours and `tz` is what `getTimezoneOffset()` reports, refreshed by the page on every
 load so travel and daylight saving take care of themselves. `follow` is competition-agnostic: those teams are tracked
 wherever they play. `matches` is a one-off follow of a single match — it carries its
