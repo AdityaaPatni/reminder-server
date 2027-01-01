@@ -23,6 +23,7 @@
   --bg:#07090c;--surface:#101419;--label:#fff;--label-2:#b3bdc9;--label-3:#8b97a5;--sep:rgba(255,255,255,.11);
   --accent:#d6ff3f;--on-accent:#07090c;--fill:rgba(255,255,255,.09);--crit:#ff6b5e}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--bg);z-index:6}
 body{background:var(--bg);color:var(--label);font:400 16px/1.4 Archivo,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%;min-height:100dvh;padding:0 16px calc(var(--foot) + 12px);max-width:600px;margin:0 auto}
 button,select{font:inherit;color:inherit;background:none;border:0;padding:0}
 button{cursor:pointer;text-align:left}
@@ -32,7 +33,8 @@ a{color:var(--accent)}
 
 header{display:flex;align-items:flex-end;justify-content:space-between;padding:var(--top) 0 8px;border-bottom:1px solid var(--sep)}
 h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
-#when{font-size:13px;line-height:1.3;color:var(--label-3);text-align:right}
+#when{display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0;font-size:13px;line-height:1.3;color:var(--label-3);text-align:right}
+#when svg{width:18px;height:18px;color:var(--accent)} #when.busy svg{animation:turn .9s linear infinite} @keyframes turn{to{transform:rotate(360deg)}}
 #when b{display:block;color:var(--accent);font-weight:600}
 #say{padding:8px 0;font-size:13px;color:var(--label-2);border-bottom:1px solid var(--sep)}
 
@@ -43,18 +45,22 @@ h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 .new{margin-left:auto;color:var(--accent);font-weight:600}
 .story h2,.story h3{font-size:calc(17px * var(--k));font-weight:650;line-height:1.2;letter-spacing:-.008em;margin:calc(3px * var(--k)) 0;text-wrap:pretty}
 .lead h2{font-size:calc(23px * var(--k));font-weight:750;line-height:1.1;letter-spacing:-.018em}
+.tight .story:not(:has([aria-expanded=true])) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .story p{font-size:calc(14px * var(--k));line-height:1.34;color:var(--label-2);text-wrap:pretty}
 .more{padding:0 0 14px}
 .more p{font-size:15px;line-height:1.5;color:var(--label);margin-bottom:10px}
+.from{font-size:13px;color:var(--label-3);margin-bottom:6px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
-.links a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;background:var(--fill);color:var(--label);font-size:13px;text-decoration:none}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--fill);color:var(--label);font-size:14px;font-weight:550;text-decoration:none}
 .done{padding:16px 0 4px;color:var(--label-3);font-size:13px;text-align:center}
+.done button{min-height:44px;color:var(--accent);font-weight:600;text-align:center}
 .done b{display:block;color:var(--label);font-size:15px;font-weight:600}
 
-h2.sec{font-size:20px;font-weight:750;letter-spacing:-.01em;padding:22px 0 6px;border-bottom:1px solid var(--sep)}
-.jump{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:10px 16px 0}
+h2.sec{font-size:20px;font-weight:750;letter-spacing:-.01em;padding:18px 0 6px;border-bottom:1px solid var(--sep)}
+.jump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:8px 16px;position:sticky;top:env(safe-area-inset-top);background:var(--bg);z-index:4}
+h2.sec{scroll-margin-top:calc(env(safe-area-inset-top) + 48px)} .story{scroll-margin:60px 0}
 .jump::-webkit-scrollbar{display:none}
-.jump button{flex:none;min-height:36px;padding:0 14px;border-radius:10px;background:var(--fill);font-size:14px;font-weight:550}
+.jump button{flex:1 0 auto;min-height:40px;padding:0 11px;border-radius:12px;background:var(--fill);font-size:14px;font-weight:550;text-align:center}
 
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--sep)}
 .row small{display:block;font-size:13px;color:var(--label-3)}
@@ -66,22 +72,23 @@ h2.sec{font-size:20px;font-weight:750;letter-spacing:-.01em;padding:22px 0 6px;b
 .box h2{font-size:19px;font-weight:700;margin-bottom:4px} .box p,.box li{font-size:15px;color:var(--label-2)} .box ol{padding-left:20px;margin-top:6px}
 .btn{display:block;width:100%;min-height:50px;margin-top:14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:650;text-align:center}
 .btn.quiet{background:var(--fill);color:var(--label)} .btn:disabled{opacity:.5}
-#note{min-height:22px;padding-top:10px;font-size:14px;color:var(--label-2)} #note.bad{color:var(--crit)}
+#note:empty{display:none} #note{padding-top:10px;font-size:14px;color:var(--label-2)} #note.bad{color:var(--crit)}
 
 nav{position:fixed;left:0;right:0;bottom:0;height:var(--foot);padding-bottom:env(safe-area-inset-bottom);display:flex;background:var(--bg);border-top:1px solid var(--sep);z-index:5}
-nav button{flex:1;text-align:center;font-size:15px;font-weight:550;color:var(--label-3)}
-nav button[aria-current]{color:var(--accent);font-weight:700}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:550;color:var(--label-3)}
+nav svg,#when svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} nav svg{width:23px;height:23px}
+nav button[aria-current]{color:var(--accent);font-weight:650}
 .wait{height:84px;margin:12px 0;border-radius:12px;background:var(--fill)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>NEWS</h1><div id="when"></div></header>
+<header><h1>NEWS</h1><button id="when" aria-label="Refresh the news"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></header>
 <div id="say" role="status" hidden></div>
 <main id="today"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></main>
 <main id="topics" hidden></main>
 <main id="alerts" hidden></main>
-<nav aria-label="Sections"><button data-v="today" aria-current="page">Today</button><button data-v="topics">Topics</button><button data-v="alerts">Alerts</button></nav>
+<nav aria-label="Sections"><button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg>Today</button><button data-v="topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Topics</button><button data-v="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alerts</button></nav>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -96,8 +103,9 @@ let data = load('last'), view = 'today', open = null, failed = false;
 
 /* What was here last time, so this time can say what is new. Looking again
    within half an hour is the same visit. */
-const visit = load('visit', { at: 0, ids: [] });
-const before = !visit.at ? null : Date.now() - visit.at > 30 * 60e3 ? visit.ids : visit.before ?? null;
+let before = null;
+function arrive() { const v = load('visit', { at: 0, ids: [] }); before = !v.at ? null : Date.now() - v.at > 30 * 60e3 ? v.ids : v.before ?? null; }
+arrive();
 const isNew = s => before !== null && !before.includes(s.id);
 
 const hour = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
@@ -111,13 +119,13 @@ function story(s, lead, inTopic) {
   b.setAttribute('aria-expanded', isOpen);
   const n = el('article', { className: 'story' + (lead ? ' lead' : ''), id: 's-' + s.id }, b);
   if (isOpen) n.append(el('div', { className: 'more' }, s.more ? el('p', { textContent: s.more }) : '',
-    el('div', { className: 'links' }, ...s.links.map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name })))));
+    el('div', { className: 'from', textContent: 'Read the full story at' }), el('div', { className: 'links' }, ...s.links.map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name })))));
   return n;
 }
 
 function next() {
   const h = new Date().getHours();
-  if (!prefs.on) return 'Turn on alerts to get this at 8 am and 7 pm.';
+  if (!ringing()) return el('button', { textContent: 'Get this as an alert, morning and evening', onclick: () => show('alerts') });
   const t = [prefs.morning, prefs.evening].filter(x => x !== null);
   if (!t.length) return '';
   const later = t.find(x => x > h);
@@ -126,14 +134,20 @@ function next() {
 
 /* All five on one screen is the point, so the type gives way before they do. */
 function fit() {
-  const root = document.documentElement, last = $('#today .story:nth-of-type(5)');
-  root.style.setProperty('--k', 1);
-  if (!last || open || view !== 'today') return;
-  for (let k = 1; k >= 0.86 && last.getBoundingClientRect().bottom + scrollY > innerHeight - $('nav').offsetHeight; k -= 0.02) root.style.setProperty('--k', k.toFixed(2));
+  const box = $('#today'), last = $('#today .story:nth-of-type(5)');
+  if (!last || open || view !== 'today') return;       // opening a story must not resize the others
+  const fits = () => last.getBoundingClientRect().bottom + scrollY <= innerHeight - $('nav').offsetHeight;
+  box.classList.remove('tight');
+  // And it takes the room there is, when the headlines are short.
+  for (const tight of [false, true]) {
+    box.classList.toggle('tight', tight);
+    for (let k = 1.12; k >= 0.86; k -= 0.02) { box.style.setProperty('--k', k.toFixed(2)); if (fits()) return; }
+  }
 }
 
 function draw() {
-  $('#when').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), data ? 'Updated ' + time(data.at) : '');
+  const held = document.activeElement && document.activeElement.closest('.story');
+  $('#when span').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), data ? 'Updated ' + time(data.at) : '');
   const old = data && Date.now() - data.at > 60 * 60e3;
   $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'This is the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
   if (data) {
@@ -144,6 +158,8 @@ function draw() {
   } else if (failed) {
     $('#today').replaceChildren(el('div', { className: 'box' }, el('h2', { textContent: 'No news yet' }), el('p', { textContent: navigator.onLine ? 'The news server did not answer. It can take a minute to wake up.' : 'You are offline. Connect to get today’s news.' }), el('button', { className: 'btn', textContent: 'Try again', onclick: refresh })));
   }
+  // Redrawing must not lose the place of somebody using VoiceOver or a keyboard.
+  if (held && document.getElementById(held.id)) document.getElementById(held.id).querySelector('button').focus({ preventScroll: true });
   fit();
 }
 
@@ -156,26 +172,46 @@ function show(v) {
 }
 
 function reveal(id) {
-  if (!id || !data) return;
+  if (!id || !data) return false;
   const five = data.stories.some(s => s.id === id);
-  if (!five && !data.topics.some(t => t.stories.some(s => s.id === id))) return;
+  if (!five && !data.topics.some(t => t.stories.some(s => s.id === id))) return false;
   open = id; show(five ? 'today' : 'topics');
-  $('#s-' + id).scrollIntoView({ block: 'center' });
+  $('#s-' + id).scrollIntoView({ block: five && data.stories[0].id === id ? 'end' : 'start' });
+  return true;
 }
 
-async function refresh() {
+/* An alert was tapped. Its story at once if it is here, and if it has left the
+   page the server still has it. */
+async function openAlert(id) {
+  if (!id) { open = null; show('today'); return refresh(); }
+  if (reveal(id)) return refresh();
+  await refresh(id);
+  if (reveal(id)) return;
+  open = null; show('today');
+  $('#say').hidden = false; $('#say').textContent = failed ? 'That story could not be loaded. Try again when you have signal.' : 'That story has dropped out of the news. Here is the latest.';
+}
+
+let turn = 0;
+async function refresh(id) {
+  const mine = ++turn;
+  $('#when').classList.add('busy');
   try {
-    const r = await fetch('/news/api/today?topics=' + prefs.topics.join(), { signal: AbortSignal.timeout(60e3) });
+    const r = await fetch('/news/api/today?topics=' + prefs.topics.join() + (id ? '&id=' + encodeURIComponent(id) : ''), { signal: AbortSignal.timeout(60e3) });
     if (!r.ok) throw new Error(r.status);
-    data = await r.json(); failed = false; save('last', data);
+    const got = await r.json();
+    if (mine !== turn) return;             // a later one has been asked for, with other topics
+    if (got.asked && ![...got.stories, ...got.topics.flatMap(t => t.stories)].some(s => s.id === got.asked.id)) got.stories.unshift(got.asked);
+    data = got; failed = false; save('last', data);
     save('visit', { at: Date.now(), before, ids: [...new Set([...data.stories, ...data.topics.flatMap(t => t.stories)].map(s => s.id))] });
-  } catch { failed = true; }
-  // Nobody wants the page to move under a story they are reading.
-  draw();
+  } catch { if (mine !== turn) return; failed = true; }
+  finally { if (mine === turn) $('#when').classList.remove('busy'); }
+  // Nobody wants the page to move under a story they are reading. It is drawn when they close it.
+  if (!open || id) draw();
 }
 
 /* ------------------------------------------------------------ alerts ---- */
 const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const ringing = () => prefs.on && can && Notification.permission === 'granted';
 const iphone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const post = async (path, body) => { const r = await fetch('/news/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, ...body }) }); if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'The server did not answer.'), { status: r.status }); };
 const sent = () => ({ ...prefs, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
@@ -215,31 +251,35 @@ async function turnOff() {
 }
 async function changed() {
   save('prefs', prefs);
+  if ($('#nextup')) $('#nextup').textContent = next();
   if (!prefs.on) return;
+  note('Saving…');
   try { await post('prefs', { prefs: sent() }); note('Saved.'); }
-  catch (x) { if (x.status === 404) { try { await signUp(); return note('Saved.'); } catch { /* said below */ } } note('Not saved on the server. ' + x.message, true); }
+  catch (x) { if (x.status === 404) { try { await signUp(); return note('Saved.'); } catch { /* said below */ } } note('Your alerts have not changed yet. ' + x.message, true); }
 }
 
 function drawAlerts() {
   const row = (label, small, ctl) => el('label', { className: 'row' }, el('span', {}, label, small ? el('small', { textContent: small }) : ''), ctl);
   const tick = (on, set) => el('input', { type: 'checkbox', checked: on, onchange: e => { set(e.target.checked, e.target); changed(); } });
   const at = (k, from, to) => { const s = el('select', { onchange: () => { prefs[k] = s.value === 'off' ? null : Number(s.value); changed(); } }, ...Array.from({ length: to - from + 1 }, (_, i) => el('option', { value: from + i, textContent: hour(from + i) })), el('option', { value: 'off', textContent: 'Off' })); s.value = prefs[k] === null ? 'off' : prefs[k]; return s; };
-  const out = [];
-  if (!prefs.on) {
-    const b = el('div', { className: 'box' }, el('h2', { textContent: 'Get the news without opening the app' }), el('p', { textContent: 'Five headlines in one notification, morning and evening.' }));
-    if (can) b.append(el('button', { className: 'btn', textContent: 'Turn on alerts', onclick: turnOn }));
+  const out = [], blocked = can && Notification.permission === 'denied';
+  if (ringing()) out.push(el('div', { className: 'box' }, el('h2', { textContent: 'Alerts are on' }), el('p', { id: 'nextup', textContent: next() }), el('button', { className: 'btn quiet', textContent: 'Send me one now', onclick: async e => { const b = e.target; b.disabled = true; note('Sending…'); try { await post('try'); note('Sent.'); } catch (x) { note(x.message, true); } b.disabled = false; } })));
+  else {
+    const b = el('div', { className: 'box' }, el('h2', { textContent: blocked ? 'Alerts are blocked' : 'Get the news without opening the app' }), el('p', { textContent: blocked ? 'Your phone is stopping them. Open Settings, then Notifications, then News, and allow them.' : 'Five headlines in one notification, morning and evening.' }));
+    if (blocked) { /* only the phone's own settings can undo it */ }
+    else if (can) b.append(el('button', { className: 'btn', textContent: 'Turn on alerts', onclick: turnOn }));
     else if (iphone) b.append(el('ol', {}, el('li', { textContent: 'In Safari, tap Share, then Add to Home Screen.' }), el('li', { textContent: 'Open News from your Home Screen.' }), el('li', { textContent: 'Come back to Alerts and turn them on.' })));
     else b.append(el('p', { textContent: 'This browser cannot receive notifications.' }));
     out.push(b);
   }
-  out.push(el('h2', { className: 'sec', textContent: 'When' }), row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
+  out.push(el('div', { id: 'note', role: 'status' }), el('h2', { className: 'sec', textContent: 'When' }), row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
     row('Big breaking news', 'At most 3 a day, never from 10 pm to 7 am', tick(prefs.breaking, v => { prefs.breaking = v; })),
     el('h2', { className: 'sec', textContent: 'Topics' }), ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
       const now = ALL.filter(x => (x === t ? v : prefs.topics.includes(x)));
       if (!now.length) { box.checked = true; return; }
       prefs.topics = now; refresh();
-    }))), el('div', { id: 'note', role: 'status' }));
-  if (prefs.on) out.push(el('button', { className: 'btn quiet', textContent: 'Send me one now', onclick: async () => { note('Sending…'); try { await post('try'); note('Sent.'); } catch (x) { note(x.message, true); } } }), el('button', { className: 'btn quiet', textContent: 'Turn off alerts', onclick: turnOff }));
+    }))));
+  if (prefs.on) out.push(el('button', { className: 'btn quiet', textContent: 'Turn off alerts', onclick: turnOff }));
   $('#alerts').replaceChildren(...out);
 }
 
@@ -249,13 +289,25 @@ addEventListener('resize', fit);
 if (document.fonts) document.fonts.ready.then(fit);
 draw();
 const asked = location.hash.slice(1);
-if (asked) reveal(asked);
-refresh().then(() => { if (asked && open !== asked) reveal(asked); if (asked) history.replaceState(null, '', '/news/'); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (!data || Date.now() - data.at > 5 * 60e3)) refresh(); });
+if (asked) { history.replaceState(null, '', '/news/'); openAlert(asked); } else refresh();
+$('#when').onclick = () => refresh();
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id) { history.replaceState(null, '', '/news/'); openAlert(id); } });
+/* A phone wakes the app where it was left and does not load it again, so coming
+   back is when a new visit starts. */
+let left = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { left = Date.now(); return; }
+  if (Date.now() - left > 30 * 60e3) { arrive(); if (view !== 'alerts') { open = null; show('today'); } }
+  if (view === 'alerts') drawAlerts(); else if (!open) draw();
+  if (!data || Date.now() - data.at > 5 * 60e3) refresh();
+});
 setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/news/sw.js', { scope: '/news/' }).then(() => { if (prefs.on && can && Notification.permission === 'granted') signUp().catch(() => {}); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', async e => { await refresh(); reveal(e.data.open); });
+  navigator.serviceWorker.addEventListener('message', e => openAlert(e.data.open));
+  // A new version takes over at once, unless somebody is in the middle of a story.
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !open && view !== 'alerts') location.reload(); had = true; });
 }
 </script>
 </body>

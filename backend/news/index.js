@@ -38,7 +38,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let s; (s = need.shift());) {
         for (const it of s.items.slice(-2)) {
-          if (!abouts.has(it.url)) abouts.set(it.url, await aboutPage(it.url, { fetcher }));
+          if (!abouts.has(it.url)) { const a = await aboutPage(it.url, { fetcher }); if (a !== null) abouts.set(it.url, a); }
           if (abouts.get(it.url)) it.about = abouts.get(it.url);
           if (writer.say(s).line) break;
         }
@@ -51,6 +51,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     const now = clock(), got = await fetchAll(feeds, last, { fetcher, now });
     failed = got.failed;
     for (const it of got.items) if (!it.about && abouts.get(it.url)) it.about = abouts.get(it.url);
+    writer.learn(got.items);
     const all = rank.stories(got.items, now, was);
     if (!all.length) throw new Error('no stories: ' + (failed[0] ? failed[0].error : 'feeds empty'));
     const keep = ALL.flatMap(t => all.filter(s => s.topic === t).slice(0, PER_TOPIC));
@@ -70,6 +71,10 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
   const build = () => building || (building = make().catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
 
   const shown = s => ({ id: s.id, topic: s.topic, title: s.title, line: s.line, more: s.more, papers: s.outlets.length, at: s.latest, links: s.links });
+  // A story somebody was alerted to can still be opened after it leaves the page.
+  const rung = new Map();
+  const keepRung = s => { rung.set(s.id, shown(s)); while (rung.size > 60) rung.delete(rung.keys().next().value); };
+  const find = id => { const s = list.find(x => x.id === id); return s ? shown(s) : rung.get(id) || null; };
   function today(topics) {
     const five = rank.pick(list, topics), ids = new Set(five.map(s => s.id));
     return { at, stories: five.map(shown), topics: topics.map(t => ({ id: t, name: TOPICS[t], stories: list.filter(s => s.topic === t && !ids.has(s.id)).slice(0, 5).map(shown) })) };
@@ -106,7 +111,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
         const s = alerts.urgent(rec, list, now);
         if (s && await push(id, alerts.breaking(s), { TTL: 3600, urgency: 'high' })) {
           const day = alerts.clock(rec.prefs.tz, now).day, b = rec.breaks || {};
-          rec.breaks = { day, n: (b.day === day ? b.n : 0) + 1, at: now }; alerts.remember(rec, [s], now); persist();
+          rec.breaks = { day, n: (b.day === day ? b.n : 0) + 1, at: now }; alerts.remember(rec, [s], now); keepRung(s); persist();
         }
       }
     } finally { ringing = false; }
@@ -119,7 +124,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
       if (!list.length) return res.status(503).json({ error: 'The papers could not be reached.' });
       if (clock() - at > 2 * EVERY) build();
       const asked = String(req.query.topics || '').split(',').filter(t => ALL.includes(t));
-      res.set('Cache-Control', 'no-cache').json(today(asked.length ? asked : ALL));
+      res.set('Cache-Control', 'no-cache').json({ ...today(asked.length ? asked : ALL), ...(req.query.id ? { asked: find(String(req.query.id)) } : {}) });
     });
     app.get('/news/api/status', (_req, res) => res.json({ at: at && new Date(at).toISOString(), stories: list.length, failed, lastError, ai: writer.status(), phones: Object.keys(store.briefSubs).length }));
     app.post('/news/api/subscribe', (req, res) => {
