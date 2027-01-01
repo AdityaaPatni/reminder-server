@@ -48,9 +48,9 @@ const summary = (five, kind) => ({
  */
 const WHERE = { indore: 'Indore', india: 'India', world: 'World', business: 'Business', tech: 'Tech & AI' };
 function breaking(s) {
-  const fits = s.short.length <= BOLD, names = s.outlets || [], where = WHERE[s.topic] || 'News';
+  const fits = s.short.length <= BOLD, names = s.outlets || [], where = s.because ? 'You follow ' + s.because : WHERE[s.topic] || 'News';
   const fact = fits ? s.line || (s.title !== s.short ? s.title : '') : s.title + (s.line ? (/[.!?।]$/.test(s.title) ? ' ' : '. ') + s.line : '');
-  return { title: fits ? s.short : 'Breaking: ' + where, body: [fact, [fits ? where : '', names.length > 1 ? names.length + ' papers' : names[0] || ''].filter(Boolean).join(', ')].filter(Boolean).join('\n'), tag: 'news:' + s.id, url: '/news/#' + s.id, at: broke(s) || s.first || 0 };
+  return { title: fits ? s.short : (s.because ? '' : 'Breaking: ') + where, body: [fact, [fits ? where : '', names.length > 1 ? names.length + ' papers' : names[0] || ''].filter(Boolean).join(', ')].filter(Boolean).join('\n'), tag: 'news:' + s.id, url: '/news/#' + s.id, at: broke(s) || s.first || 0 };
 }
 
 const told = (rec, s) => (rec.told || []).some(t => t.id === s.id || overlap(t.title, s.title) >= 0.55);
@@ -66,9 +66,11 @@ function broke(s) {
   return r.length >= k && r[k - 1] - r[0] <= 4 * HOUR ? r[k - 1] : 0;
 }
 
+const quiet = (rec, now) => { const { hour } = clock(rec.prefs.tz, now); return hour >= QUIET_FROM || hour < QUIET_TO; };
+
 function urgent(rec, list, now) {
   const c = clock(rec.prefs.tz, now), b = rec.breaks || {};
-  if (!rec.prefs.breaking || c.hour >= QUIET_FROM || c.hour < QUIET_TO) return null;
+  if (!rec.prefs.breaking || quiet(rec, now)) return null;
   // All of it, each on its own, as it breaks.
   if (!rec.prefs.most) return list.filter(s => rec.prefs.topics.includes(s.topic) && broke(s) && now - broke(s) < 1.25 * HOUR && !told(rec, s)).sort((a, b) => broke(a) - broke(b))[0] || null;
   if (b.day === c.day && b.n >= Math.min(PER_DAY, rec.prefs.most)) return null;
@@ -83,4 +85,4 @@ function remember(rec, stories, now) {
   rec.told = [...(rec.told || []).filter(t => now - t.at < 48 * HOUR), ...stories.map(s => ({ id: s.id, title: s.title, at: now }))].slice(-40);
 }
 
-module.exports = { clock, due, summary, broke, breaking, urgent, remember, told };
+module.exports = { clock, quiet, due, summary, broke, breaking, urgent, remember, told };

@@ -32,9 +32,14 @@ a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 [hidden]{display:none!important}
 
-header{display:flex;align-items:flex-end;justify-content:space-between;padding:var(--top) 0 8px;border-bottom:1px solid var(--sep)}
-#hi{margin-bottom:3px;font-size:14px;font-weight:650;line-height:1.15;color:var(--accent)}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;padding:var(--top) 0 8px;border-bottom:1px solid var(--sep)}
+#hi{width:100%;margin-bottom:3px;font-size:14px;font-weight:650;line-height:1.15;color:var(--accent)}
 footer{padding:22px 0 10px;font-size:13px;color:var(--label-3);text-align:center} footer b{font-weight:650;color:var(--label-2)}
+#find{position:relative;padding-top:10px} #find input{width:100%;height:46px;padding:0 14px 0 42px;border:0;border-radius:12px;background:var(--fill);color:var(--label);font:inherit;appearance:none;-webkit-appearance:none} #find input:focus-visible{outline-offset:-2px;border-radius:12px} #find input::placeholder{color:var(--label-3);opacity:1}
+#find svg{position:absolute;left:13px;top:23px;width:20px;height:20px;fill:none;stroke:var(--label-3);stroke-width:2;stroke-linecap:round}
+.follow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--sep)} .follow span{min-width:0;overflow-wrap:anywhere;font-weight:650} .follow small{display:block;font-size:13px;font-weight:400;color:var(--label-3)}
+.pill{flex:none;min-height:44px;padding:0 18px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-size:15px;font-weight:650} .pill.on{background:var(--fill);color:var(--label)} .pill:active{opacity:.6}
+.none{padding:14px 0;color:var(--label-2);font-size:15px}
 h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 #when{display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0;font-size:13px;line-height:1.3;color:var(--label-3);text-align:right}
 #when svg{width:18px;height:18px;color:var(--accent)} #when.busy svg{animation:turn .9s linear infinite} @keyframes turn{to{transform:rotate(360deg)}}
@@ -64,7 +69,7 @@ h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .go{display:flex;gap:8px;margin-top:2px}
 .go a,.go button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 16px;border-radius:12px;background:var(--fill);color:var(--label);font-size:15px;font-weight:600;text-decoration:none}
-.go a{flex:1} .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} .go :active,.links a:active,.btn:active,.jump button:active{opacity:.6}
+.go a{flex:1} .go [aria-pressed=true] svg{fill:currentColor} .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} .go :active,.links a:active,.btn:active,.jump button:active{opacity:.6}
 .links{align-items:center;gap:0 16px;margin-top:6px;font-size:14px;color:var(--label-3)}
 .links a{display:inline-flex;align-items:center;min-height:44px;color:var(--label-2);font-weight:550;text-decoration:underline;text-decoration-color:var(--sep);text-underline-offset:4px}
 .done{padding:16px 0 4px;color:var(--label-3);font-size:13px;text-align:center}
@@ -81,6 +86,7 @@ h2.sec{scroll-margin-top:calc(env(safe-area-inset-top) + 48px)} .story{scroll-ma
 .group{margin-top:8px;padding:0 16px;border-radius:16px;background:var(--surface)} .group .row:last-child{border:0} #alerts h2.sec{border:0;padding:22px 0 0;font-size:17px}
 .off{display:block;width:100%;min-height:50px;margin-top:14px;text-align:center;color:var(--crit);font-weight:600}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--sep)}
+.row.add{width:100%;color:var(--accent);font-weight:600} .row span{min-width:0;overflow-wrap:anywhere} .un{flex:none;min-height:44px;font-weight:600;color:var(--label-2)}
 .row small{display:block;font-size:13px;color:var(--label-3)}
 .row select{min-height:44px;padding:0 4px;color:var(--accent);font-weight:600;text-align:right}
 .row input{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:31px;background:var(--fill);border:1px solid var(--sep);position:relative;margin:6px 0;cursor:pointer;transition:background .15s}
@@ -105,13 +111,14 @@ nav button[aria-current]{color:var(--accent);font-weight:650}
 </style>
 </head>
 <body>
-<header><div><p id="hi">Hi Aditya</p><h1>NEWS</h1></div><button id="when" aria-label="Refresh the news"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></header>
+<header><p id="hi">Hi Aditya</p><h1>NEWS</h1><button id="when" aria-label="Refresh the news"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></header>
 <div id="tell" class="hush" role="status"></div>
 <div id="say" role="status" hidden></div>
 <main id="today"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></main>
-<main id="topics" hidden></main>
+<main id="topics" hidden><form id="find" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 16.5 21 21M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0z"/></svg><input type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="Search or follow anything" aria-label="Search the news, or follow anything"></form><div id="sections"></div></main>
 <main id="alerts" hidden></main>
 <footer>Created by <b>Aditya Patni</b></footer>
+<div id="note" role="status"></div>
 <nav aria-label="Sections"><button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg>Today</button><button data-v="topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Topics</button><button data-v="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alerts</button></nav>
 <script>
 'use strict';
@@ -121,14 +128,19 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem('news:' + 
 const save = (k, v) => { try { localStorage.setItem('news:' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 const TOPICS = { indore: 'Indore', india: 'India', world: 'World', business: 'Business', tech: 'Tech & AI' };
 const ALL = Object.keys(TOPICS);
-const prefs = { topics: ALL, morning: 8, evening: 19, breaking: true, most: 0, on: false, ...load('prefs', {}) };
+const prefs = { topics: ALL, morning: 8, evening: 19, breaking: true, most: 0, follow: [], on: false, ...load('prefs', {}) };
 let uid = load('uid'); if (!uid) { uid = crypto.randomUUID(); save('uid', uid); }
 let data = load('last'), view = 'today', open = null, failed = false;
 
 /* What was here last time, so this time can say what is new. Looking again
    within half an hour is the same visit. */
-let before = null;
-function arrive() { const v = load('visit', { at: 0, ids: [] }); before = !v.at ? null : Date.now() - v.at > 30 * 60e3 ? v.ids : v.before ?? null; }
+let before = null, since = 0;
+function arrive() {
+  const v = load('visit', { at: 0, ids: [] }), away = Date.now() - v.at;
+  // Two hours away is long enough to have missed something.
+  since = !v.at ? 0 : away > 2 * 3600e3 ? v.at : away > 30 * 60e3 ? 0 : v.since || 0;
+  before = !v.at ? null : Date.now() - v.at > 30 * 60e3 ? v.ids : v.before ?? null;
+}
 arrive();
 /* Opened stories are dimmed, so the eye goes to the ones that are left. */
 let read = load('read', []);
@@ -158,14 +170,29 @@ function share(s) {
   return b;
 }
 
-/* A top story is under its own topic too, so which one depends on the tab. */
-const here = id => document.getElementById((view === 'topics' ? 'ts-' : 's-') + id);
-function toggle(id) {
-  const shut = open === id, was = here(id).getBoundingClientRect().top;
-  open = shut ? null : id;
+/* Kept on this phone, whole, so it is there when the news has moved on. */
+let saved = load('saved', []);
+function keeper(s) {
+  const on = () => saved.some(x => x.id === s.id);
+  const b = el('button', { onclick: () => {
+    saved = on() ? saved.filter(x => x.id !== s.id) : [s, ...saved].slice(0, 50); save('saved', saved); paint();
+    note(on() ? 'Saved. It is at the end of Topics.' : 'Removed from Saved.');
+  } });
+  const paint = () => b.setAttribute('aria-pressed', on());
+  b.setAttribute('aria-label', 'Save for later'); paint();
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg>';
+  return b;
+}
+
+/* One story can be in several places: the five, its topic, what is followed.
+   So what is open is a place and a story, and not a story. */
+const here = key => document.getElementById(key);
+function toggle(key) {
+  const shut = open === key, id = key.slice(key.indexOf('-') + 1), was = here(key).getBoundingClientRect().top;
+  open = shut ? null : key;
   if (!shut && !read.includes(id)) { read = [id, ...read].slice(0, 300); save('read', read); }
   draw();
-  const n = here(id);
+  const n = here(key);
   if (!n) return;
   // The one above may have closed: what was tapped stays under the finger.
   scrollBy(0, n.getBoundingClientRect().top - was);
@@ -173,18 +200,19 @@ function toggle(id) {
   if (m && !still()) m.animate({ height: ['0px', m.offsetHeight + 'px'], opacity: [0, 1] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 
-function story(s, lead, inTopic) {
-  const isOpen = open === s.id, said = s.line.slice(0, 40);
+function story(s, lead, place = 's') {
+  const inTopic = place !== 's' && place !== 'c', key = place + '-' + s.id, label = place === 'f' ? s.because : place === 't' ? '' : TOPICS[s.topic];
+  const isOpen = open === key, said = s.line.slice(0, 40);
   // Opened, it is the same facts as short points: the line first, then the rest.
   const rest = (s.points || (s.more ? [s.more] : [])).filter(x => !(said && x.includes(said)));
   const facts = isOpen && rest.length ? [s.line, ...rest].filter(Boolean).slice(0, 4) : [];
-  const meta = el('div', { className: 'meta' }, inTopic ? '' : el('b', { textContent: TOPICS[s.topic] }), el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
-  const b = el('button', { onclick: () => toggle(s.id) }, meta, el(inTopic ? 'h3' : 'h2', { textContent: tied(s.title) }), s.line && !(isOpen && facts.length) ? el('p', {}, ...marked(s.line)) : '');
+  const meta = el('div', { className: 'meta' }, label ? el('b', { textContent: label }) : '', el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), !'qvc'.includes(place) && isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
+  const b = el('button', { onclick: () => toggle(key) }, meta, el(place === 's' ? 'h2' : 'h3', { textContent: tied(s.title) }), s.line && !(isOpen && facts.length) ? el('p', {}, ...marked(s.line)) : '');
   b.setAttribute('aria-expanded', isOpen);
   if (/[\u0900-\u097f]/.test(s.title)) b.lang = 'hi';
-  const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) ? ' read' : ''), id: (inTopic ? 'ts-' : 's-') + s.id }, b);
+  const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) ? ' read' : ''), id: key }, b);
   if (isOpen) n.append(el('div', { className: 'more' }, facts.length ? el('ul', { className: 'facts' }, ...facts.map(f => el('li', {}, ...marked(f)))) : '',
-    el('div', { className: 'go' }, s.links[0] ? el('a', { href: s.links[0].url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Read at ' + s.links[0].name }) : '', s.links[0] && navigator.share ? share(s) : ''),
+    el('div', { className: 'go' }, s.links[0] ? el('a', { href: s.links[0].url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Read at ' + s.links[0].name }) : '', keeper(s), s.links[0] && navigator.share ? share(s) : ''),
     (s.past || []).length ? el('div', { className: 'past' }, el('h4', { textContent: 'How it unfolded' }), ...s.past.map(x => el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, el('time', { textContent: when(x.at) }), el('span', {}, tied(x.title) + ' ', el('small', { textContent: x.name }))))) :
     s.links.length > 1 ? el('div', { className: 'links' }, 'Also in', ...s.links.slice(1, 3).map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name }))) : ''));
   return n;
@@ -225,7 +253,7 @@ function fit() {
 
 let said = '', saidTimer = 0;
 function tell(t) { said = t; $('#tell').textContent = t; clearTimeout(saidTimer); saidTimer = setTimeout(() => { said = ''; $('#tell').textContent = ''; head(); }, 4000); head(); }
-const everyStory = d => [...new Map([...d.stories, ...d.topics.flatMap(t => t.stories)].map(s => [s.id, s])).values()];
+const everyStory = d => [...new Map([...d.stories, ...d.topics.flatMap(t => t.stories), ...(d.following || []), ...(d.missed || [])].map(s => [s.id, s])).values()];
 function head() {
   const fresh = data ? data.stories.filter(isNew).length : 0;
   $('#when span').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), ...(said ? [el('em', { textContent: said })] : data ? [...(fresh ? [el('em', { textContent: fresh + ' new' }), ', '] : []), (fresh ? 'updated ' : 'Updated ') + time(data.at)] : [failed ? 'Not loaded' : 'Loading…']));
@@ -237,16 +265,53 @@ function draw() {
   const old = data && Date.now() - data.at > 60 * 60e3;
   $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'Showing the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
   if (data) {
-    $('#today').replaceChildren(...data.stories.map((s, i) => story(s, !i)), el('div', { className: 'done' }, el('b', { textContent: 'You’re up to date' }), next(), el('button', { className: 'btn quiet', textContent: 'More stories by topic', onclick: () => show('topics') })));
-    const secs = data.topics.map(t => ({ ...t, stories: [...data.stories.filter(s => s.topic === t.id), ...t.stories] })).filter(t => t.stories.length);
-    $('#topics').replaceChildren(el('div', { className: 'jump' }, ...secs.map(t => { const b = el('button', { textContent: t.name, onclick: () => { aimed = t.id; spy(); clearTimeout(aimTimer); aimTimer = setTimeout(() => { aimed = null; }, 900); $('#t-' + t.id).scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); } }); b.dataset.t = t.id; return b; })),
-      ...secs.flatMap(t => [el('h2', { className: 'sec', id: 't-' + t.id, textContent: t.name }), ...t.stories.map(s => story(s, false, true))]));
+    // One opened from here stays until the next visit, or it would vanish as it is read.
+    const away = (since && data.missed || []).filter(s => !data.stories.some(x => x.id === s.id));
+    $('#today').replaceChildren(...data.stories.map((s, i) => story(s, !i)),
+      ...(away.length ? [el('h2', { className: 'sec', textContent: 'While you were away' }), ...away.map(s => story(s, false, 'c'))] : []), el('div', { className: 'done' }, el('b', { textContent: 'You’re up to date' }), next(), el('button', { className: 'btn quiet', textContent: 'More stories by topic', onclick: () => show('topics') })));
+    const secs = [
+      ...(prefs.follow.length ? [{ id: 'follow', name: 'Following', place: 'f', stories: data.following || [] }] : []),
+      ...data.topics.map(t => ({ ...t, place: 't', stories: [...data.stories.filter(s => s.topic === t.id), ...t.stories] })).filter(t => t.stories.length),
+      ...(saved.length ? [{ id: 'saved', name: 'Saved', place: 'v', stories: saved }] : [])];
+    if (asking) drawFound();
+    else $('#sections').replaceChildren(el('div', { className: 'jump' }, ...secs.map(t => { const b = el('button', { textContent: t.name, onclick: () => { aimed = t.id; spy(); clearTimeout(aimTimer); aimTimer = setTimeout(() => { aimed = null; }, 900); $('#t-' + t.id).scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); } }); b.dataset.t = t.id; return b; })),
+      ...secs.flatMap(t => [el('h2', { className: 'sec', id: 't-' + t.id, textContent: t.name }), ...(t.stories.length ? t.stories.map(s => story(s, false, t.place)) : [el('p', { className: 'none', textContent: 'Nothing on ' + prefs.follow.join(', ') + ' right now.' })])]));
   } else if (failed) {
     $('#today').replaceChildren(el('div', { className: 'box' }, el('h2', { textContent: 'No news yet' }), el('p', { textContent: navigator.onLine ? 'The news server did not answer. It can take a minute to wake up.' : 'You are offline. Connect to get today’s news.' }), el('button', { className: 'btn', textContent: 'Try again', onclick: () => refresh() })));
   }
   // Redrawing must not lose the place of somebody using VoiceOver or a keyboard.
   if (held && document.getElementById(held.id)) document.getElementById(held.id).querySelector('button').focus({ preventScroll: true });
   fit(); spy();
+}
+
+/* One box finds a thing and follows it. */
+let asking = '', found = null, findTimer = 0;
+function drawFound() {
+  const on = prefs.follow.some(w => w.toLowerCase() === asking.toLowerCase());
+  $('#sections').replaceChildren(el('div', { className: 'follow' }, el('span', {}, asking, el('small', { textContent: on ? 'You get an alert when it is in a headline.' : 'Get an alert when it is in a headline.' })), el('button', { className: 'pill' + (on ? ' on' : ''), textContent: on ? 'Unfollow' : 'Follow', onclick: () => followWord(asking, !on) })),
+    ...(!found ? [el('div', { className: 'wait' }), el('div', { className: 'wait' })] : found.error ? [el('p', { className: 'none', textContent: 'The search did not work. ' + (navigator.onLine ? 'Try again in a moment.' : 'You are offline.') })] : found.length ? found.map(s => story(s, false, 'q')) : [el('p', { className: 'none', textContent: 'Nothing in the papers on this today.' })]));
+}
+function find(now) {
+  const q = $('#find input').value.replace(/[\s,]+/g, ' ').trim();
+  clearTimeout(findTimer);
+  if (q === asking && !(now && found && found.error)) return;
+  asking = q.length > 1 ? q : ''; found = null; open = null; draw();
+  if (!asking) return;
+  findTimer = setTimeout(async () => {
+    let got;
+    try { const r = await fetch('/news/api/search?q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(60e3) }); if (!r.ok) throw new Error(r.status); got = (await r.json()).stories; } catch { got = { error: true }; }
+    if (asking === q) { found = got; draw(); }
+  }, now ? 0 : 350);
+}
+$('#find input').oninput = () => find();
+$('#find').onsubmit = e => { e.preventDefault(); $('#find input').blur(); find(true); };
+async function followWord(word, on) {
+  if (on && prefs.follow.length >= 10) return note('You can follow ten things. Remove one in Alerts first.', true);
+  prefs.follow = on ? [...prefs.follow, word] : prefs.follow.filter(w => w.toLowerCase() !== word.toLowerCase());
+  view === 'alerts' ? drawAlerts() : draw();
+  refresh();
+  await changed(!on ? 'No longer following ' + word + '.' : 'Following ' + word + '.');
+  if (on && !ringing()) note('Following ' + word + '. Turn on alerts to be told about it.');
 }
 
 let aimed = null, aimTimer = 0;
@@ -281,8 +346,9 @@ function reveal(id) {
   if (!id || !data) return false;
   const five = data.stories.some(s => s.id === id);
   if (!five && !data.topics.some(t => t.stories.some(s => s.id === id))) return false;
-  open = id; show(five ? 'today' : 'topics');
-  here(id).scrollIntoView({ block: five && data.stories[0].id === id ? 'end' : 'start' });
+  if (!five && asking) { $('#find input').value = ''; asking = ''; found = null; }
+  open = (five ? 's-' : 't-') + id; show(five ? 'today' : 'topics');
+  here(open).scrollIntoView({ block: five && data.stories[0].id === id ? 'end' : 'start' });
   return true;
 }
 
@@ -307,13 +373,13 @@ async function refresh(id) {
   const mine = ++turn;
   $('#when').classList.add('busy');
   try {
-    const r = await fetch('/news/api/today?topics=' + prefs.topics.join() + (id ? '&id=' + encodeURIComponent(id) : ''), { signal: AbortSignal.timeout(60e3) });
+    const r = await fetch('/news/api/today?topics=' + prefs.topics.join() + (prefs.follow.length ? '&follow=' + encodeURIComponent(prefs.follow.join()) : '') + (since ? '&since=' + since : '') + (id ? '&id=' + encodeURIComponent(id) : ''), { signal: AbortSignal.timeout(60e3) });
     if (!r.ok) throw new Error(r.status);
     const got = await r.json();
     if (mine !== turn) return;             // a later one has been asked for, with other topics
     if (got.asked && ![...got.stories, ...got.topics.flatMap(t => t.stories)].some(s => s.id === got.asked.id)) got.stories.unshift(got.asked);
     data = got; failed = false; save('last', data);
-    save('visit', { at: Date.now(), before, ids: [...new Set([...data.stories, ...data.topics.flatMap(t => t.stories)].map(s => s.id))] });
+    save('visit', { at: Date.now(), before, since, ids: everyStory(data).map(s => s.id) });
   } catch { if (mine !== turn) return; failed = true; }
   finally { if (mine === turn) $('#when').classList.remove('busy'); }
   // Nobody wants the page to move under a story they are reading. It is drawn when they close it.
@@ -366,13 +432,13 @@ async function turnOff() {
     prefs.on = false; save('prefs', prefs); drawAlerts(); note('Alerts are off.');
   } catch (x) { note(x.message, true); }
 }
-async function changed() {
+async function changed(done = 'Saved.') {
   save('prefs', prefs);
   if ($('#nextup')) $('#nextup').textContent = next();
-  if (!prefs.on) return;
+  if (!prefs.on) { if (done !== 'Saved.') note(done); return; }
   note('Saving…');
-  try { await post('prefs', { prefs: sent() }); note('Saved.'); }
-  catch (x) { if (x.status === 404) { try { await signUp(); return note('Saved.'); } catch { /* said below */ } } note('Your alerts have not changed yet. ' + x.message, true); }
+  try { await post('prefs', { prefs: sent() }); note(done); }
+  catch (x) { if (x.status === 404) { try { await signUp(); return note(done); } catch { /* said below */ } } note('Your alerts have not changed yet. ' + x.message, true); }
 }
 
 function drawAlerts() {
@@ -390,8 +456,10 @@ function drawAlerts() {
     else b.append(el('p', { textContent: 'This browser cannot receive notifications.' }));
     out.push(b);
   }
-  out.push(el('div', { id: 'note', role: 'status' }), el('h2', { className: 'sec', textContent: 'When' }), el('div', { className: 'group' }, row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
+  out.push(el('h2', { className: 'sec', textContent: 'When' }), el('div', { className: 'group' }, row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
     row('Breaking news', 'Never from 10 pm to 7 am', most())),
+    el('h2', { className: 'sec', textContent: 'Following' }), el('div', { className: 'group' }, ...prefs.follow.map(w => { const b = el('button', { className: 'un', textContent: 'Remove', onclick: () => followWord(w, false) }); b.setAttribute('aria-label', 'Stop following ' + w); return el('div', { className: 'row' }, el('span', { textContent: w }), b); }),
+      el('button', { className: 'row add', textContent: prefs.follow.length ? 'Follow something else' : 'Follow a person, place or company', onclick: () => { show('topics'); $('#find input').focus(); } })),
     el('h2', { className: 'sec', textContent: 'Topics' }), el('div', { className: 'group' }, ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
       const now = ALL.filter(x => (x === t ? v : prefs.topics.includes(x)));
       if (!now.length) { box.checked = true; return; }

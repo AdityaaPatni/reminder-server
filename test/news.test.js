@@ -308,6 +308,43 @@ test('it greets Aditya on top and is signed at the bottom, on every screen', () 
   const page = require('fs').readFileSync(require('path').join(__dirname, '../frontend/news/index.html'), 'utf8'), body = page.slice(page.indexOf('<body>'), page.indexOf('<script>'));
   // Outside the three screens, so that none of them can be without it.
   assert.ok(body.indexOf('Hi Aditya') > 0 && body.indexOf('Hi Aditya') < body.indexOf('<main'));
-  assert.ok(body.indexOf('<footer>Created by <b>Aditya Patni</b></footer>') > body.lastIndexOf('</main>'));
+  assert.ok(body.indexOf('<footer>Created by <b>Aditya Patni</b>') > body.lastIndexOf('</main>'));
   const a = require('../backend/news/alerts').summary([{ short: 'x'.repeat(60) }, { short: 'Two' }], 'morning'); assert.equal(a.title, 'Hi Aditya, this morning’s news');
+});
+
+test('what somebody follows rings when it is in a headline, whatever its topic, and not for what was there', async () => {
+  const express = require('../backend/node_modules/express'), rail = t => it('A', 'Indore metro trial run begins on airport line', 'The first train left the depot on Friday morning.', { at: at(t), url: 'https://a.test/metro' });
+  const r = rig([...fresh('06:30'), it('B', 'Air India adds flights', 'More flights will begin in March.', { at: at('12:50') })], at('13:00'));
+  const app = express(); app.use(express.json()); r.news.register(app); const srv = app.listen(0), base = 'http://127.0.0.1:' + srv.address().port + '/news/api/';
+  const save = follow => fetch(base + 'prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: ID, prefs: { follow, breaking: false } }) });
+  try {
+    await r.news.build(); await save(['Metro', 'AI', 'flights']); await r.news.ring();
+    assert.equal(r.sent.length, 0, 'the flights were on the page already, and AI is not Air');
+    r.items = [...r.items, rail('13:05')]; r.now = at('13:10'); await r.news.build(); await r.news.ring(); await r.news.ring();
+    assert.equal(r.sent.length, 1); assert.match(r.sent[0].body, /You follow Metro/);
+    const q = await (await fetch(base + 'search?q=metro')).json(); assert.equal(q.stories.length, 1); assert.match(q.stories[0].title, /metro/i);
+    assert.equal((await fetch(base + 'search?q=a')).status, 400);
+    const t = await (await fetch(base + 'today?follow=metro,nothing')).json(); assert.equal(t.following.length, 1); assert.equal(t.following[0].because, 'metro');
+    r.items = [...r.items, it('C', 'Second metro line cleared for Bhopal', 'Work begins in June after a long wait.', { at: at('22:30') })]; r.now = at('22:40'); await r.news.build(); await r.news.ring(); assert.equal(r.sent.length, 1, 'not at night');
+  } finally { srv.close(); }
+});
+
+test('what is followed is kept short and clean, and Hindi is found by its English address', () => {
+  const follow = require('../backend/news/follow');
+  assert.deepEqual(follow.clean(['Metro', 'metro', ' a,b ', 'x', 7, 'y'.repeat(50), '..']), ['metro', 'a b']);
+  assert.equal(follow.clean(Array.from({ length: 30 }, (_, i) => 'word' + i)).length, 10); assert.deepEqual(follow.clean('metro'), []);
+  const s = { items: [{ title: 'इंदौर में मेट्रो का ट्रायल', url: 'https://www.bhaskar.com/local/mp/indore/news/indore-metro-trial-run-140158478.html' }] };
+  assert.equal(follow.because(s, ['metro']), 'metro'); assert.equal(follow.because(s, ['मेट्रो']), 'मेट्रो'); assert.equal(follow.because(s, ['C++ (']), null);
+});
+
+test('coming back shows the big ones that came and went, and not what is on the page', async () => {
+  const express = require('../backend/node_modules/express'), many = (title, t, outs) => outs.map(o => it(o, title, 'It was announced on Friday by officials in Delhi.', { at: at(t) }));
+  const r = rig([...fresh('12:30'), ...many('Parliament passes telecom bill after debate', '10:00', ['A', 'B', 'C']), ...many('Cyclone warning issued along Odisha coast', '06:00', ['A', 'B', 'C']), ...many('Actor opens new library branch', '11:00', ['D']),
+    ...['Supreme Court upholds voter list revision', 'Army chief visits Siachen base camp', 'Farmers block Punjab highway over prices', 'Kerala reports two Nipah infections', 'Railway bridge opens over Chenab river'].flatMap(x => many(x, '12:40', ['A', 'B', 'C', 'D', 'E']))], at('13:00'));
+  const app = express(); r.news.register(app); const srv = app.listen(0), get = async q => (await fetch('http://127.0.0.1:' + srv.address().port + '/news/api/today' + q)).json();
+  try {
+    const d = await get('?since=' + at('08:00')), titles = d.missed.map(s => s.title).join(' | ');
+    assert.match(titles, /telecom bill/); assert.doesNotMatch(titles, /Cyclone|library/); assert.ok(d.missed.every(m => !d.stories.some(s => s.id === m.id)));
+    assert.deepEqual((await get('')).missed, []); assert.deepEqual((await get('?since=x')).missed, []);
+  } finally { srv.close(); }
 });

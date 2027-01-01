@@ -12,6 +12,7 @@ const { TOPICS, FEEDS, fetchAll, aboutPage, QUICK } = require('./feeds');
 const rank = require('./rank');
 const { createWriter, sentences } = require('./lines');
 const alerts = require('./alerts');
+const follow = require('./follow');
 
 const EVERY = 9 * 60e3, PER_TOPIC = 8, MAX_SUBS = 50;
 const ALL = Object.keys(TOPICS);
@@ -21,7 +22,7 @@ function cleanPrefs(given) {
   const p = given && typeof given === 'object' ? given : {};
   const hour = (v, d) => (v === null ? null : Number.isInteger(v) && v >= 5 && v <= 21 ? v : d);
   const topics = Array.isArray(p.topics) ? ALL.filter(t => p.topics.includes(t)) : ALL;
-  return { topics: topics.length ? topics : ALL, morning: hour(p.morning, 8), evening: hour(p.evening, 19), breaking: p.breaking !== false, most: [1, 2, 3].includes(p.most) ? p.most : 0, tz: typeof p.tz === 'string' && p.tz.length < 60 ? p.tz : 'Asia/Kolkata' };
+  return { topics: topics.length ? topics : ALL, morning: hour(p.morning, 8), evening: hour(p.evening, 19), breaking: p.breaking !== false, most: [1, 2, 3].includes(p.most) ? p.most : 0, follow: follow.clean(p.follow), tz: typeof p.tz === 'string' && p.tz.length < 60 ? p.tz : 'Asia/Kolkata' };
 }
 
 /** When each paper first had it, soonest first. Bhaskar in two languages is one paper. */
@@ -38,7 +39,7 @@ function goodSubscription(s) {
 function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, writer = createWriter(), fetcher = fetch, clock = Date.now }) {
   store.briefSubs = store.briefSubs || {};
   const last = new Map(), abouts = new Map();
-  let list = [], at = 0, failed = [], lastError = null, building = null, was = new Map();
+  let list = [], every = [], at = 0, failed = [], lastError = null, building = null, was = new Map();
 
   async function enrich(stories) {
     const need = stories.filter(s => !writer.say(s).line).slice(0, 24);
@@ -68,14 +69,17 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     // The free allowance is small, so a quick look uses the papers' own words.
     if (!quick) await writer.write([...five, ...keep.filter(s => !five.includes(s)).sort((a, b) => b.score - a.score)]);
     was = new Map(all.flatMap(s => s.items.map(i => [i.url, s.id])));
-    list = keep.map(s => {
+    every = all;
+    list = keep.map(dress).sort((a, b) => b.score - a.score);
+    at = now; lastError = null;
+  }
+  /** A story in the words it is shown in. */
+  function dress(s) {
       const w = writer.say(s), names = new Map();
       for (const it of [...s.items].reverse()) if (!names.has(it.outlet)) names.set(it.outlet, it.url);
       return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, reports: reportTimes(s.items), past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
         // A story nobody can say a line about is not one of the day's five.
         score: w.line ? s.score : s.score * 0.4, links: [...names].slice(0, 6).map(([name, url]) => ({ name, url })) };
-    }).sort((a, b) => b.score - a.score);
-    at = now; lastError = null;
   }
   const build = quick => building || (building = make(Array.isArray(quick) ? quick : null).catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
 
@@ -84,6 +88,24 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
   const rung = new Map();
   const keepRung = s => { rung.set(s.id, shown(s)); while (rung.size > 60) rung.delete(rung.keys().next().value); };
   const find = id => { const s = list.find(x => x.id === id); return s ? shown(s) : rung.get(id) || null; };
+  const ready = s => list.find(x => x.id === s.id) || dress(s);
+  /** What they follow, newest first, each with the word it is here for. */
+  const followed = words => every.map(s => [s, follow.because(s, words)]).filter(x => x[1]).sort((a, b) => b[0].latest - a[0].latest).slice(0, 8).map(([s, because]) => ({ ...shown(ready(s)), because }));
+  /** The big ones since they last looked that have already made way for newer ones. */
+  function missed(since, topics) {
+    if (!(since > 0)) return [];
+    const five = new Set(rank.pick(list, topics).map(s => s.id));
+    return every.filter(s => topics.includes(s.topic) && !five.has(s.id) && s.first > since && s.outlets.length >= (s.topic === 'indore' ? 2 : 3))
+      .sort((a, b) => b.outlets.length - a.outlets.length || b.latest - a.latest).slice(0, 5).map(s => shown(ready(s)));
+  }
+  function followedNews(rec, now) {
+    if (!rec.prefs.follow || !rec.prefs.follow.length || alerts.quiet(rec, now)) return null;
+    for (const s of every) {
+      const because = follow.isFresh(s, now) && follow.because(s, rec.prefs.follow); if (!because) continue;
+      const d = ready(s); if (!alerts.told(rec, d)) return { ...d, because };
+    }
+    return null;
+  }
   function today(topics) {
     const five = rank.pick(list, topics), ids = new Set(five.map(s => s.id));
     return { at, stories: five.map(shown), topics: topics.map(t => ({ id: t, name: TOPICS[t], stories: list.filter(s => s.topic === t && !ids.has(s.id)).slice(0, 5).map(shown) })) };
@@ -118,10 +140,11 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
           continue;
         }
         // Each has its own alert. A few a minute, so one does not bury another.
-        for (let k = 0, s; k < 3 && (s = alerts.urgent(rec, list, now)); k++) {
+        for (let k = 0, s; k < 3 && (s = followedNews(rec, now) || alerts.urgent(rec, list, now)); k++) {
           if (!await push(id, alerts.breaking(s), { TTL: 3600, urgency: 'high' })) break;
           const day = alerts.clock(rec.prefs.tz, now).day, b = rec.breaks || {};
-          rec.breaks = { day, n: (b.day === day ? b.n : 0) + 1, at: now }; alerts.remember(rec, [s], now); keepRung(s); persist();
+          // What they asked for does not use up the day's breaking news.
+          if (!s.because) rec.breaks = { day, n: (b.day === day ? b.n : 0) + 1, at: now }; alerts.remember(rec, [s], now); keepRung(s); persist();
         }
       }
     } finally { ringing = false; }
@@ -134,7 +157,14 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
       if (!list.length) return res.status(503).json({ error: 'The papers could not be reached.' });
       if (clock() - at > 2 * EVERY) build();
       const asked = String(req.query.topics || '').split(',').filter(t => ALL.includes(t));
-      res.set('Cache-Control', 'no-cache').json({ ...today(asked.length ? asked : ALL), ...(req.query.id ? { asked: find(String(req.query.id)) } : {}) });
+      res.set('Cache-Control', 'no-cache').json({ ...today(asked.length ? asked : ALL), missed: missed(Number(req.query.since), asked.length ? asked : ALL), following: followed(follow.clean(String(req.query.follow || '').split(','))), ...(req.query.id ? { asked: find(String(req.query.id)) } : {}) });
+    });
+    app.get('/news/api/search', async (req, res) => {
+      const [q] = follow.clean([String(req.query.q || '').slice(0, 40)]);
+      if (!q) return res.status(400).json({ error: 'Two letters or more.' });
+      if (!every.length) await build();
+      if (!every.length) return res.status(503).json({ error: 'The papers could not be reached.' });
+      res.set('Cache-Control', 'no-cache').json({ stories: follow.search(every, q).slice(0, 15).map(s => shown(ready(s))) });
     });
     app.get('/news/api/status', (_req, res) => res.json({ at: at && new Date(at).toISOString(), stories: list.length, failed, lastError, ai: writer.status(), phones: Object.keys(store.briefSubs).length }));
     app.post('/news/api/subscribe', (req, res) => {
@@ -145,7 +175,12 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
       store.briefSubs[userId] = { ...had, subscription: { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } }, prefs: cleanPrefs(prefs || (had && had.prefs)) };
       persist(); res.json({ ok: true });
     });
-    app.post('/news/api/prefs', (req, res) => { const k = known(req, res); if (k) { k.rec.prefs = cleanPrefs(req.body.prefs); persist(); res.json({ ok: true }); } });
+    app.post('/news/api/prefs', (req, res) => { const k = known(req, res); if (k) {
+      const had = k.rec.prefs.follow || []; k.rec.prefs = cleanPrefs(req.body.prefs);
+      // They were looking at what there is already when they followed it.
+      const added = k.rec.prefs.follow.filter(w => !had.includes(w));
+      if (added.length) alerts.remember(k.rec, every.filter(s => follow.isFresh(s, clock()) && follow.because(s, added)).slice(0, 15).map(ready), clock());
+      persist(); res.json({ ok: true }); } });
     app.post('/news/api/unsubscribe', (req, res) => { const k = known(req, res); if (k) { delete store.briefSubs[k.id]; persist(); res.json({ ok: true }); } });
     app.post('/news/api/try', async (req, res) => {
       const k = known(req, res); if (!k) return;
