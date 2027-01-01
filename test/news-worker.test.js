@@ -6,7 +6,7 @@ function phone(windows = []) {
   const on = {}, shown = [], opened = [], dropped = [];
   const self = { addEventListener: (k, f) => { on[k] = f; }, skipWaiting() {}, registration: { showNotification: async (title, o) => shown.push({ title, ...o }) },
     clients: { claim() {}, matchAll: async () => windows, openWindow: async u => opened.push(u) } };
-  const ctx = { self, URL, location: { origin: 'https://s.test' }, caches: { keys: async () => ['news-shell-v0', 'news-shell-v1', 'sports-shell-v1', 'sports-cfg'], delete: async n => dropped.push(n), open: async () => ({}) } };
+  const ctx = { self, URL, location: { origin: 'https://s.test' }, caches: { keys: async () => ['news-shell-v1', 'news-shell-v2', 'sports-shell-v1', 'sports-cfg'], delete: async n => dropped.push(n), open: async () => ({}) } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../frontend/news/sw.js'), 'utf8'), ctx);
   const fire = async (k, e) => { let p; on[k]({ ...e, waitUntil: x => { p = x; } }); await p; };
   return { fire, shown, opened, dropped };
@@ -26,4 +26,4 @@ test('tapping it opens the story, in the app if that is open and not in SCORES',
   await up.fire('notificationclick', { notification: n }); assert.deepEqual(got, ['abc']); assert.deepEqual(up.opened, []);
 });
 
-test('only its own old cache is cleared', async () => { const p = phone(); await p.fire('activate', {}); assert.deepEqual(p.dropped, ['news-shell-v0']); });
+test('only its own old cache is cleared', async () => { const p = phone(); await p.fire('activate', {}); assert.deepEqual(p.dropped, ['news-shell-v1']); });

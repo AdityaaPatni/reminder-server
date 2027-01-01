@@ -2,7 +2,7 @@
    It shares an origin with SCORES, so it only ever touches its own cache. That
    app's worker clears every cache but its own when it updates, so the shell is
    put back on each load and who this phone is lives in IndexedDB. */
-const SHELL = 'news-shell-v1';
+const SHELL = 'news-shell-v2';
 const FILES = ['/news/', '/news/manifest.json', '/news/fonts/archivo-var.woff2', '/news/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
@@ -38,8 +38,8 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil((async () => {
     const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(c => new URL(c.url).pathname.startsWith('/news/'));
     if (!open) return self.clients.openWindow(to);
-    await open.focus();
     open.postMessage({ open: new URL(to).hash.slice(1) });
+    await open.focus().catch(() => self.clients.openWindow(to));
   })());
 });
 

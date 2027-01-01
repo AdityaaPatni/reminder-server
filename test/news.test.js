@@ -172,3 +172,41 @@ test('a word and its plural match, and a shared date or place is not a shared st
     it('C', 'New banking rules from January 2027 for borrowers'), it('D', 'WhatsApp changes from January 2027 for older phones')], NOW);
   assert.equal(s.length, 4);
 });
+
+test('a shouted headline is calmed only when every word is certain', () => {
+  const { caseFrom } = require('../backend/news/lines');
+  const fix = caseFrom([{ about: 'He said police seized nine autos over invalid documents near Khajrana, and police in Khajrana said so.' }]);
+  assert.equal(fix('Indore Police Seized Nine Autos Over Invalid Documents'), 'Indore police seized nine autos over invalid documents');
+  assert.equal(fix('Indore Police Seized Nine Zebras Over Invalid Documents'), 'Indore Police Seized Nine Zebras Over Invalid Documents');
+});
+
+test('a line does not say the market went the other way, or stop half way', () => {
+  const { lineFor } = require('../backend/news/lines');
+  const story = about => ({ items: [{ outlet: 'Mint', title: 'Sensex falls 400 points', about, at: 1 }] });
+  assert.equal(lineFor(story('The 30-share BSE Sensex jumped 702.77 points to settle at 82,249 on a strong day.'), 'Sensex falls 400 points', null), '');
+  assert.equal(lineFor(story('The probe points to a possible international connection to the cyber fraud, in'), 'Bank fraud found', null), '');
+});
+
+test('a news site map and a Bing list are read, and only Indore stories are kept', () => {
+  const { parse } = require('../backend/news/feeds'), now = Date.parse('2027-01-01T12:00:00Z');
+  const map = '<urlset><url><loc><![CDATA[ https://www.freepressjournal.in/indore/a-story ]]></loc><news:news><news:publication_date>2027-01-01T15:00:00+05:30</news:publication_date><news:title>Thirteen trains get new timings</news:title></news:news></url><url><loc>https://www.freepressjournal.in/mumbai/b</loc><news:news><news:publication_date>2027-01-01T15:00:00+05:30</news:publication_date><news:title>Mumbai local trains run late</news:title></news:news></url></urlset>';
+  const got = parse(map, { topic: 'indore', outlet: 'Free Press Journal' }, now);
+  assert.deepEqual(got.map(i => i.url), ['https://www.freepressjournal.in/indore/a-story']);
+  const bing = '<rss><item><title>Indore police check drivers</title><link>http://www.bing.com/news/apiclick.aspx?ref=x&amp;url=https%3a%2f%2ftheprint.in%2findia%2fx</link><description>Police checked drivers in Indore on New Year night across the city.</description><pubDate>Fri, 01 Jan 2027 09:00:00 GMT</pubDate><News:Source>The Print on MSN</News:Source></item></rss>';
+  const [b] = parse(bing, { topic: 'indore', outlet: '' }, now);
+  assert.equal(b && b.url, 'https://theprint.in/india/x'); assert.equal(b.outlet, 'The Print');
+});
+
+test('two stories about different trains are two stories', () => {
+  const A = { topic: 'indore', outlet: 'Free Press Journal', title: 'Timings of 13 trains changed from January 1; check new schedule before travelling', about: 'Trains from Indore railway station began operating under a revised timetable on Friday.', url: 'https://a/1', at: NOW - H, pos: 0 };
+  const B = { topic: 'india', outlet: 'B', title: 'President Murmu to flag off Puri-Badampahad Express on January 1: Check route, stops, timings', about: '', url: 'https://b/1', at: NOW - H, pos: 0 };
+  const C = { topic: 'india', outlet: 'C', title: 'Two Amrit Bharat Express trains between Delhi and Howrah: Check travel time, stops, timings', about: '', url: 'https://c/1', at: NOW - H, pos: 0 };
+  const got = require('../backend/news/rank').stories([A, B, C], NOW, new Map());
+  assert.equal(got.find(s => s.items.some(i => i.url === 'https://a/1')).items.length, 1);
+});
+
+test('one new timetable told two ways is one story', () => {
+  const A = { topic: 'indore', outlet: 'Free Press Journal', title: 'Timings Of 13 Trains Changed From January 1; Check New Schedule Before Travelling', about: 'The Railways revised the timings of 13 trains connected to Indore by 5 to 45 minutes, effective January 1, 2027.', url: 'https://a/1', at: NOW - H, pos: 0 };
+  const B = { topic: 'indore', outlet: 'Bhaskar English', title: 'New train timetable comes into effect across Ratlam division', about: 'Trains from Indore railway station began operating under a revised timetable on Friday. The Railways has changed the timings of 13 trains connected to Indore.', url: 'https://b/1', at: NOW - 2 * H, pos: 0 };
+  assert.equal(require('../backend/news/rank').stories([A, B], NOW, new Map()).length, 1);
+});

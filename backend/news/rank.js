@@ -14,14 +14,14 @@ function words(s) {
 }
 
 // Things papers publish that are not news, and sport, which SCORES has.
-const NOT_NEWS = /\b(horoscope|rashifal|zodiac|panchang|ekadashi|dividend|quiz|crossword|wordle|connections hint|sudoku|recipe|gold (rate|price)s?|silver (rate|price)s?|petrol (rate|price)s?|lottery|optical illusion|photos?:|in (pics|photos|pictures)|watch:|video:|podcast|opinion|editorial|explained:|^(why|how|what|inside|meet|who is)\b|according to|flight schedule|price in|#gallery|matches, scorecards|coupon|promo code|% off|deals?\b.*\b(amazon|flipkart)|admit card|answer key|recruitment|vacanc(y|ies)|stocks? to (buy|watch)|happy new year|wishes|top \d+|review:|hands-on|how to|weather today|today'?s weather|aqi today|obituar(y|ies)|letters? to the editor|newsletter|book(s)? of the week)\b|^(the )?(\d+ )?best\b/i;
+const NOT_NEWS = /\b(horoscope|rashifal|zodiac|panchang|ekadashi|dividend|quiz|crossword|wordle|connections hint|sudoku|recipe|gold (rate|price)s?|silver (rate|price)s?|petrol (rate|price)s?|lottery|optical illusion|photos?:|in (pics|photos|pictures)|watch:|video:|podcast|opinion|editorial|explained:|^(why|how|what|inside|meet|who is)\b|according to|flight schedule|price in|#gallery|matches, scorecards|coupon|promo code|% off|deals?\b.*\b(amazon|flipkart)|admit card|answer key|recruitment|vacanc(y|ies)|stocks? to (buy|watch)|happy new year|wishes|top \d+|used .*\bcars?\b|year ender|epaper|e-paper|caf[eé]|resort part|restaurants?|review:|hands-on|how to|weather today|today'?s weather|aqi today|obituar(y|ies)|letters? to the editor|newsletter|book(s)? of the week)\b|^(the )?(\d+ )?best\b/i;
 const SPORT = /\b(cricket|ipl|odi|t20i?|test match|world cup|premier league|football(er)?|fifa|uefa|nba|nfl|tennis|grand slam|australian open|grand prix|formula (1|one)|olympic|hockey|badminton|wicket|batter|bowler|goalkeeper|chess|kabaddi|ashes|ranji|trophy|stadium|sixes|innings|gambhir|kohli|bcci|icc)\b/i;
 const NOT_URL = /\/(sports?|cricket|football|opinion|editorial|horoscopes?|astrology|lifestyle|life-style|entertainment|videos?|photos?|web-stories|podcasts?|live-blog|liveblog|deals?|coupons?|gallery|av|sounds|recipes?|trending|eye|parenting)\//i;
-const PAPERS = /bhaskar|free press|times of india|hindu|week|newsbytes|patrika|jagran|ndtv|express|news18|ani\b|pti|ians|mint|economic times|india today|print|business standard|indian masterminds|theprint|deccan|telegraph|lokmat|zee|etv|dd news/i;
+const PAPERS = /bhaskar|kiran|indore talk|hitavada|pioneer|urban acres|newspoint|india tv|moneycontrol|free press|times of india|hindu|week|newsbytes|patrika|jagran|ndtv|express|news18|ani\b|pti|ians|mint|economic times|india today|print|business standard|indian masterminds|theprint|deccan|telegraph|lokmat|zee|etv|dd news/i;
 const isNews = it => (it.topic !== 'indore' || PAPERS.test(it.outlet)) && !NOT_NEWS.test(it.title) && !SPORT.test(it.title) && !NOT_URL.test(it.url) && words(it.title).length >= 3;
 
 // Half the stories in India have one of these in them, so they say little.
-const COMMON = new Set(words('India Indian Maharashtra Delhi Mumbai Gujarat Karnataka Bengaluru Hyderabad Telangana Kerala Tamil Nadu Bengal Bihar Punjab Rajasthan Madhya Pradesh Uttar cops police accused arrested case court government govt minister chief state man woman killed dead death death'));
+const COMMON = new Set(words('India Indian Maharashtra Delhi Mumbai Gujarat Karnataka Bengaluru Hyderabad Telangana Kerala Tamil Nadu Bengal Bihar Punjab Rajasthan Madhya Pradesh Uttar cops police accused arrested case court government govt minister chief state man woman killed dead death death timings express stops route check schedule travel new year first day'));
 
 /**
  * The same event, told by different papers, is one story. Headlines share few
@@ -82,7 +82,8 @@ function weigh(items, now) {
   const outlets = new Set(items.map(i => i.outlet)).size;
   const placed = Math.min(...items.map(i => i.pos));
   const latest = Math.max(...items.map(i => i.at));
-  return Math.pow(outlets, 1.1) * (1 + 0.6 * Math.max(0, 1 - placed / 12)) * Math.pow(0.5, (now - latest) / (10 * HOUR));
+  const home = items[0].topic === 'indore' && items.some(i => /indore/i.test(i.title)) ? 1.4 : 1;      // the city before the district
+  return home * Math.pow(outlets, 1.1) * (1 + 0.6 * Math.max(0, 1 - placed / 12)) * Math.pow(0.5, (now - latest) / (10 * HOUR));
 }
 
 function stories(items, now, was = new Map()) {

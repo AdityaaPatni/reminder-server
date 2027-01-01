@@ -12,7 +12,13 @@ const ndtv = p => `https://feeds.feedburner.com/ndtvnews-${p}`;
 
 const FEEDS = [
   ['indore', 'Times of India', toi('9644624')],
-  ['indore', 'Free Press Journal', 'https://www.freepressjournal.in/stories.rss?section=indore'],
+  // Its feed called "indore" is the whole paper. Its site map has the real section.
+  ['indore', 'Free Press Journal', 'https://www.freepressjournal.in/google-news-sitemap.xml'],
+  ['indore', 'Daily Kiran', 'https://dailykiran.com/sitemap-news.xml'],
+  ['indore', 'Indore Talk', 'https://indoretalk.com/feed/'],
+  ['indore', 'New Indian Express', 'https://www.newindianexpress.com/states/madhya-pradesh/rssfeed/'],
+  ['indore', 'The Hindu', hindu('news/national/madhya-pradesh')],
+  ['indore', '', 'https://www.bing.com/news/search?q=Indore&format=rss&qft=sortbydate%3d%221%22&setmkt=en-IN'],
   ['indore', '', 'https://news.google.com/rss/search?q=Indore+when:1d&hl=en-IN&gl=IN&ceid=IN:en'],
   ['indore', 'Bhaskar English', 'https://www.bhaskarenglish.in/rss-v1--category-16361.xml'],
   ['india', 'The Hindu', hindu('news/national')],
@@ -86,20 +92,29 @@ function topicFor(feed, url) {
   return feed.topic;
 }
 
+// Bing counts price lists and tax notes as news.
+const SHOPS = /cardekho|carwale|bikewale|bikedekho|tax ?guru|cricbuzz|flyteam|kotak|goodreturns|oneindia/i;
+
 function parse(xml, feed, now = Date.now()) {
   const out = [];
-  for (const m of xml.matchAll(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi)) {
+  for (const m of xml.matchAll(/<(item|entry|url)[\s>][\s\S]*?<\/\1>/gi)) {
     if (out.length >= PER_FEED) break;
     const x = m[0];
-    let title = text(tag(x, 'title')), outlet = feed.outlet, about = text(tag(x, 'description') || tag(x, 'summary'));
-    const href = text(tag(x, 'link')) || decode((x.match(/<link[^>]*rel="alternate"[^>]*href="([^"]+)"/i) || x.match(/<link[^>]*href="([^"]+)"/i) || [])[1] || '');
-    const url = webUrl(href);
-    if (!outlet) {                       // Google News says whose story it is, and nothing else
+    let title = text(tag(x, 'title') || tag(x, 'news:title')), outlet = feed.outlet, about = text(tag(x, 'description') || tag(x, 'summary'));
+    const href = text(tag(x, 'link') || tag(x, 'loc')) || decode((x.match(/<link[^>]*rel="alternate"[^>]*href="([^"]+)"/i) || x.match(/<link[^>]*href="([^"]+)"/i) || [])[1] || '');
+    let url = webUrl(href);
+    if (!outlet && /^https?:\/\/www\.bing\.com\//.test(url)) {     // Bing wraps the paper's own address in its own
+      outlet = text(tag(x, 'News:Source')).replace(/ on MSN$/i, '') || 'Bing News';
+      url = webUrl(new URL(url).searchParams.get('url') || '');
+    } else if (!outlet) {                // Google News says whose story it is, and nothing else
       outlet = text(tag(x, 'source')) || 'Google News';
       if (title.endsWith(' - ' + outlet)) title = title.slice(0, -outlet.length - 3);
       about = '';
     }
-    const at = Date.parse(text(tag(x, 'pubDate') || tag(x, 'published') || tag(x, 'dc:date') || tag(x, 'updated')));
+    about = about.replace(/^Preferred Source Google Discover\s*/i, '');
+    if (SHOPS.test(outlet)) continue;
+    if (feed.topic === 'indore' && !/indore/i.test(title + about.slice(0, 400) + url)) continue;
+    const at = Date.parse(text(tag(x, 'pubDate') || tag(x, 'published') || tag(x, 'news:publication_date') || tag(x, 'dc:date') || tag(x, 'updated')));
     // Bhaskar runs the headline and the line under it together with a colon.
     if (/bhaskar/i.test(outlet)) {
       const cut = title.search(/:(?!\d)/);
@@ -119,7 +134,8 @@ async function fetchFeed(feed, { fetcher = fetch, now = Date.now(), wait = 12000
     const xml = await r.text();
     if (xml.length > MAX_BYTES) throw new Error('too large');
     const items = parse(xml, feed, now);
-    if (!items.length) throw new Error('no stories in it');
+    // A paper with nothing on Indore today is quiet, not broken.
+    if (!items.length && !/<(item|entry|url)[\s>]/i.test(xml)) throw new Error('no stories in it');
     return items;
   } finally { clearTimeout(timer); }
 }
@@ -131,7 +147,7 @@ async function aboutPage(url, { fetcher = fetch, wait = 8000 } = {}) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), wait);
   try {
     const r = await fetcher(url, { signal: ctl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NewsReader/1.0)', Accept: 'text/html' } });
-    if (!r.ok || !r.body) return '';
+    if (!r.ok || !r.body) return null;
     // It is in the first few kilobytes; the rest of the page is not wanted.
     let html = ''; const dec = new TextDecoder();
     for await (const part of r.body) {
@@ -142,9 +158,9 @@ async function aboutPage(url, { fetcher = fetch, wait = 8000 } = {}) {
     const m = html.match(/<meta[^>]*(?:og:description|name=["']description)[^>]*>/i);
     const c = m && m[0].match(/content=(["'])([\s\S]*?)\1/i);
     return c ? own(text(c[2]).slice(0, 700)) : '';
-  } catch { return ''; } finally { clearTimeout(timer); ctl.abort(); }
+  } catch { return null; } finally { clearTimeout(timer); ctl.abort(); }     // null: worth asking again
 }
-const PAGES = ['freepressjournal.in', 'thehindu.com', 'indianexpress.com', 'indiatimes.com', 'bhaskarenglish.in', 'hindustantimes.com', 'livemint.com', 'bbc.co.uk', 'bbc.com', 'aljazeera.com', 'theverge.com', 'techcrunch.com'];
+const PAGES = ['freepressjournal.in', 'thehindu.com', 'indianexpress.com', 'indiatimes.com', 'bhaskarenglish.in', 'hindustantimes.com', 'livemint.com', 'bbc.co.uk', 'bbc.com', 'aljazeera.com', 'theverge.com', 'techcrunch.com', 'dailykiran.com', 'indoretalk.com', 'newindianexpress.com', 'lokmattimes.com', 'thehitavada.com', 'theprint.in'];
 
 /** Every feed, six at a time. One that fails keeps what it last gave. */
 async function fetchAll(feeds, last, opts = {}) {

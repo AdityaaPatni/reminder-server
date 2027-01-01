@@ -5,7 +5,36 @@ const { overlap, words } = require('./rank');
 const LINE = 140, SHORT = 46;
 const TRUST = ['BBC', 'The Hindu', 'Indian Express', 'Al Jazeera', 'Mint', 'Ars Technica', 'The Verge', 'New York Times'];
 
+/**
+ * Half the papers Capitalise Every Word. Which words really have a capital is
+ * learnt from their own sentences: always small there, it is made small, and
+ * always capital, it is a name. One word nobody can settle and the headline is
+ * left as it was printed, because half-changed reads worse than either.
+ */
+function caseFrom(items) {
+  const small = new Map(), big = new Map(), up = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  for (const it of items) for (const m of it.about.matchAll(/(?<=[a-z,] )[A-Za-z][a-z]+\b/g)) /^[A-Z]/.test(m[0]) ? up(big, m[0].toLowerCase()) : up(small, m[0]);
+  return title => {
+    const w = title.match(/[A-Za-z][A-Za-z’']*/g) || [], long = w.filter(x => x.length > 3);
+    if (long.length < 4 || long.filter(x => /^[A-Z]/.test(x)).length < long.length * 0.8) return title;
+    let first = true, sure = true;
+    const out = title.replace(/[A-Za-z][A-Za-z’']*/g, (x, i) => {
+      const start = first || /[:?!“"‘]\s*$/.test(title.slice(0, i)); first = false;
+      const k = x.toLowerCase().replace(/[’']s$/, '');
+      if (start || !/^[A-Z][a-z’']*$/.test(x)) return x;
+      if (LITTLE.has(k)) return x[0].toLowerCase() + x.slice(1);
+      const s = small.get(k) || 0, b = big.get(k) || 0;
+      if (s > b * 4) return x[0].toLowerCase() + x.slice(1);
+      if (!b || s * 4 > b) sure = false;
+      return x;
+    });
+    return sure ? out : title;
+  };
+}
+const LITTLE = new Set('a an and as at but by for from in into is it its of off on or over so than that the to up via with after amid his her their was were are be has have no not this who'.split(' '));
+
 function tidy(t) {
+  if (t.length > 85 && t.indexOf('; ') > 30) t = t.slice(0, t.indexOf('; '));
   return t.replace(/^[^:]{0,50}\b(live updates?|updates?|live)\s*:\s*/i, '').replace(/^🔴\s*/u, '').replace(/^(live|breaking|breaking news|just in|exclusive|indore( news)?|madhya pradesh|mp news|mp|india news|big update)\s*[:|]\s*/i, '')
     .replace(/\s*[|]\s*[^|]*$/, '').replace(/\s+[-–]\s+(live updates?|report|sources?|indore news)$/i, '').replace(/;\s*(video|watch|details inside|see pics).*$/i, '').trim();
 }
@@ -23,7 +52,7 @@ function sentences(s) {
   return out;
 }
 
-const cleanAbout = s => s.replace(/^[A-Z][A-Z\s&/-]{2,40}:\s*/, '').replace(/^(FP News Service|PTI|ANI|IANS)?\s*[A-Z][A-Za-z .]{2,40}(\([^)]{2,30}\))?\s*[:–—-]{1,2}\s+(?=[A-Z])/, '')
+const cleanAbout = s => s.replace(/^[A-Z][A-Za-z ]{2,25},\s+[A-Z][a-z]{2,8}\.? \d{1,2}\s*(\([^)]{2,30}\))?\s*[:–—-]*\s*(?=[A-Z])/, '').replace(/^[A-Z][A-Z\s&/-]{2,40}:\s*/, '').replace(/^(FP News Service|PTI|ANI|IANS)?\s*[A-Z][A-Za-z .]{2,40}(\([^)]{2,30}\))?\s*[:–—-]{1,2}\s+(?=[A-Z])/, '')
   .replace(/\s*(Read more|Continue reading|The post .* appeared first on|Also read|Click here).*$/i, '').replace(/\s*\[(…|\.\.\.)\]\s*$/, '…').trim();
 
 const whole = s => /[.!?]["”’)]?$/.test(s) && !/(\.\.\.|…)["”’)]?$/.test(s);
@@ -37,6 +66,11 @@ function trim(s, max) {
   return cut;
 }
 
+/** "Falls 400 points" over "jumped 702 points" is yesterday's market under today's. */
+const UP = /\b(rises?|rose|jump(s|ed)?|surge[sd]?|gain(s|ed)?|climb(s|ed)?|soar(s|ed)?|rall(y|ies|ied))\b/i, DOWN = /\b(falls?|fell|drop(s|ped)?|slump(s|ed)?|slip(s|ped)?|declined?|plunge[sd]?|tank(s|ed)?|sheds?)\b/i;
+const MARKET = /\b(sensex|nifty|shares?|stocks?|rupee|gold|silver|crude|oil)\b/i;
+const opposed = (a, b) => MARKET.test(a) && MARKET.test(b) && ((UP.test(a) && !DOWN.test(a) && DOWN.test(b) && !UP.test(b)) || (DOWN.test(a) && !UP.test(a) && UP.test(b) && !DOWN.test(b)));
+
 function lineFor(story, title, from) {
   let best = '', top = -Infinity;
   for (const it of story.items) {
@@ -47,7 +81,7 @@ function lineFor(story, title, from) {
       if (raw.length < 35 || /^(read|watch|follow|click|here'?s|this (story|article)|also|photo|representative|image)\b/i.test(raw)) continue;
       const cutOff = !whole(raw) && (n < all.length - 1 || /(…|\.\.\.)$/.test(raw) || about.length >= 690);
       const s = cutOff ? trim(raw.replace(/(…|\.\.\.)$/, ''), Math.min(LINE, raw.length - 12)) : trim(raw, LINE);
-      if (s.length < 35 || overlap(s, title) > 0.8) continue;
+      if (s.length < 35 || overlap(s, title) > 0.8 || opposed(title, s) || /\b(in|on|at|of|to|the|a|an|and|or|with|for|from|by|that)$/i.test(s.replace(/[.,]$/, ''))) continue;
       const score = 1 + same - Math.abs(s.length - 105) / 105 - 0.9 * Math.max(0, overlap(s, title) - 0.45) - 0.35 * n - (/\?$/.test(s) ? 1 : 0) - (s.length < raw.length ? 0.2 : 0)
         - (/^(he|she|they|it|this|that|these|but|and|however)\b/i.test(s) ? 0.5 : 0) + (TRUST.includes(it.outlet) ? 0.15 : 0) + 0.4 * Math.min(1, overlap(title, s) * 2);
       if (score > top) { top = score; best = close(s); }
@@ -118,6 +152,7 @@ function holdsUp(said, facts) {
 }
 
 function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay = 120, perBuild = 3, now = Date.now } = {}) {
+  let recase = t => t;
   const told = new Map(), state = { day: 0, used: 0, lastError: null };
   // Newest first, and nothing much older than the newest: the count of the dead
   // on Tuesday is wrong on Friday.
@@ -163,12 +198,12 @@ function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay 
 
   function say(s) {
     const ai = told.get(s.id);
-    const { title, from } = titleFrom(s);
+    const { title: printed, from } = titleFrom(s), title = recase(printed);
     if (ai) return { title: ai.title, line: ai.line, short: ai.short, more: moreFor(s, ai.line, from), by: 'ai' };
     const line = lineFor(s, title, from);
     return { title, line, short: shortFor(title), more: moreFor(s, line, from), by: 'papers' };
   }
-  return { write, say, status: () => ({ on: !!key, askedToday: state.used, lastError: state.lastError }) };
+  return { write, say, learn: items => { recase = caseFrom(items); }, status: () => ({ on: !!key, askedToday: state.used, lastError: state.lastError }) };
 }
 
-module.exports = { createWriter, holdsUp, lineFor, titleFor, shortFor, sentences, tidy };
+module.exports = { createWriter, caseFrom, holdsUp, lineFor, titleFor, shortFor, sentences, tidy };
