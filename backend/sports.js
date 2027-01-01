@@ -20,6 +20,7 @@ const webpush = require('web-push');
 const detail = require('./sportsDetail');
 const { createDiscovery } = require('./discover');
 const { createTeams } = require('./teams.js');
+const { createCricketSeries, footballSeries } = require('./series.js');
 const { createDiag } = require('./diag');
 
 /* What is going wrong, as the app itself sees it. Module-scoped because the
@@ -446,6 +447,12 @@ function mirrorUrl(leagueId, base = ESPN_MIRROR) {
  * most days, and treating a quiet Tuesday as a failure would cry wolf every
  * week until nobody believed it.
  */
+/** A competition's badge, and the one drawn for a dark page where there is one. */
+function logosOf(league) {
+  const all = ((league || {}).logos || []).filter(l => l && l.href);
+  const dark = all.find(l => (l.rel || []).includes('dark'));
+  return all.length ? { logo: all[0].href, dark: (dark || all[0]).href } : null;
+}
 function readScoreboard(leagueId, body) {
   if (!body || !Array.isArray(body.events)) return { ok: false, why: 'no events array' };
   const raw = body.events;
@@ -454,7 +461,8 @@ function readScoreboard(leagueId, body) {
   if (named.length && !events.length) {
     return { ok: false, why: `${named.length} matches, none parsed` };
   }
-  return { ok: true, events, label: ((body.leagues || [])[0] || {}).name };
+  return { ok: true, events, label: ((body.leagues || [])[0] || {}).name,
+    logo: logosOf((body.leagues || [])[0]) };
 }
 
 /* The two bases are arguments so a test can stand a fake ESPN in front of
@@ -497,7 +505,9 @@ async function fetchLeague(leagueId, apiBase = ESPN, mirrorBase = ESPN_MIRROR) {
   throw new Error(trouble.join('; '));
 }
 
+const leagueLogos = new Map();
 function finish(leagueId, got) {
+  if (got.logo) leagueLogos.set(leagueId, got.logo);
   // A scoreboard names itself. Without this, a discovered series shows as its
   // raw id ("cricket/21320") until some other call happens to sweep discovery.
   if (got.label && !LEAGUE_BY_ID.has(leagueId)) rememberLabel(leagueId, got.label);
@@ -1050,6 +1060,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     known: (sport, id) => ((store.sportsDirectory || {})[sport] || {})[id],
     learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
   });
+  const cricketSeries = createCricketSeries({ keepFew });
   const teamKey = s => {
     const m = /^(football|cricket):(\d{1,10})$/.exec(s);
     return m && [m[1], m[2]];
@@ -2063,18 +2074,31 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         if (name !== id) names[id] = name;
       }
 
+      // When each competition is next on, from everything and not from the
+      // forty matches that fit on the board: the list of what you follow says
+      // it beside each one.
+      const comps = {};
+      for (const id of prefs.leagues || []) comps[id] = { ...leagueLogos.get(id) };
+      for (const ev of mine) {
+        const c = comps[ev.league];
+        if (!c) continue;
+        if (ev.state === 'in') c.live = (c.live || 0) + 1;
+        else if (ev.state === 'pre' && ev.date && !(c.at <= ev.date)) c.at = ev.date;
+      }
+
       // Same question as /sports/prefs answers: can this phone be reached?
       // The choices in the record are still used above either way.
-      return { mine, names, knowsYou: userId ? !!(rec && rec.subscription) : undefined,
+      return { mine, names, comps, knowsYou: userId ? !!(rec && rec.subscription) : undefined,
         stale: [...ids].some(id => staleBoards.has(id)) };
     }
 
     app.get('/sports/my-board', async (req, res) => {
-      const { mine, names, knowsYou, stale } =
+      const { mine, names, comps, knowsYou, stale } =
         await buildBoard(String(req.query.userId || ''), req.query.prefs);
       res.json({
         events: mine.slice(0, 40).map(ev => ({ ...ev, line: scoreline(ev) })),
         leagueNames: names,
+        comps,
         at: new Date().toISOString(),
         knowsYou,
         // Enough for the phone to tell a quiet afternoon from a broken server.
@@ -2176,6 +2200,13 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       return items;
     }
 
+    /* A cricket series: who leads it, and every match of it. Asked for apart
+       from the match, which should not wait for a week of other days. */
+    app.get('/sports/cricket-series', async (req, res) => {
+      try { res.json({ series: await cricketSeries(String(req.query.league || ''), String(req.query.id || '')) }); }
+      catch { res.status(502).json({ error: 'the series could not be fetched' }); }
+    });
+
     // Football gets the key-event timeline, cricket the most recent balls.
     app.get('/sports/match', async (req, res) => {
       const league = String(req.query.league || '');
@@ -2207,6 +2238,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
 
         if (ev.sport === 'football' && summary) {
           try { out.lineups = detail.footballLineups(summary); } catch { out.lineups = null; }
+          try { out.series = footballSeries(summary, ev); } catch { out.series = null; }
           try { out.form = detail.footballForm(summary); } catch { out.form = null; }
           try { out.stats = ev.state === 'pre' ? null : detail.footballTeamStats(summary); } catch { out.stats = null; }
         }
@@ -2231,6 +2263,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                 clock: k.clock,
                 teamId: k.teamId,
                 players: k.players,
+                // "Goal! Arsenal 2, Chelsea 1." -- what each goal made it.
+                score: (/^Goal!.*? (\d+), .*? (\d+)\./.exec(k.text) || /^Own Goal.*? (\d+), .*? (\d+)\./i.exec(k.text) || []).slice(1).join('–'),
               }))
               .filter(k => k.kind)
               .reverse();

@@ -539,6 +539,22 @@ const teamBits = t => ({
 
 /* ---------------------------------------------------------- lineups ----- */
 
+/** What one player did: goals, cards, and when they came on or went off. */
+function deeds(p) {
+  const out = {}, plays = p.plays || [];
+  const count = f => plays.filter(f).length;
+  const goals = count(x => x.scoringPlay && !x.ownGoal), own = count(x => x.ownGoal);
+  if (goals) out.goals = goals;
+  if (own) out.own = own;
+  if (count(x => x.yellowCard)) out.yellow = true;
+  if (count(x => x.redCard)) out.red = true;
+  const swap = plays.find(x => x.substitution);
+  if (swap && (p.subbedIn || p.subbedOut)) out.at = ((swap.clock || {}).displayValue || '').trim();
+  const other = ((p.subbedInFor || {}).athlete || {}).displayName;
+  if (p.subbedIn && other) out.for = other;
+  return out;
+}
+
 function footballLineups(summary) {
   const sides = ((summary || {}).rosters || []).map(r => {
     const players = (r.roster || []).map(p => ({
@@ -551,6 +567,7 @@ function footballLineups(summary) {
       starter: !!p.starter,
       on: !!p.subbedIn,
       off: !!p.subbedOut,
+      ...deeds(p),
     }));
     return {
       ...teamBits(r.team),
@@ -649,6 +666,46 @@ function oversToDecimal(o) {
   const [whole, balls] = String(o === undefined || o === null ? '' : o).split('.');
   if (whole === '' || whole === undefined) return 0;
   return Number(whole || 0) + Number(balls || 0) / 6;
+}
+
+/**
+ * "c Shanaka b Ratnayake", out of "Abhishek Sharma c Shanaka b Ratnayake 6
+ * (16m 4b 0x4 1x6) SR: 150". The feed's own word for it is only "caught".
+ * Lower case throughout, so a player called C. B. Fry is not read as one.
+ */
+function howOut(d) {
+  const m = /\s((?:c|st|b|lbw|run out|hit wicket|retired|handled|obstruct)\b.*?)\s+\d+\s*\(/.exec(String((d || {}).text || ''));
+  // The dagger marks the wicketkeeper, and arrives spelt out.
+  return (m && m[1].replace(/&dagger;|†/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()) || (d || {}).type || 'out';
+}
+
+/** Who won it: the player of the match, the most runs and the best bowling. */
+function bestOf(summary, innings) {
+  const status = ((((summary || {}).header || {}).competitions || [])[0] || {}).status || {};
+  const pick = (status.featuredAthletes || []).find(f => f.name === 'playerOfTheMatch');
+  const did = new Map();
+  const who = (r, side) => did.get(r.id || r.name) || did.set(r.id || r.name, { id: r.id, name: r.name, side, bat: [], bowl: [] }).get(r.id || r.name);
+  const sides = [...new Set(innings.map(i => i.id))];
+  for (const i of innings) {
+    const other = sides.find(x => x !== i.id) || '';
+    for (const r of (i.batting || {}).rows || []) if (Number(r.balls) || Number(r.runs)) who(r, i.id).bat.push(r);
+    for (const r of (i.bowling || {}).rows || []) who(r, other).bowl.push(r);
+  }
+  const said = p => [p.bat.map(r => r.runs + (r.notOut ? '*' : '') + ' (' + r.balls + ')').join(' & '),
+    p.bowl.filter(r => Number(r.wickets)).map(r => r.wickets + '/' + r.conceded).join(' & ')].filter(Boolean).join(' · ');
+  const all = [...did.values()], best = [];
+  const add = (label, p) => {
+    if (!p || !said(p)) return;
+    const had = best.find(b => b.id === p.id && b.name === p.name);
+    if (!had) best.push({ label, id: p.id, name: p.name, team: p.side, said: said(p) });
+  };
+  if (pick) add('Player of the match', all.find(p => p.id === String(pick.playerId)));
+  const top = (list, score) => list.slice().sort((a, b) => score(b) - score(a))[0];
+  const runs = p => Math.max(0, ...p.bat.map(r => Number(r.runs)));
+  const wkts = p => Math.max(0, ...p.bowl.map(r => Number(r.wickets) * 1000 - Number(r.conceded)));
+  add('Most runs', top(all, runs));
+  add('Best bowling', top(all.filter(p => p.bowl.some(r => Number(r.wickets))), wkts));
+  return best;
 }
 
 function cricketScorecard(summary, { live = false, balls = null } = {}) {
@@ -781,7 +838,7 @@ function cricketScorecard(summary, { live = false, balls = null } = {}) {
   // an empty 0/0 panel.
   const real = innings.filter(i => i.runs > 0 || i.wickets > 0 || oversToDecimal(i.overs) > 0
     || (i.batting && i.batting.rows.length));
-  return real.length ? { allotted, innings: real } : null;
+  return real.length ? { allotted, innings: real, best: live ? [] : bestOf(summary, real) } : null;
 }
 
 /* --------------------------------------------------------- standings ---- */
@@ -886,7 +943,7 @@ function cardFromBalls(items) {
     if (d.dismissal === true) {
       const a = (d.batsman || {}).athlete;
       const row = a && a.id && s.bat.get(String(a.id));
-      if (row) row.out = d.type || d.text || 'out';
+      if (row) row.out = howOut(d);
     }
 
     const bw = b.bowler && b.bowler.athlete;
@@ -994,6 +1051,7 @@ function crestByName(ev, name) {
 }
 
 module.exports = {
+  howOut, bestOf,
   footballKeyEvents, keyEventsFrom, footballCommentary, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket,
   matchSummary, footballLineups, footballTeamStats, footballForm, cricketScorecard, standings,

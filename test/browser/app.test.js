@@ -1057,24 +1057,24 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await seed(page, { leagues: ['soccer/eng.1'] }, null);
     await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
     await page.click('.tabbar button[data-view="follow"]');
-    await page.waitForSelector('#myComps .chip');
+    await page.waitForSelector('#myComps .frw');
 
     // The cross is what a finger on the cross actually reaches.
     const lands = await page.evaluate(() => {
-      const x = document.querySelector('#myComps .chip-x').getBoundingClientRect();
+      const x = document.querySelector('#myComps .frw-x').getBoundingClientRect();
       const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
       return hit.className;
     });
-    assert.match(lands, /chip-x/, 'the cross is what gets tapped, got ' + lands);
+    assert.match(lands, /frw-x/, 'the cross is what gets tapped, got ' + lands);
 
     // The other half opens the picker and leaves the list alone.
-    await page.click('#myComps .chip-b');
+    await page.click('#myComps .frw-b');
     await page.waitForTimeout(150);
     assert.equal(await page.locator('.cfilter').count(), 1, 'the label half opens the picker');
     assert.deepEqual(await page.evaluate(() => prefs.leagues), ['soccer/eng.1']);
 
     // The cross removes it, picker and all.
-    await page.click('#myComps .chip-x');
+    await page.click('#myComps .frw-x');
     await page.waitForTimeout(200);
     assert.deepEqual(await page.evaluate(() => prefs.leagues), [], 'the cross removes it');
     assert.equal(await page.locator('.cfilter').count(), 0, 'and takes the picker with it');
@@ -1100,10 +1100,10 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       await seed(page, held, null);
       await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
       await page.click('.tabbar button[data-view="follow"]');
-      await page.waitForSelector('#myTeams .chip');
+      await page.waitForSelector('#myTeams .frw');
 
-      await page.click('#myTeams .chip-x');
-      await page.click('#myComps .chip-x');
+      await page.click('#myTeams .frw-x');
+      await page.click('#myComps .frw-x');
       await page.waitForFunction(() => false, null, { timeout: 1400 }).catch(() => {});
       assert.ok(posted > 0, 'the phone told the server');
       assert.deepEqual(held.follow.football, [], 'the team is gone from the record');
@@ -1149,9 +1149,9 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       // install does.
       await page.goto(local.base + '/sports.html', { waitUntil: 'load' });
       await page.click('.tabbar button[data-view="follow"]');
-      await page.waitForSelector('#myTeams .chip');
+      await page.waitForSelector('#myTeams .frw');
 
-      await page.click('#myTeams .chip-x');
+      await page.click('#myTeams .frw-x');
       await page.waitForFunction(() => false, null, { timeout: 1200 }).catch(() => {});
       assert.deepEqual(held.follow.football, ['359'], 'the server never heard');
       assert.equal(await page.evaluate(() => unsent.get()), true,
@@ -1817,6 +1817,132 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     }
   });
 
+  test('a saved penalty is not drawn as a substitution, and a goal says what it made the score', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const k = (kind, typeText, players, more) => ({ kind, typeText, players, clock: "25'", teamId: '359', ...more });
+    await openSheet(page, match(), { timeline: [k('goal', 'Goal', ['Saka'], { score: '1–0' }), k('other', 'Penalty - Saved', ['Rice']),
+      k('sub', 'Substitution', ['Nwaneri', 'Saka']), k('yellow', 'Yellow Card', ['Gabriel'])] });
+    const rows = await page.$$eval('.tlr', rs => rs.map(r => ({ text: r.innerText.replace(/\s+/g, ' '),
+      icon: r.querySelector('.tli').innerHTML, tall: r.getBoundingClientRect().height })));
+    assert.match(rows[0].text, /Saka.*1–0/);
+    assert.match(rows[1].text, /Penalty saved/);
+    assert.notEqual(rows[1].icon, rows[2].icon, 'not the arrows of a change of player');
+    assert.ok(rows[2].tall < rows[0].tall * .75 && rows[3].tall < rows[0].tall * .75, 'changes and bookings are quieter than a goal');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('line-ups say who scored, who was booked, and who came on for whom', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const man = (n, more) => ({ id: String(n), name: 'Player ' + n, short: 'P' + n, jersey: String(n), pos: '', ...more });
+    const side = (homeAway, name) => ({ id: homeAway, name, abbr: name.slice(0, 3), homeAway, formation: '4-4-2',
+      starters: [man(1), man(2, { goals: 2, yellow: true, off: true })],
+      bench: [man(12), man(13, { on: true, at: "90'+2'", for: 'Player 3' }), man(14, { on: true, at: "66'", for: 'Player 2' }), man(15)] });
+    await openSheet(page, match(), { timeline: [], stats: null, lineups: [side('home', 'Arsenal'), side('away', 'Chelsea')] });
+    await page.click('#sheetSeg [data-k="lineups"], #sheetSeg button:has-text("Line-ups")');
+    await page.waitForSelector('.pitch');
+    assert.equal(await page.locator('.phalf.home .did').getAttribute('aria-label'), '2 goals, booked');
+    const bench = page.locator('.bench').first();
+    assert.deepEqual(await bench.locator('.bp').evaluateAll(bs => bs.map(b => b.innerText.replace(/\s+/g, ' ').trim())),
+      ["14 Player 14 for Player 2 66'", "13 Player 13 for Player 3 90'+2'"]);
+    assert.equal(await bench.locator('.unused').innerText(), 'Not used: Player 12, Player 15');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('more fouls is not winning at fouls', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const row = (name, label) => ({ name, label, unit: '', home: '16', away: '4', homeNum: 16, awayNum: 4 });
+    await openSheet(page, match(), { timeline: [], stats: { home: { abbr: 'ARS' }, away: { abbr: 'CHE' },
+      rows: [row('totalShots', 'Shots'), row('foulsCommitted', 'Fouls')] } });
+    await page.click('#sheetSeg button:has-text("Stats")');
+    await page.waitForSelector('.strow');
+    assert.deepEqual(await page.$$eval('.strow', rs => rs.map(r => r.querySelectorAll('.up').length)), [1, 0]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a finished cricket match opens on who won it, and the result stays in the header', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const ev = { id: 'c9', league: 'cricket/8048', leagueLabel: 'IPL', sport: 'cricket', state: 'post', detail: 'Final', summary: 'India won by 17 runs',
+      name: 'IND v SL', fixture: 'India v Sri Lanka', date: new Date().toISOString(),
+      teams: [{ id: '6', name: 'India', abbr: 'IND', score: '259/6' }, { id: '8', name: 'Sri Lanka', abbr: 'SL', score: '242' }] };
+    await openSheet(page, ev, { card: { allotted: 20, innings: [{ innings: 1, id: '6', name: 'India', runs: 259, wickets: 6, batting: { rows: [
+      { name: 'Abhishek Sharma', out: 'c Shanaka b Ratnayake', runs: '6', balls: '4', fours: '0', sixes: '1', sr: '150' }] } }],
+      best: [{ label: 'Player of the match', id: '1', name: 'Vaibhav Sooryavanshi', team: '6', said: '66 (25)' }] }, balls: [] });
+    await page.waitForSelector('.best');
+    assert.match((await page.locator('.best.pom').innerText()).replace(/\s+/g, ' '), /Player of the match Vaibhav Sooryavanshi 66 \(25\)/i);
+    assert.equal(await page.locator('.scz .bo').innerText(), 'c Shanaka b Ratnayake');
+    assert.equal(await page.locator('#sheetHero .hstate').innerText(), 'India won by 17 runs');
+    assert.equal(await page.locator('#sheetHero .hsay').count(), 0, 'said once');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a cricket series says who leads, in the header and above its matches, and each opens', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await seed(page, {});
+    const sides = (a, b) => [{ id: '6', name: 'India', abbr: 'IND', score: a }, { id: '8', name: 'Sri Lanka', abbr: 'SL', score: b }];
+    const m = (id, day, state, a, b) => ({ id, league: 'cricket/9', leagueLabel: 'Tour', sport: 'cricket', state, title: day + ' T20I', detail: '',
+      summary: state === 'post' ? 'India won by ' + id + ' runs' : '', name: 'IND v SL', date: new Date(Date.now() - (30 - id) * 86400000).toISOString(), teams: sides(a, b) });
+    const first = m('11', '1st', 'post', '169/5', '150'), second = m('12', '2nd', 'post', '191/8', '161/7'), third = m('30', '3rd', 'in', '40/1', '');
+    await page.route('**/sports/cricket-series*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ series: {
+      title: 'T20I series', lead: 'India lead the 3-match series 2–0', matches: [first, second, third], others: [{ kind: 'ODI', lead: 'Sri Lanka won the 3-match series 2–1' }] } }) }));
+    await openSheet(page, third, { card: null, balls: [] });
+    assert.equal(await page.locator('.hlead').innerText(), 'India lead the 3\u2011match series 2–0');
+    await page.click('.hlead');
+    assert.equal(await page.locator('.serlead').innerText(), 'India lead the 3\u2011match series 2–0');
+    const rows = await page.$$eval('.ser .trow', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ')));
+    assert.equal(rows.length, 3);
+    assert.match(rows[0], /India won by 11 runs 1st T20I IND 169\/5 SL 150/);
+    assert.match(rows[2], /Live now 3rd T20I · This match/);
+    assert.match(await page.locator('.serother').innerText(), /ODI Sri Lanka won/);
+    await page.locator('.ser .trow').first().click();
+    await page.waitForFunction(() => openEvent.id === '11');
+    // With scores hidden, the score of a series is a score as well.
+    await page.evaluate(() => { prefs.hideScores = true; revealed.clear(); revealed.add('30'); });
+    await page.click('#sheetBack');
+    await page.waitForFunction(() => openEvent.id === '30');
+    await page.click('#sheetSeg button:has-text("Series")');
+    assert.equal(await page.locator('.hlead, .serlead').count(), 0);
+    assert.match((await page.locator('.ser .trow').first().innerText()), /Score hidden/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a match that is in no series has no Series tab', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await seed(page, {});
+    await page.route('**/sports/cricket-series*', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"series":null}' }));
+    await openSheet(page, { id: 'c1', league: 'cricket/8048', sport: 'cricket', state: 'in', title: '9th Match', name: 'A v B', date: new Date().toISOString(),
+      teams: [{ id: '1', name: 'A', abbr: 'A', score: '9/1' }, { id: '2', name: 'B', abbr: 'B', score: '' }] }, { card: null, balls: [] });
+    assert.equal(await page.locator('#sheetSeg button:has-text("Series")').count(), 0);
+    assert.equal(await page.locator('.hlead').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a second leg says the aggregate in the header, and the earlier meetings have their scores', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    const met = (id, h, a) => ({ id, league: 'soccer/eng.1', sport: 'football', state: 'post', detail: 'FT', date: '2024-05-08T19:00Z',
+      teams: [{ id: '363', name: 'Chelsea', home: true, score: h }, { id: '359', name: 'Arsenal', score: a }] });
+    await openSheet(page, match(), { timeline: [], stats: null, form: null, series: {
+      tie: { title: 'Semifinals', lead: 'Arsenal lead 3–1 on aggregate', matches: [met('a', '1', '2')] },
+      meetings: { title: 'Last 2 meetings', lead: '1 win each', matches: [met('b', '0', '4'), met('c', '2', '0')] } } });
+    assert.equal(await page.locator('.hlead').innerText(), 'Arsenal lead 3–1 on aggregate');
+    await page.click('.hlead');
+    const text = await page.$$eval('.ser', ps => ps.map(p => p.innerText.replace(/\s+/g, ' ')));
+    assert.match(text[0], /Semifinals Arsenal lead 3–1 on aggregate .*Chelsea v Arsenal .*1–2 .*This match/);
+    assert.match(text[1], /Last 2 meetings 1 win each .*2024.*0–4.*2–0/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('two substitutions in a minute are two substitutions', async () => {
     // Matched on the clock alone, both were drawn as the second of them; and
     // "Lacey, Rashford / Substitution" did not say who had come on.
@@ -1832,7 +1958,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       // ESPN files this under the side that fouled him.
       { kind: null, clock: "80'", text: 'Rice (Arsenal) wins a free kick.', teamName: 'Chelsea', players: [] }] });
     const names = () => page.$$eval('.tlr:not(.said) .tlt', ns => ns.map(n => n.innerText.replace(/\s+/g, ' ')));
-    const want = ['Nwaneri On for Saka', 'Trossard On for Martinelli'];
+    const want = ['Nwaneri for Saka', 'Trossard for Martinelli'];
     assert.deepEqual(await names(), want);
     await page.click('.pick[data-pick="all"]');
     assert.deepEqual(await names(), want, 'in the full commentary too');
@@ -2209,14 +2335,14 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     const { ctx, page, errors } = await openFollow({
       leagues: ['soccer/eng.1', 'soccer/esp.1', 'cricket/8044'], teams: { 'soccer/eng.1': ['359'] },
       teamMode: { 'soccer/eng.1': 'only' }, follow: { football: ['359', '360'], cricket: [] } });
-    await page.locator('#myComps .chip-x').first().click();
+    await page.locator('#myComps .frw-x').first().click();
     assert.deepEqual((await stored(page)).leagues, ['soccer/esp.1', 'cricket/8044']);
     await page.click('.toast button');
     let p = await stored(page);
     assert.deepEqual(p.leagues, ['soccer/eng.1', 'soccer/esp.1', 'cricket/8044']);
     assert.deepEqual([p.teams['soccer/eng.1'], p.teamMode['soccer/eng.1']], [['359'], 'only']);
     await page.waitForTimeout(600);
-    await page.locator('#myTeams .chip-x').first().click();
+    await page.locator('#myTeams .frw-x').first().click();
     assert.deepEqual((await stored(page)).follow.football, ['360']);
     await page.click('.toast button');
     assert.deepEqual((await stored(page)).follow.football, ['359', '360']);
@@ -2229,11 +2355,45 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
       { leagues: ['soccer/eng.1', 'soccer/esp.1', 'soccer/ita.1', 'soccer/ger.1', 'soccer/fra.1', 'cricket/8044'] },
       { '/sports/teams': { teams: [{ id: '359', name: 'Arsenal' }] } });
     assert.deepEqual(await page.$$eval('#myComps > h3', hs => hs.map(h => h.textContent)), ['Football', 'Cricket']);
-    await page.locator('#myComps .chip-b').first().click();
+    await page.locator('#myComps .frw-b').first().click();
     await page.waitForSelector('.tp');
     const gap = await page.evaluate(() => document.querySelector('.cfilter').getBoundingClientRect().top -
-      document.querySelector('.chip.open').getBoundingClientRect().bottom);
+      document.querySelector('.frw.open').getBoundingClientRect().bottom);
     assert.ok(gap >= 0 && gap < 30, 'right under the chip that was tapped, got ' + gap);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the tournaments you follow say when they are next on, soonest first, and the idle ones wait behind one line', async () => {
+    const day = n => new Date(Date.now() + n * 86400000).toISOString();
+    const ids = ['soccer/eng.1', 'soccer/esp.1', 'soccer/ita.1', 'soccer/ger.1', 'soccer/fra.1', 'cricket/8048'];
+    const { ctx, page, errors } = await openFollow({ leagues: ids }, {
+      '/sports/my-board': () => ({ at: day(0), events: [], comps: { [ids[0]]: { at: day(3) }, [ids[1]]: { at: day(1) },
+        [ids[2]]: { live: 2 }, [ids[3]]: {}, [ids[4]]: {}, [ids[5]]: {} } }) });
+    await page.waitForSelector('#myComps .fold');
+    const rows = await page.$$eval('#myComps > .frows .frw-t', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ')));
+    assert.equal(rows.length, 3);
+    assert.match(rows[0], /2 live now/);
+    assert.match(rows[1], /Tomorrow/);
+    assert.match(await page.locator('#myComps .fold summary').innerText(), /^3 with nothing coming up/);
+    // Folded is not stuck: one of them can still be let go of.
+    await page.click('#myComps .fold summary');
+    await page.locator('#myComps .fold .frw-x').first().click();
+    assert.equal((await stored(page)).leagues.length, 5);
+    assert.ok(await page.locator('#myComps .frw').count() === 5);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a tournament’s badge changes with the theme while the page is open', async () => {
+    const pic = id => 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" id="' + id + '" width="9" height="9"/>';
+    const { ctx, page, errors } = await openFollow({ leagues: ['soccer/eng.1'] }, {
+      '/sports/my-board': () => ({ at: new Date().toISOString(), events: [], comps: { 'soccer/eng.1': { logo: pic('day'), dark: pic('night') } } }) });
+    await page.waitForSelector('#myComps img');
+    for (const [theme, want] of [['dark', /night/], ['light', /day/], ['dark', /night/]]) {
+      await page.evaluate(t => applyTheme(t), theme);
+      assert.match(await page.getAttribute('#myComps img', 'src'), want, theme);
+    }
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -2273,7 +2433,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(await page.$$eval('.res small', s => s.map(x => x.textContent)), ['Cricket', 'Football', 'Football · Women']);
     assert.equal(await page.locator('.res .plus').first().innerText(), '＋', 'football’s number 6 is somebody else');
     await page.locator('.res').first().click();
-    const names = await page.$$eval('#myTeams .chip', cs => cs.map(c => c.textContent.replace('✕', '').trim()));
+    const names = await page.$$eval('#myTeams .frw-t b', cs => cs.map(c => c.textContent));
     assert.deepEqual(names, ['India', '6'], 'and does not take India’s name');
     assert.deepEqual(errors, []);
     await ctx.close();

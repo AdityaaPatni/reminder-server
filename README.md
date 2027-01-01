@@ -587,6 +587,7 @@ GET  /sports/search-teams?sport=&q=      team directory search (any competition)
 GET  /sports/series?sport=               competitions with matches in the next 2 weeks
 GET  /sports/my-board?userId=&prefs=     every match the subscriber follows
 GET  /sports/my-teams?ids=football:359,…   each team with its last match and its next: the badges
+GET  /sports/cricket-series?league=&id=      who leads the series, and every match of it (backend/series.js)
 GET  /sports/team?id=football:359          one team, its last six and next eight (backend/teams.js)
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)

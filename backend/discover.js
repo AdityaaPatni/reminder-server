@@ -82,6 +82,8 @@ function parseHeader(json, sport) {
         summary: ev.summary || '',
         // "Result" is what the line above says of every finished match.
         outcome: (ev.fullStatus || {}).summary || '',
+        // "India led the 3-match series 1-0", as it stood after this match.
+        note: ((ev.notes || []).find(n => n && n.type === 'seriesnote') || {}).text || '',
         teams,
       };
       }).filter(ev => ev.teams.length >= 2);

@@ -418,7 +418,7 @@ button.card-h:active .lg{opacity:.55}
 .ltile.flash{animation:flash-tile 1.3s ease-out}
 
 .panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:var(--pad);margin-bottom:var(--gap)}
-#myTeams > .chips:first-child,#myComps > .chips:first-child{margin-top:12px}
+#myTeams > .frows:first-child,#myComps > .frows:first-child{margin-top:4px}
 #myComps > h3:first-child{margin-top:12px}
 .panel h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;margin-bottom:4px}
 .panel .sub{font-size:calc(13px * var(--ts));color:var(--label-2);line-height:1.45;margin-bottom:var(--gap)}
@@ -468,32 +468,24 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .chip{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;font-size:calc(14px * var(--ts));font-weight:500;border-radius:999px;background:var(--fill);color:var(--label);transition:background .15s}
 .chip{position:relative}
 .chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
-/* A chip with two jobs is a container, not a button: the reach above is what
-   swallowed the cross, because a pseudo-element is hit-tested as its own
-   element and every tap came back as the chip. Each half owns its reach. */
-.chip.two{padding:0;gap:0}
-.chip.two::after{display:none}
-.chip.two > button{position:relative;display:inline-flex;align-items:center;gap:8px;
-  color:inherit;font:inherit;font-weight:500}
-.chip.two > button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
-.chip.two > button:active{opacity:.55}
-.chip-b{min-width:44px;padding:8px 4px 8px 12px;border-radius:999px 0 0 999px}
-.chip-x{padding:8px 12px 8px 6px;border-radius:0 999px 999px 0;opacity:.75;
-  font-size:calc(14px * var(--ts));line-height:1}
-/* The cross is 30 wide drawn, and 44 is what a thumb needs. The seven
-   pixels it borrows on the right sit in the gap between chips, so it never
-   reaches the next one; the seven on the left come off the label's own
-   reach, where a tap that close to the cross meant the cross anyway. */
-.chip.two > .chip-x::after{left:-7px;right:-7px}
 .chip:active{background:var(--fill-2)}
-.chip.on{background:color-mix(in srgb,var(--accent) 11%,var(--surface));
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent)}
-.chip.on .chip-x,.chip.on .x{color:var(--accent);opacity:1}
-.chip img{width:17px;height:17px;object-fit:contain;border-radius:3px}
-.chip .x{opacity:.75;font-size:calc(14px * var(--ts));line-height:1;margin-left:2px}
 .chip .live-n{font-size:11px;font-weight:700;color:var(--live)}
-.chip .n{font-size:calc(11px * var(--ts));font-weight:700;background:var(--fill);border-radius:999px;padding:2px 6px;line-height:1.3}
-.chip.open{box-shadow:0 0 0 2px var(--accent),0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
+/* What you follow: a line each, when it is next on, and one quiet cross. */
+.frw{display:flex;align-items:center;border-top:1px solid var(--sep)}
+.frw:first-child{border-top:0}
+.frw-b{flex:1 1 auto;min-width:0;min-height:52px;display:flex;align-items:center;gap:12px;padding:8px 0;border-radius:0;text-align:left}
+.frw-b:active{opacity:.6}
+.frw-b > img,.frw-b .logo,.frw-b .logo-ph{width:26px;height:26px;flex:0 0 26px;object-fit:contain}
+.frw-t{flex:1 1 auto;min-width:0}
+.frw-t b{display:block;font-size:calc(15px * var(--ts));font-weight:600;line-height:1.3;overflow-wrap:break-word}
+.frw-t small{display:block;margin-top:2px;font-size:calc(12.5px * var(--ts));line-height:1.3;color:var(--label-2)}
+.frw-t small.live{color:var(--live);font-weight:600}
+.frw-x{flex:0 0 44px;min-height:44px;margin-right:-12px;color:var(--label-3);font-size:calc(14px * var(--ts));line-height:1}
+.frw-x:active{color:var(--crit)}
+.frw.open .frw-t b{color:var(--accent)}
+#myComps .fold{border-top:1px solid var(--sep)}
+#myComps > h3{margin-top:16px}
+#myComps:has(> .fold) + .addc{margin-top:0}
 .cfilter{flex:0 0 100%;margin:4px 0 12px;padding:12px 0;border:solid var(--sep);border-width:1px 0}
 .cfilter .note{margin-bottom:var(--gap)}
 .tpick{display:flex;flex-direction:column}
@@ -673,6 +665,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .sheet.tight .hfold{grid-template-rows:0fr;opacity:0}
 .hstate{display:flex;align-items:center;justify-content:center;gap:6px;font-size:calc(12px * var(--ts));font-weight:600;color:var(--label-2)}
 .hstate.live{color:var(--live)}
+.hstate.won{font-size:calc(15px * var(--ts));line-height:1.35;text-align:center;color:var(--label);padding-top:4px}
 /* Cricket: a line a side, because "252 & 38/1" will not share one. */
 .crow{display:flex;align-items:center;gap:12px;padding:2px 0}
 .crow .logo,.crow .logo-ph{width:40px;height:40px;flex:0 0 40px}
@@ -694,7 +687,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 /* A tab arrives; the twenty-second refresh of the one you are reading does not. */
 .sheet-b.turn > *{animation:turn .26s cubic-bezier(.32,.72,0,1)}
 @keyframes turn{from{opacity:0;transform:translateY(6px)}}
-.centre{text-align:center;font-size:calc(13px * var(--ts));color:var(--label-2);padding:8px 0 4px}
+.centre{text-wrap:balance;text-align:center;font-size:calc(13px * var(--ts));color:var(--label-2);padding:8px 0 4px}
 
 .tl{display:flex;flex-direction:column}
 .tlr{display:grid;grid-template-columns:40px 18px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--sep);font-size:calc(14px * var(--ts))}
@@ -703,6 +696,13 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .tlm{font-size:12px;color:var(--label-3);font-variant-numeric:tabular-nums;font-weight:600;padding-top:2px}
 /* An ordinary minute of football -- a corner, a foul, a shot over the bar --
    in the same feed as the goals, set quieter so the goals still carry. */
+/* A booking or a change of player: one line, so the goals are what is seen. */
+.tlr.small{padding:8px 0}
+.tlr.small .tlt{line-height:1.4}
+.tlr.small .tlt b{font-weight:500}
+.tlr.small .tlt small{display:inline}
+.tlsc{display:flex;align-items:center;gap:8px}
+.tlsc b{font-family:var(--font-s);font-weight:400;font-size:calc(22px * var(--ts));line-height:1.2;white-space:nowrap}
 .tlr.said{padding:8px 0;font-size:calc(12.5px * var(--ts));color:var(--label-2)}
 .tlr.said .tlt{font-weight:400;line-height:1.35}
 .tlr.said .tlm{font-size:11px}
@@ -747,6 +747,19 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .hcrest{position:relative;display:grid;place-items:center;border-radius:12px;flex:0 0 auto}
 .hcrest:active{opacity:.6}
 .crow .hcrest::after{content:"";position:absolute;inset:-8px}
+/* Who leads the series: in the header, and above the matches that made it so. */
+.hlead{position:relative;display:block;margin:0 auto;padding:4px 8px;font-size:calc(13px * var(--ts));font-weight:600;line-height:1.35;color:var(--accent);text-wrap:balance}
+.hlead::after{content:"";position:absolute;inset:-10px 0}
+.hlead:active{opacity:.6}
+.ser h3{margin-bottom:4px}
+.serlead{font-size:calc(17px * var(--ts));font-weight:600;letter-spacing:-.01em;line-height:1.3;text-wrap:balance}
+.serl{margin:8px calc(var(--pad) * -1) calc(var(--pad) * -1);border-top:1px solid var(--sep);border-radius:0 0 16px 16px;overflow:hidden}
+.serl .here{background:var(--fill)}
+.sers{flex:0 0 auto;text-align:right;font-size:min(calc(13px * var(--ts)),4vw);line-height:1.45;color:var(--label-2)}
+.sers span{display:block}
+.sers b{color:var(--label);font-weight:600;font-variant-numeric:tabular-nums}
+.serother{font-size:calc(14px * var(--ts));line-height:1.4;color:var(--label-2)}
+.serother b{color:var(--label);font-weight:600}
 /* A team's own page. */
 .thero{display:flex;align-items:center;gap:12px}
 .thero .logo,.thero .logo-ph{width:52px;height:52px;flex:0 0 52px}
@@ -796,7 +809,8 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .pl{display:flex;flex-direction:column;align-items:center;gap:4px;width:60px;min-width:0}
 .pnum{position:relative;width:27px;height:27px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.28);
   display:grid;place-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-.pnum.off{opacity:.55}
+.pnum.off > b{opacity:.5}
+.pnum > b{font-weight:inherit}
 .mk{font-size:9px;line-height:1;font-style:normal}
 .pnum .mk{position:absolute;right:-3px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:var(--surface);display:grid;place-items:center;box-shadow:0 0 0 1px var(--sep)}
 .mk.in{color:var(--live)}
@@ -807,6 +821,14 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .bp{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--sep);font-size:calc(14px * var(--ts))}
 .bj{width:20px;text-align:center;font-size:11.5px;font-weight:700;color:var(--label-3);font-variant-numeric:tabular-nums}
 .bn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* What a player did, beside the shirt on the pitch or the name on the list. */
+.did{display:flex;align-items:center;gap:2px;flex:0 0 auto;font-size:11px;font-weight:700;font-style:normal;color:var(--label)}
+.pnum .did{position:absolute;left:19px;top:-5px;padding:2px;border-radius:8px;background:var(--surface);box-shadow:0 0 0 1px var(--sep)}
+.did svg{width:11px;height:11px}
+.bp .bn small{color:var(--label-2);font-size:calc(12px * var(--ts))}
+.bp .bn{white-space:normal}
+.bp .bm{margin-left:auto;font-size:calc(12px * var(--ts));color:var(--label-2);font-weight:600}
+.unused{padding:8px 0;border-top:1px solid var(--sep);font-size:calc(12.5px * var(--ts));line-height:1.45;color:var(--label-2)}
 .bpos{margin-left:auto;font-size:11px;color:var(--label-3);letter-spacing:.03em}
 
 /* stat bars */
@@ -857,11 +879,21 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .scz h4 b{margin-left:auto;font-family:var(--font-s);font-weight:400;font-size:calc(28px * var(--ts));line-height:1.2;letter-spacing:.01em}
 .scz .meta{font-size:12.5px;color:var(--label-2);padding-bottom:8px}
 .scz .bn{display:block;font-weight:600}
-.scz .bo{display:block;font-size:11.5px;color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scz .bo{display:block;margin-top:2px;font-size:min(calc(12px * var(--ts)),3.5vw);line-height:1.3;color:var(--label-2)}
+/* Who won it, above the long tables that say how. */
+.best{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--sep)}
+.best:first-child{border-top:0;padding-top:0}
+.best:last-child{padding-bottom:0}
+.best img{width:22px;height:22px;object-fit:contain;flex:0 0 22px}
+.best > span{flex:1 1 auto;min-width:0}
+.best small{display:block;font-size:calc(12px * var(--ts));color:var(--label-2)}
+.best b{display:block;margin-top:2px;font-size:calc(15px * var(--ts));font-weight:600;line-height:1.3}
+.best.pom small{color:var(--accent);font-weight:600}
+.best i{flex:0 1 auto;font-style:normal;font-family:var(--font-s);font-size:min(calc(22px * var(--ts)),5.7vw);line-height:1.2;text-align:right}
 .pship{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-top:1px solid var(--sep);font-size:calc(14px * var(--ts))}
 .pship:first-of-type{border-top:0}
 .pship .pw{flex:0 0 30px;color:var(--label-2);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
-.pship .pp{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pship .pp{flex:1 1 auto;min-width:0;line-height:1.35}
 .pship .pp i{font-style:normal;color:var(--label-2)}
 .pship b{font-variant-numeric:tabular-nums}
 .pship .po{flex:0 0 52px;text-align:right;color:var(--label-2);font-size:calc(12px * var(--ts));font-variant-numeric:tabular-nums}
@@ -1216,6 +1248,7 @@ let events = [], boardAt = null, boardErr = null, loadingBoard = true, offline =
 let boardGot = 0;
 // What the server says about itself: whether it is reaching ESPN, and
 // whether the alerts it sends are arriving anywhere.
+let compInfo = {};                   // 'soccer/eng.1' -> { logo, dark, live, at }
 let trouble = null;
 const lastLine = new Map();
 const lastPulse = new Map();
@@ -1255,6 +1288,8 @@ const ICON = {
   goal: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2.2 3.1 2.26-1.19 3.65h-3.82L8.9 6.46 12 4.2ZM5.3 8.55l3.1 2.3-1.2 3.64-3.03.03A8 8 0 0 1 5.3 8.55Zm1.6 8.2 3.08-.02 1.2 3.66-2.6 1.9a8 8 0 0 1-1.68-5.54Zm8.2 5.54-2.6-1.9 1.2-3.66 3.08.02a8 8 0 0 1-1.68 5.54Zm1.72-7.77-1.2-3.65 3.1-2.3a8 8 0 0 1 1.13 5.98l-3.03-.03Z"/></svg>',
   yellow: '<span style="display:block;width:9px;height:12px;border-radius:2px;background:#e8b400"></span>',
   red: '<span style="display:block;width:9px;height:12px;border-radius:2px;background:#d7342a"></span>',
+  // A penalty that did not go in: the spot, struck through.
+  miss: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.8 8.8 6.4 6.4m0-6.4-6.4 6.4"/></svg>',
   sub: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5 4 9h3v10h2V9h3L8 5Zm8 14 4-4h-3V5h-2v10h-3l4 4Z"/></svg>',
   whistle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 6h9a1 1 0 0 1 0 2h-9a6 6 0 1 1-6 6 1 1 0 1 1 2 0 4 4 0 1 0 4-4Z"/></svg>',
   wicket: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h2v12H7zm4 0h2v12h-2zm4 0h2v12h-2zM5 17h14v2H5z"/></svg>',
@@ -1602,6 +1637,9 @@ function redressCrests() {
     const was = img.getAttribute('src'), now = art(was.replace('/500-dark/', '/500/'));
     if (now !== was) img.setAttribute('src', now);
   });
+  // A tournament's badge has a drawing for each theme too, and the white one
+  // is nothing at all on a white page.
+  if (view === 'follow') renderFollow();
 }
 
 function logoOf(t) {
@@ -2144,6 +2182,10 @@ async function loadBoard(manual) {
     if (subscribed && data.knowsYou === false) repairPush();
     trouble = data.feedOk === false ? 'feed'
       : (data.pushFailing && subscribed) ? 'push' : null;
+    if (data.comps && JSON.stringify(data.comps) !== JSON.stringify(compInfo)) {
+      compInfo = data.comps;
+      if (view === 'follow') renderFollow();
+    }
     const fresh = data.events || [];
     fresh.forEach(e => {
       const wasLine = lastLine.get(e.id);
@@ -2463,6 +2505,7 @@ function maybeShowAway(fresh) {
 let openEvent = null, sheetTimer = null;
 /* ================================= the sheet ============================= */
 const TAB_LABEL = {
+  series: 'Series',
   preview: 'Preview', timeline: 'Timeline', lineups: 'Line-ups', stats: 'Stats',
   table: 'Table', card: 'Scorecard', comm: 'Commentary',
 };
@@ -2475,13 +2518,14 @@ const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
 const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(art(src)) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
 
 function tabsFor(e, d) {
-  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'table'] : ['card', 'comm', 'table'])
+  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'series', 'table'] : ['card', 'comm', 'series', 'table'])
     : e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'lineups', 'stats', 'table'];
   // Once the match has answered, a tab that would only open on an apology is
   // not offered. The first one always is: it is where the apology goes. So is
   // the one being read, or a feed that skips a beat turns the page for you.
   const t = tables[e.league];
   const bare = {
+    series: !seriesOf(e, d),
     lineups: d && !d.error && !(d.lineups || []).length,
     comm: d && !d.error && !(d.balls || []).length,
     table: t && !t.loading && !t.error && !((t.table || {}).groups || []).length,
@@ -3017,6 +3061,7 @@ function openMatch(e, pre, from) {
   land();
   loadTable(e.league);
   if (!pre) loadDetail(e);
+  if (e.sport === 'cricket') loadSeriesOf(e);
   armSheet();
 }
 async function loadDetail(e) {
@@ -3046,6 +3091,7 @@ function drawSheet(e, d) {
   const hero = heroHtml(e);
   if (hero !== heroShown) { $('#sheetHero').innerHTML = hero; heroShown = hero; }
   drawGoals(e, d);
+  drawLead(e, d);
   syncBell(e);
 
   const tabs = tabsFor(e, d);
@@ -3084,6 +3130,7 @@ function renderTab(tab, e, d) {
   if (tab === 'table') return tabTable(e);
   if (tab === 'card') return tabCard(e, d);
   if (tab === 'comm') return tabComm(e, d);
+  if (tab === 'series') return tabSeries(e, d);
   return '';
 }
 
@@ -3091,8 +3138,11 @@ function renderTab(tab, e, d) {
 function heroHtml(e) {
   const [a, b] = orderSides(e);
   const live = e.state === 'in', pre = e.state === 'pre';
-  const state = '<div class="hstate' + (live ? ' live' : '') + '">' + (live ? '<span class="pulse"></span>' : '') +
-    esc(pre ? dayTitle(e.date) : (e.clock || e.detail || '')) + '</div>';
+  // "India won by 17 runs" says it is over, and says it while the tab under
+  // it is being read. "Final" said neither.
+  const done = e.state === 'post' && e.sport === 'cricket' && e.summary;
+  const state = '<div class="hstate' + (live ? ' live' : done ? ' won' : '') + '">' + (live ? '<span class="pulse"></span>' : '') +
+    esc(pre ? dayTitle(e.date) : done || e.clock || e.detail || '') + '</div>';
   let top, say = '';
   if (e.sport === 'cricket' && !pre) {
     // The score alone at full size. The innings before it and the overs go
@@ -3107,7 +3157,7 @@ function heroHtml(e) {
       '<span class="cv">' + (now ? esc(now) : live ? '<i class="yet">Yet to bat</i>' : '') + '</span></div>';
     };
     top = row(a) + row(b) + state;
-    say = e.summary ? '<div class="hsay">' + esc(e.summary) + '</div>' : '';
+    say = e.summary && !done ? '<div class="hsay">' + esc(e.summary) + '</div>' : '';
   } else {
     top = '<div class="bigscore">' + crestButton(e, a) + (pre
       ? '<div class="v at"><span class="ko" style="justify-content:center;font-size:inherit">' + kickoffHtml(e) + '</span></div>'
@@ -3116,7 +3166,7 @@ function heroHtml(e) {
     say = '<div id="heroGoals"></div>';
   }
   const wash = [['--ca', teamTint(a)], ['--cb', teamTint(b)]].filter(x => x[1]).map(x => x.join(':')).join(';');
-  return '<div class="panel hero" style="' + wash + '">' + top + '<div class="hfold"><div>' + say +
+  return '<div class="panel hero" style="' + wash + '">' + top + '<div class="hfold"><div>' + say + '<div id="heroLead"></div>' +
     '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div>' +
     (e.venue ? '<div class="centre" style="padding-top:4px;color:var(--label-3)">' +
       PIN + ' ' + esc(e.venue) + '</div>' : '') + '</div></div></div>';
@@ -3148,6 +3198,84 @@ function drawGoals(e, d) {
   if (host.innerHTML !== html && host.dataset.is !== html) { host.innerHTML = html; host.dataset.is = html; }
 }
 
+/* ----------------------------------------------------------- series ---- */
+/* Who leads, and how. A cricket series is asked for on its own; a football
+   tie and the earlier meetings come with the match. */
+const seriesCame = {};               // 'cricket/24286|1529240' -> { at, series }
+const seriesKey = e => e.league + '|' + e.id;
+const seriesOf = (e, d) => (e.sport === 'cricket' ? (seriesCame[seriesKey(e)] || {}).series : d && d.series) || null;
+async function loadSeriesOf(e) {
+  const had = seriesCame[seriesKey(e)];
+  if (had && Date.now() - had.at < 300000) return;
+  try {
+    const { series } = await api('/sports/cricket-series?league=' + encodeURIComponent(e.league) + '&id=' + encodeURIComponent(e.id));
+    seriesCame[seriesKey(e)] = { at: Date.now(), series };
+    if (series && openEvent && seriesKey(openEvent) === seriesKey(e)) drawSheet(openEvent, openDetail);
+  } catch (_) { /* the match is still the match without it */ }
+}
+/** "3-match" is one word, whatever the width of the line. */
+const whole = t => esc(t).replace(/(\d)-match/, '$1\u2011match');
+/** With scores hidden, the score of a series is a score too. */
+const seriesHid = (e, list) => list.some(m => String(m.id) !== String(e.id) && spoiled(m));
+/** "India lead the 3-match series 2–0", in the header, as the way to the rest. */
+function drawLead(e, d) {
+  const host = $('#heroLead'), s = seriesOf(e, d);
+  if (!host) return;
+  const t = e.sport === 'cricket' ? s : s && s.tie;
+  const say = !t || seriesHid(e, t.matches) ? '' : t.lead;
+  if (host.dataset.is === say) return;
+  host.dataset.is = say;
+  host.innerHTML = say ? '<button class="hlead">' + whole(say) + '</button>' : '';
+  if (say) host.firstChild.onclick = () => {
+    const to = e.sport === 'cricket' ? 'series' : e.state === 'pre' ? 'preview' : 'stats';
+    const b = $$('#sheetSeg button').find(x => x.textContent === TAB_LABEL[to]);
+    if (b) b.click();
+  };
+}
+/** One match of it. The one being read is marked, and is not a way to itself. */
+function seriesRow(e, m) {
+  const here = String(m.id) === String(e.id);
+  // The match on the page is fresher than the list it is in.
+  const x = here ? { ...m, ...e, title: m.title || e.title, teams: e.teams, summary: e.summary || m.summary } : m;
+  const hid = !here && spoiled(x), cricket = e.sport === 'cricket', when = new Date(x.date), [a, b] = orderSides(x);
+  const year = when.getFullYear() === new Date().getFullYear() || cricket ? when.toLocaleDateString(undefined, { weekday: 'short' }) : String(when.getFullYear());
+  const plain = t => String(t.score || '').replace(/\s*\(.*?\)/g, '');
+  const said = cricket
+    ? [hid ? 'Score hidden' : x.state === 'pre' ? 'Starts ' + kickoff(x.date) : x.state === 'in' ? 'Live now' : x.summary || 'No result', x.title.replace(/\s*\(.*?\)/g, '')]
+    : [a.name + ' v ' + b.name, x.leagueLabel || (x.league && compLabel(x.league) !== x.league ? compLabel(x.league) : '')];
+  const scores = hid || x.state === 'pre' ? '' : cricket
+    ? '<span class="sers">' + x.teams.map(t => '<span>' + esc(t.abbr) + ' <b>' + esc(plain(t) || '–') + '</b></span>').join('') + '</span>'
+    : '<span class="tv">' + esc((a.score || 0) + '–' + (b.score || 0)) + '</span>';
+  const tag = here || !x.league ? 'div' : 'button';
+  return '<' + tag + ' class="trow' + (here ? ' here' : '') + '"' + (tag === 'button' ? ' data-series="' + esc(x.id) + '"' : '') + '>' +
+    '<span class="td">' + esc(when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) + '<small>' + esc(year) + '</small></span>' +
+    '<span class="tn"><b>' + esc(said[0]) + '</b><small>' + esc([said[1], here ? 'This match' : ''].filter(Boolean).join(' · ')) + '</small></span>' + scores + '</' + tag + '>';
+}
+function seriesPanel(e, title, lead, list) {
+  return '<div class="panel ser"><h3>' + esc(title) + '</h3>' +
+    (lead && !seriesHid(e, list) ? '<p class="serlead">' + whole(lead) + '</p>' : '') +
+    '<div class="serl">' + list.map(m => seriesRow(e, m)).join('') + '</div></div>';
+}
+function tabSeries(e, d) {
+  const s = seriesOf(e, d);
+  if (!s) return skel();
+  return seriesPanel(e, s.title, s.lead, s.matches) + (s.others.length && !prefs.hideScores ? '<div class="panel"><h3>Also on this tour</h3>' +
+    s.others.map(o => '<p class="serother"><b>' + esc(o.kind) + '</b> ' + esc(o.lead) + '</p>').join('') + '</div>' : '');
+}
+/** A two-legged tie, and then the other times these two have met. */
+function meetingsPanel(e, d) {
+  const s = seriesOf(e, d);
+  if (!s || e.sport === 'cricket') return '';
+  return (s.tie && s.tie.matches.length ? seriesPanel(e, s.tie.title, s.tie.lead, [...s.tie.matches, e]) : '') +
+    (s.meetings ? seriesPanel(e, s.meetings.title, s.meetings.lead, s.meetings.matches) : '');
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-series]');
+  const s = b && openEvent && seriesOf(openEvent, openDetail);
+  const m = s && [...(s.matches || []), ...((s.tie || {}).matches || []), ...((s.meetings || {}).matches || [])].find(x => String(x.id) === b.dataset.series);
+  if (m) openMatch({ ...m, leagueLabel: m.leagueLabel || (compLabel(m.league) !== m.league ? compLabel(m.league) : '') });
+});
+
 /* ---------------------------------------------------------- preview ---- */
 const WDL = { W: 'Won', D: 'Drew', L: 'Lost' };
 /** ESPN writes the winner's goals first, so a 1-0 defeat read like a win. */
@@ -3178,12 +3306,12 @@ function formPanel(d) {
         '<b>' + esc(ownFirst(g)) + '</b><small>' + esc(g.opponentAbbr || '') + '</small></span>').join('') +
       '</span></div>';
   }).join('') +
-    (f.head && f.head.summary ? '<p class="note" style="margin-top:12px">Head to head: ' +
+    (f.head && f.head.summary && !((d.series || {}).meetings) ? '<p class="note" style="margin-top:12px">Head to head: ' +
       esc(f.head.summary.replace(/^series tied/i, 'level').replace(/ series\b/i, '')) + '</p>' : '') + '</div>';
 }
 function tabPreview(e, d) {
   if (!d) return skel();
-  const h = standPanel(e) + formPanel(d);
+  const h = standPanel(e) + meetingsPanel(e, d) + formPanel(d);
   if (h) return h + (e.sport === 'football' && !(d.lineups || []).length
     ? '<p class="note" style="text-align:center">Line-ups come out about an hour before kick-off.</p>' : '');
   if (e.sport === 'cricket') {
@@ -3217,7 +3345,8 @@ function tabTimeline(e, d) {
   }
   const crests = {};
   (e.teams || []).forEach(t => { if (t.id) crests[String(t.id)] = t.logo || ''; });
-  const iconFor = kind => ICON[kind] || ICON.sub;
+  const missed = k => /penalty.*(saved|missed)/i.test(k.typeText || '');
+  const iconFor = k => ICON[k.kind] || (missed(k) ? ICON.miss : ICON.dot);
 
   // Kick-off, half-time and full time are where the match divides, so they are
   // drawn as dividers and not as things a player did.
@@ -3233,16 +3362,20 @@ function tabTimeline(e, d) {
     if (/^(start|break|final)$/.test(k.kind)) return breakRow(k);
     const [who, other] = k.players || [];
     const main = who || k.typeText;
+    const small = /^(sub|yellow)$/.test(k.kind);
     // Two names and the word "Substitution" left you to guess which of them
     // had come on. ESPN sends the arrival first, and the assist second.
-    const sub = k.kind === 'sub' && other ? 'On for ' + other
+    const sub = k.kind === 'sub' && other ? 'for ' + other
       : k.kind === 'goal' && other && !/own goal/i.test(k.typeText) ? k.typeText + ' · Assist ' + other
+      : who && missed(k) ? (/saved/i.test(k.typeText) ? 'Penalty saved' : 'Penalty missed')
+      : k.kind === 'yellow' && who ? 'Yellow card'
       : who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
-    return '<div class="tlr' + (k.kind === 'goal' ? ' goal' : '') + '"><span class="tlm">' + esc(k.clock || '') + '</span>' +
+    return '<div class="tlr' + (k.kind === 'goal' ? ' goal' : small ? ' small' : '') + '"><span class="tlm">' + esc(k.clock || '') + '</span>' +
       '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' +
-      iconFor(k.kind) + '</span>' +
-      '<span class="tlt"><b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
-      (crests[String(k.teamId)] ? crestImg(crests[String(k.teamId)], 'crest') : '<span></span>') + '</div>';
+      iconFor(k) + '</span>' +
+      '<span class="tlt"><b>' + esc(main) + '</b> ' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+      '<span class="tlsc">' + (k.kind === 'goal' && k.score ? '<b>' + esc(k.score) + '</b>' : '') +
+      (crests[String(k.teamId)] ? crestImg(crests[String(k.teamId)], 'crest') : '') + '</span></div>';
   };
 
   // Ninety lines of "wins a free kick" is where a goal goes to be missed. So
@@ -3296,7 +3429,14 @@ function plines(side) {
   return out;
 }
 const shortName = p => p.short || (p.name || '').split(' ').slice(-1)[0] || '';
-const playerPip = p => '<div class="pl"><span class="pnum' + (p.off ? ' off' : '') + '">' + esc(p.jersey || '·') +
+/** Goals and cards, in the same small drawings the timeline uses. */
+const did = p => {
+  const n = (p.goals || 0) + (p.own || 0);
+  const bits = (n ? ICON.goal + (n > 1 ? n : '') : '') + (p.red ? ICON.red : p.yellow ? ICON.yellow : '');
+  const say = [p.goals && p.goals + (p.goals > 1 ? ' goals' : ' goal'), p.own && 'own goal', p.red ? 'sent off' : p.yellow && 'booked'].filter(Boolean).join(', ');
+  return bits ? '<i class="did" role="img" aria-label="' + esc(say) + '">' + bits + '</i>' : '';
+};
+const playerPip = p => '<div class="pl"><span class="pnum' + (p.off ? ' off' : '') + '"><b>' + esc(p.jersey || '·') + '</b>' + did(p) +
   (p.off ? '<span class="mk out">▾</span>' : '') + (p.on ? '<span class="mk in">▴</span>' : '') +
   '</span><span class="pn">' + esc(shortName(p)) + '</span></div>';
 const pitchHalf = (side, cls) => '<div class="phalf ' + cls + '">' +
@@ -3308,11 +3448,14 @@ function fmtRow(side) {
 }
 function benchList(side) {
   if (!(side.bench || []).length) return '';
+  const mins = p => String(p.at || '').split('+').reduce((t, n, i) => t + parseInt(n, 10) / (i ? 100 : 1), 0) || 999;
+  const used = side.bench.filter(p => p.on).sort((a, b) => mins(a) - mins(b)), rest = side.bench.filter(p => !p.on);
   return '<div class="bench"><div class="fmt">' + crestImg(side.logo, 'fcrest') + '<b>' + esc(side.abbr || side.name) + '</b></div>' +
-    side.bench.map(p => '<div class="bp"><span class="bj">' + esc(p.jersey || '') + '</span>' +
-      '<span class="bn">' + esc(p.name) + '</span>' +
-      (p.on ? '<span class="mk in">▴</span>' : '') + (p.off ? '<span class="mk out">▾</span>' : '') +
-      '<span class="bpos">' + esc(p.pos === 'SUB' ? '' : p.pos) + '</span></div>').join('') + '</div>';
+    // Who came on, when and for whom. The ones who sat there are one line.
+    used.map(p => '<div class="bp"><span class="bj">' + esc(p.jersey || '') + '</span>' +
+      '<span class="bn">' + esc(p.name) + (p.for ? ' <small>for ' + esc(p.for) + '</small>' : '') + '</span>' + did(p) +
+      (p.at ? '<span class="bm">' + esc(p.at) + '</span>' : '<span class="mk in">▴</span>') + '</div>').join('') +
+    (rest.length ? '<p class="unused">' + (used.length ? 'Not used: ' : '') + esc(rest.map(p => p.name).join(', ')) + '</p>' : '') + '</div>';
 }
 function tabLineups(e, d) {
   if (!d) return skel();
@@ -3336,7 +3479,7 @@ function tabLineups(e, d) {
 function tabStats(e, d) {
   if (!d) return skel();
   const s = d.stats;
-  if (!s || !(s.rows || []).length) return formPanel(d) || note('No match stats published for this one.');
+  if (!s || !(s.rows || []).length) return meetingsPanel(e, d) + formPanel(d) || note('No match stats published for this one.');
   // Nought each is not a statistic, and the lit bar is whoever has more.
   const rows = s.rows.filter(r => r.homeNum || r.awayNum);
   let h = '<div class="panel">' +
@@ -3344,7 +3487,9 @@ function tabStats(e, d) {
     '<span class="fteam">' + crestImg(s.home.logo, 'fcrest') + esc(s.home.abbr || s.home.name) + '</span>' +
     '<span class="fteam">' + esc(s.away.abbr || s.away.name) + crestImg(s.away.logo, 'fcrest') + '</span></div>' +
     rows.map(r => {
-      const h1 = r.homeNum > r.awayNum, a1 = r.awayNum > r.homeNum;
+      // More fouls is not winning at fouls, so nobody is lit for it.
+      const bad = /foul|offside|card/i.test(r.name || r.label);
+      const h1 = !bad && r.homeNum > r.awayNum, a1 = !bad && r.awayNum > r.homeNum;
       const tot = r.homeNum + r.awayNum;
       const hp = tot ? Math.round(r.homeNum * 100 / tot) : 0;
       return '<div class="strow"><div class="sthead"><b' + (a1 ? ' class="dn"' : '') + '>' + esc(r.home + r.unit) + '</b>' +
@@ -3352,7 +3497,7 @@ function tabStats(e, d) {
         '<div class="stbars"><div class="bl' + (h1 ? ' up' : '') + '"><i style="width:' + (tot ? hp : 0) + '%"></i></div>' +
         '<div class="br' + (a1 ? ' up' : '') + '"><i style="width:' + (tot ? 100 - hp : 0) + '%"></i></div></div></div>';
     }).join('') + '</div>';
-  return h + formPanel(d);
+  return h + meetingsPanel(e, d) + formPanel(d);
 }
 
 /* ------------------------------------------------------------ table ---- */
@@ -3457,7 +3602,11 @@ function tabCard(e, d) {
   const total = i => i.wickets >= 10 ? String(i.runs) : i.runs + '/' + i.wickets;
   const choose = all.length < 2 ? '' : picks('Innings', all.map(i =>
     [i.innings, (i.abbr || i.name || 'Innings ' + i.innings) + ' ' + total(i), i === shown]));
-  return choose + [shown].map(i => {
+  const logo = id => (all.find(i => i.id === id) || (e.teams || []).find(t => String(t.id) === id) || {}).logo || '';
+  const best = (c.best || []).length ? '<div class="panel">' + c.best.map(b =>
+    '<div class="best' + (/^player/i.test(b.label) ? ' pom' : '') + '">' + crestImg(logo(b.team), '') + '<span><small>' + esc(b.label) + '</small><b>' + esc(b.name) + '</b></span>' +
+    '<i>' + esc(b.said).replace(/ (?=[(&\u00b7])/g, '\u00a0') + '</i></div>').join('') + '</div>' : '';
+  return best + choose + [shown].map(i => {
     const bits = [];
     if (i.overs) bits.push(i.overs + (c.allotted ? '/' + c.allotted : '') + ' ov');
     if (i.runRate) bits.push('RR ' + i.runRate.toFixed(2));
@@ -3667,6 +3816,24 @@ function filterPanel(league) {
   return wrap;
 }
 
+let asleepOpen = false;
+/** One thing you follow: its badge and name open it, and the cross lets go. */
+function followRow(badge, name, about, live, go) {
+  const row = el('div', 'frw');
+  const open = el('button', 'frw-b', badge + '<span class="frw-t"><b>' + esc(name) + '</b>' +
+    (about ? '<small' + (live ? ' class="live"' : '') + '>' + esc(about) + '</small>' : '') + '</span>');
+  open.onclick = go;
+  const drop = el('button', 'frw-x', '✕');
+  drop.setAttribute('aria-label', 'Stop following ' + name);
+  row.append(open, drop);
+  return { row, open, drop };
+}
+/** "Today 6 pm", "Tomorrow 1:30 pm", "Sat 6 pm", "12 Jan". */
+function whenLong(d) {
+  const day = dayLabel(d);
+  return /^(Today|Tomorrow)$/.test(day) ? day + ' ' + kickoff(d).replace(':00', '') : whenShort(d);
+}
+
 function renderFollow() {
   // teams
   const host = $('#myTeams');
@@ -3679,18 +3846,17 @@ function renderFollow() {
   host.innerHTML = '';
   if (!all.length) host.appendChild(el('p', 'note', 'No teams yet. Search below.'));
   else {
-    const chips = el('div', 'chips');
+    const chips = el('div', 'frows');
     all.forEach(([sport, id]) => {
-      const meta = metaOf(sport, id);
+      const meta = metaOf(sport, id), face = teamFace(sport + ':' + id);
+      const { live, next } = teamMatches(sport + ':' + id);
       // The name opens the team; only the cross lets go of it.
-      const c = el('div', 'chip two on');
-      const open = el('button', 'chip-b',
-        (meta.logo ? '<img src="' + esc(art(meta.logo)) + '" alt="" onerror="this.remove()">' : '') + esc(meta.name || id));
-      open.setAttribute('aria-label', (meta.name || id) + ', all matches');
-      open.onclick = () => openTeam(sport + ':' + id, meta);
-      const drop = el('button', 'chip-x', '✕');
-      drop.setAttribute('aria-label', 'Stop following ' + (meta.name || id));
-      c.append(open, drop);
+      const on = live[0], then = next[0], us = on || then;
+      const them = us && us.teams.find(t => String(t.id) !== id);
+      const { row: c, drop } = followRow(logoOf({ ...face, ...meta }), meta.name || face.name || id,
+        us ? (on ? 'Live now' : whenLong(then.date)) + (them && them.name ? ' v ' + them.name : '') : '', !!on,
+        () => openTeam(sport + ':' + id, meta));
+      c.firstChild.setAttribute('aria-label', (meta.name || id) + ', all matches');
       drop.onclick = () => {
         const at = (prefs.follow[sport] || []).indexOf(id);
         prefs.follow[sport] = (prefs.follow[sport] || []).filter(x => x !== id);
@@ -3711,10 +3877,16 @@ function renderFollow() {
   comps.innerHTML = '';
   if (!prefs.leagues.length) comps.appendChild(el('p', 'note', 'None. That is fine if you follow teams.'));
   else {
-    // Eighteen of them in one heap had cricket scattered through football. Two
-    // short lists are read; one long one is searched.
-    const heaps = { football: el('div', 'chips'), cricket: el('div', 'chips') };
-    prefs.leagues.forEach(id => {
+    // Two short lists are read; one long one is searched. What is on now comes
+    // first, then what is on soonest, and a competition with nothing in the
+    // diary waits behind one line until it has.
+    const heaps = { football: el('div', 'frows'), cricket: el('div', 'frows') };
+    const asleep = el('div', 'frows');
+    const known = id => compInfo[id] || {};
+    const turn = id => (known(id).live ? '' : known(id).at || '~');
+    const idle = id => compInfo[id] && !known(id).live && !known(id).at;
+    const quiet = prefs.leagues.filter(idle).length > 2;
+    prefs.leagues.slice().sort((x, y) => turn(x).localeCompare(turn(y))).forEach(id => {
       const label = compLabel(id);
       const picked = (prefs.teams[id] || []).length;
       // Two jobs, so two buttons. It used to be one button that worked out
@@ -3723,14 +3895,14 @@ function renderFollow() {
       // 44pt reach laid over the whole chip, every tap reported the chip
       // itself, and removing a tournament silently opened its team picker
       // instead. Each half is now a real button with a real hit area.
-      const c = el('div', 'chip two on' + (compOpen === id ? ' open' : ''));
-      const open = el('button', 'chip-b',
-        esc(label) + (picked ? '<span class="n">' + picked + '</span>' : ''));
+      const i = known(id), logo = isDark() ? i.dark : i.logo;
+      const { row: c, open, drop } = followRow(logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<i class="logo-ph"></i>', label,
+        [i.live ? i.live + ' live now' : i.at ? whenLong(i.at) : compInfo[id] ? 'Nothing coming up yet' : '',
+          picked ? 'alerts for ' + picked + (picked === 1 ? ' team' : ' teams') : ''].filter(Boolean).join(' \u00b7 '), !!i.live,
+        () => { compOpen = compOpen === id ? null : id; renderFollow(); });
+      c.classList.toggle('open', compOpen === id);
       open.setAttribute('aria-label', label + ', choose which matches alert you');
       open.setAttribute('aria-expanded', String(compOpen === id));
-      open.onclick = () => { compOpen = compOpen === id ? null : id; renderFollow(); };
-      const drop = el('button', 'chip-x', '✕');
-      drop.setAttribute('aria-label', 'Stop following ' + label);
       drop.onclick = () => {
         const at = prefs.leagues.indexOf(id), teams = prefs.teams[id], mode = prefs.teamMode[id];
         prefs.leagues = prefs.leagues.filter(x => x !== id);
@@ -3745,8 +3917,7 @@ function renderFollow() {
           followsChanged();
         });
       };
-      c.append(open, drop);
-      heaps[sportOf(id)].appendChild(c);
+      (quiet && idle(id) ? asleep : heaps[sportOf(id)]).appendChild(c);
     });
     const both = heaps.football.childElementCount && heaps.cricket.childElementCount;
     [['football', 'Football'], ['cricket', 'Cricket']].forEach(([k, name]) => {
@@ -3754,7 +3925,16 @@ function renderFollow() {
       if (both) comps.appendChild(el('h3', null, name));
       comps.appendChild(heaps[k]);
     });
-    if (compOpen && prefs.leagues.includes(compOpen)) placeFilter(comps, filterPanel(compOpen));
+    if (asleep.childElementCount) {
+      const f = el('details', 'fold', '<summary><h3>' + asleep.childElementCount + ' with nothing coming up</h3></summary>');
+      f.open = asleepOpen;
+      f.ontoggle = () => { asleepOpen = f.open; };
+      const inside = el('div', 'in');
+      inside.appendChild(asleep);
+      f.appendChild(inside);
+      comps.appendChild(f);
+    }
+    if (compOpen && prefs.leagues.includes(compOpen)) comps.querySelector('.frw.open').after(filterPanel(compOpen));
   }
 
   // Nothing followed yet means this is what you came for, so it starts open.
@@ -3767,17 +3947,6 @@ const sportOf = league => (String(league).startsWith('cricket') ? 'cricket' : 'f
    be two different teams. Names saved before this carried the bare id. */
 const metaOf = (sport, id) => teamNames[sport + ':' + id] || teamNames[id] || {};
 function followsChanged() { savePrefs(); renderFollow(); syncHeaderSub(); loadBoard(); }
-
-/**
- * Opens under the row its tournament is on. It used to go below every chip,
- * so tapping Premier League at the top changed something off the screen.
- */
-function placeFilter(comps, panel) {
-  const chip = comps.querySelector('.chip.open');
-  let last = chip;
-  while (last.nextElementSibling && last.nextElementSibling.offsetTop === chip.offsetTop) last = last.nextElementSibling;
-  last.after(panel);
-}
 
 function drawCatalogue() {
 
