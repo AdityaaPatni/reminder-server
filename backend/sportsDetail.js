@@ -1008,10 +1008,13 @@ function standsOf(balls) {
     }
     const d = b.dismissal || {}, last = b === list[list.length - 1];
     if (d.dismissal !== true && !last) continue;
-    if (d.dismissal === true) fell += 1;
+    // A batter who goes off hurt ends a stand and is no wicket, so the next one
+    // is for the same wicket again. The score is what knows.
+    const down = /\/(\d+)/.exec(battingScore(b)), nth = fell + 1;
+    if (d.dismissal === true) fell = down ? Number(down[1]) : fell + 1;
     // Two at most: a batter who went off hurt would make it three.
     const ids = [...open.who.keys()].slice(0, 2), score = battingScore(b), [a, c] = ids.map(id => ({ name: open.who.get(id), runs: String(has.get(id) - open.base.get(id)) }));
-    out.push({ runs: String(parseRuns(score) - open.runs), overs: '', balls: Math.max(0, at(b) - open.from), out: d.dismissal === true ? ORDINAL(fell) : '', how: '',
+    out.push({ runs: String(parseRuns(score) - open.runs), overs: '', balls: Math.max(0, at(b) - open.from), out: d.dismissal === true ? ORDINAL(nth) : '', how: '',
       a: a || { name: '', runs: '' }, b: c || { name: '', runs: '' }, score, ball: at(b) });
     open = null;
   }

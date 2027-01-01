@@ -66,6 +66,9 @@ test('a stand is counted from the balls, each batter\u2019s share and all', () =
   const short = s => s.map(p => [p.out, p.runs, p.balls, p.a.name, p.a.runs, p.b.name, p.b.runs]);
   assert.deepEqual(short(standsOf(balls)), [['1st', '5', 3, 'Batter 1', '5', 'Batter 2', '0'], ['', '8', 3, 'Batter 3', '6', 'Batter 1', '2']]);
   assert.equal(standsOf(balls.slice(2)), null, 'not from half an innings');
+  // Batter 1 goes off hurt at 5/1: two stands for the second wicket, and then the third.
+  const hurt = [...balls.slice(0, 3), ballAt(0.4, '5/1', who('1', 5), who('3', 0), true), ballAt(0.5, '9/1', who('4', 4), who('3', 0)), ballAt(0.6, '9/2', who('4', 4), who('3', 0), true), ballAt(1.1, '10/2', who('5', 1), who('3', 0))];
+  assert.deepEqual(standsOf(hurt).map(p => [p.out, p.runs]), [['1st', '5'], ['2nd', '0'], ['2nd', '4'], ['', '1']]);
   assert.equal(standsOf([]), null);
 });
 
