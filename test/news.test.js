@@ -210,3 +210,13 @@ test('one new timetable told two ways is one story', () => {
   const B = { topic: 'indore', outlet: 'Bhaskar English', title: 'New train timetable comes into effect across Ratlam division', about: 'Trains from Indore railway station began operating under a revised timetable on Friday. The Railways has changed the timings of 13 trains connected to Indore.', url: 'https://b/1', at: NOW - 2 * H, pos: 0 };
   assert.equal(require('../backend/news/rank').stories([A, B], NOW, new Map()).length, 1);
 });
+
+test('the count for one village is not given as the count for the disaster', async () => {
+  const { createWriter } = require('../backend/news/lines');
+  const story = { id: 'x', latest: NOW, items: [
+    { outlet: 'The Hindu', title: 'Army team finds another avalanche-hit village in Gurez, 13 bodies found', about: 'Army team recovered 13 bodies in the Gurez village on Friday.', at: NOW },
+    { outlet: 'BBC', title: 'More than 40 dead and dozens missing in Kashmir avalanche', about: '', at: NOW - 2 * H }] };
+  const say = async title => { const w = createWriter({ key: 'k', fetcher: async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ stories: [{ n: 1, title, line: 'An army team found the avalanche-hit village in Gurez on Friday.', short: 'Gurez avalanche village found' }] }) } }] })) }); await w.write([story]); return w.say(story).by; };
+  assert.equal(await say('13 dead in Gurez avalanche'), 'papers');
+  assert.equal(await say('More than 40 dead in Kashmir avalanche'), 'ai');
+});
