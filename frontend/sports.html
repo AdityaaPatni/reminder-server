@@ -635,7 +635,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .sheet.snap{transition:none}
 .grip{width:36px;height:5px;border-radius:3px;background:var(--label-3);opacity:.45;margin:8px auto 0;flex:0 0 auto}
 .sheet-h{display:flex;align-items:center;gap:12px;padding:12px var(--gutter) 8px}
-.sheet-h h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-h h2{font-family:var(--font-d);font-size:calc(18px * var(--ts));font-weight:700;letter-spacing:-.015em;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .close{position:relative;margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--label-2);flex:0 0 auto}
 .back{width:30px;height:30px;margin:0 0 0 -4px;flex:0 0 auto;color:var(--label)}
 .back[hidden]{display:none}
@@ -730,7 +730,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 
 
 /* ---------- sheet: tabs, line-ups, stats, tables, scorecard ---------- */
-.sheet-h .bell{margin-left:auto;color:var(--label-2)}
+.sheet-h .bell{flex:0 0 auto;color:var(--label-2)}
 .sheet-h .bell.on{color:var(--accent)}
 .sheet-h .bell.on svg{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
 .sheet-h .bell:not([hidden])+.close{margin-left:0}
@@ -976,7 +976,7 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .listen[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .mworth{flex:0 0 auto;margin-left:auto;font-weight:600;color:var(--label)}
 .tlw{display:flex;align-items:center;gap:4px;margin-top:4px;padding:0;font:inherit;font-size:calc(13px * var(--ts));font-weight:600;color:var(--live);position:relative}
-.tlw::after{content:"";position:absolute;inset:-12px -12px}
+.tlw::after{content:"";position:absolute;inset:-16px -12px}
 /* Five words do not share a line equally: each takes what it needs, and the
    chosen one carries its own plate. */
 .seg.five{grid-auto-columns:auto}
@@ -984,6 +984,22 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .seg.five button{padding:8px 2px;font-size:min(calc(11px * var(--ts)),2.7vw)}
 .seg.five button[aria-selected="true"]{background:var(--lift);box-shadow:0 2px 6px rgba(0,0,0,.18)}
 
+/* who is ahead right now, under the score; the way to the charts behind it */
+.now{display:block;position:relative;width:100%;margin-top:12px;padding:0;color:var(--label-2);font:inherit;font-size:calc(13px * var(--ts));line-height:1.4;--a:var(--side-a);--b:var(--side-b)}
+.now::after{content:"";position:absolute;inset:-8px 0}
+.now:active{opacity:.6}
+.now .nbar{display:flex;gap:2px;height:6px;margin-bottom:6px}
+.now .nbar i{flex:0 1 auto;min-width:4px;border-radius:3px;background:var(--a);transition:width .5s cubic-bezier(.32,.72,0,1)}
+.now .nbar i + i{background:var(--b)}
+.now .nsay{display:flex;justify-content:space-between;gap:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.now .nsay b{font-weight:600;color:var(--label)}
+.now .mid{text-align:center}
+.now .mid b{font-weight:600;color:var(--label)}
+/* lines on their way */
+.catch .wait{height:12px;margin:12px 0;border-radius:6px;background:var(--fill);animation:breathe 1.2s ease-in-out infinite alternate}
+.catch .wait:nth-of-type(2){width:86%} .catch .wait:nth-of-type(3){width:64%}
+@keyframes breathe{to{opacity:.45}}
+.subs{padding-top:0;padding-bottom:0}
 /* over-by-over momentum */
 .worm{display:flex;align-items:flex-end;gap:6px;height:88px;padding-top:2px}
 .wcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
@@ -1218,6 +1234,9 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
     <h2 id="sheetTitle">Match</h2>
     <button class="iconbtn bell" id="sheetBell" aria-pressed="false" aria-label="Alert me about this match" hidden>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    </button>
+    <button class="iconbtn bell" id="sheetShare" aria-label="Share this match as a picture" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5m0 0L8 7.5m4-4 4 4"/><path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>
     </button>
     <button class="close" id="sheetClose" aria-label="Close">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 1 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"/></svg>
@@ -2834,7 +2853,7 @@ function openLeague(id, label) {
   leagueOpen = { id, label, tab: '' };
   $('#sheet').classList.remove('tight');
   $('#sheetHero').innerHTML = ''; heroShown = '';
-  $('#sheetBell').hidden = true;
+  $('#sheetBell').hidden = $('#sheetShare').hidden = true;
   $('#sheetTitle').textContent = label;
   loadTable(id);
   drawLeague();
@@ -3000,7 +3019,7 @@ function openTeam(key, face) {
   openEvent = null; openDetail = null; leagueOpen = null; armSheet();
   teamOpen = { key, tab: '', face: face || {} };
   $('#sheet').classList.remove('tight');
-  $('#sheetBell').hidden = true;
+  $('#sheetBell').hidden = $('#sheetShare').hidden = true;
   drawTeam();
   $('#sheetBody').scrollTop = 0;
   showSheet(true);
@@ -3133,7 +3152,7 @@ const crestButton = (e, t) => (/^\d+$/.test(t.id || '') ? '<button class="hcrest
 function openMatch(e, pre, from) {
   stepIn();
   leagueOpen = null;
-  tlAll = false; inningsAt = null; goalAt = 0; shotsOf = ''; playNext = false; playing = false; askDraft = '';
+  tlAll = false; subsOpen = false; inningsAt = null; goalAt = 0; shotsOf = ''; playNext = false; playing = false; askDraft = '';
   if (listening !== seriesKey(e)) hush(true);
   $('#sheet').classList.remove('tight');
   const land = flipInto(from);
@@ -3182,6 +3201,7 @@ function drawSheet(e, d) {
   if (hero !== heroShown) { $('#sheetHero').innerHTML = hero; heroShown = hero; }
   drawGoals(e, d);
   drawLead(e, d);
+  drawNow(e);
   syncBell(e);
 
   const tabs = tabsFor(e, d);
@@ -3201,6 +3221,7 @@ function drawSheet(e, d) {
 
   if (studying() && $('.an', body)) return;
   const keep = body.scrollTop;
+  wantWords(e);
   let html = renderTab(sheetTab, e, d);
   if (d && d.error) html += '<p class="note bad" style="text-align:center;padding:8px">Detail unavailable: ' + esc(d.error) + '</p>';
   body.innerHTML = html;
@@ -3264,7 +3285,7 @@ function heroHtml(e) {
     say = '<div id="heroGoals"></div>';
   }
   const wash = [['--ca', teamTint(a)], ['--cb', teamTint(b)]].filter(x => x[1]).map(x => x.join(':')).join(';');
-  return '<div class="panel hero" style="' + wash + '">' + top + '<div class="hfold"><div>' + say + '<div id="heroLead"></div>' +
+  return '<div class="panel hero" style="' + wash + '">' + top + '<div id="heroNow"></div><div class="hfold"><div>' + say + '<div id="heroLead"></div>' +
     '<div class="centre">' + esc([e.leagueLabel, e.title].filter(Boolean).join(' · ')) + '</div>' +
     (e.venue ? '<div class="centre" style="padding-top:4px;color:var(--label-3)">' +
       PIN + ' ' + esc(e.venue) + '</div>' : '') + '</div></div></div>';
@@ -3433,6 +3454,9 @@ const picks = (label, items, more = '') => (!items.length && !more ? '' : '<div 
    one: every line the match produced, with the moments that matter keeping
    their icon, their crest and their weight inside it. A match whose commentary
    the feed does not carry still shows its key events, exactly as before. */
+let subsOpen = false;
+// On the tap and not on 'toggle', which comes late enough for a refresh to win.
+$('#sheetBody').addEventListener('click', ev => { const s = ev.target.closest('.subs summary'); if (s) subsOpen = !s.parentNode.open; });
 function tabTimeline(e, d) {
   if (!d) return skel();
   const key = d.timeline || [];
@@ -3486,7 +3510,10 @@ function tabTimeline(e, d) {
   if (key.length && !(tlAll && said.length)) {
     // "Start 2nd Half" straight after half-time is the same line twice.
     const rows = key.filter(k => !(k.kind === 'break' && /^start/i.test(k.typeText)));
-    return choose + '<div class="panel"><div class="tl">' + rows.map(bigRow).join('') + '</div></div>';
+    // Ten changes of player bury two goals. They keep a line of their own.
+    const subs = rows.filter(k => k.kind === 'sub'), apart = subs.length > 3 && subs.length < rows.length;
+    return choose + '<div class="panel"><div class="tl">' + rows.filter(k => !apart || k.kind !== 'sub').map(bigRow).join('') + '</div></div>' +
+      (!apart ? '' : '<div class="panel folds subs"><details class="fold"' + (subsOpen ? ' open' : '') + '><summary><h3>Substitutions</h3><span class="at">' + subs.length + '</span></summary><div class="in"><div class="tl">' + subs.map(bigRow).join('') + '</div></div></details></div>');
   }
 
   // The commentary is complete and in order, and names each line's kind, so a
@@ -3833,15 +3860,73 @@ function tabAnalysis(e) {
   return html ? '<div class="an">' + html + '</div>' : note('There is nothing to analyse for this match yet.');
 }
 
+/**
+ * Who is ahead right now, in the header of a live match: the chances in a
+ * chase, or who has had the last ten minutes of a football match. It is the
+ * answer the Analysis tab opens on, where nobody has to know to look for it.
+ */
+function nowOf(e) {
+  const a = (studyOf(e) || {}).analysis;
+  if (!a || e.state !== 'in') return null;
+  const names = a.sides.map(id => sideNamed(e, id).name);
+  if (a.win && a.win.points.length > 5) {
+    const p = a.win.points[a.win.points.length - 1][2];
+    const line = ([x, y]) => '<span class="nsay"><span>' + esc(x) + ' <b>' + p + '%</b></span><span>to win</span><span><b>' + (100 - p) + '%</b> ' + esc(y) + '</span></span>';
+    return { share: p, say: line(names), brief: line(a.sides.map(id => sideNamed(e, id).abbr)),
+      label: 'Chance of winning: ' + names[0] + ' ' + p + ' percent, ' + names[1] + ' ' + (100 - p) + ' percent' };
+  }
+  if (a.kind !== 'football' || a.pressure.bars.length < 10) return null;
+  const last = a.pressure.bars.slice(-10), up = last.reduce((s, v) => s + Math.max(0, v), 0), down = last.reduce((s, v) => s + Math.max(0, -v), 0);
+  if (up + down < 60) return null;
+  const share = Math.round(up / (up + down) * 100), who = share >= 62 ? names[0] : share <= 38 ? names[1] : '';
+  const say = who ? '<b>' + esc(who) + '</b> on top, last 10 minutes' : 'Even over the last 10 minutes';
+  return { share, say: '<span class="mid" style="display:block">' + say + '</span>', label: (who ? who + ' on top' : 'Even') + ' over the last 10 minutes' };
+}
+function drawNow(e) {
+  const host = $('#heroNow'), n = nowOf(e);
+  if (!host) return;
+  if (!n) { if (host.firstChild) host.innerHTML = ''; return; }
+  // Kept and not redrawn, so the bar travels to its new place.
+  let b = host.firstChild;
+  if (!b) {
+    b = el('button', 'now', '<span class="nbar"><i></i><i></i></span><span></span>');
+    b.onclick = () => { const t = $$('#sheetSeg button').find(x => x.textContent === TAB_LABEL.analysis); if (t) t.click(); };
+    host.appendChild(b);
+  }
+  const [l, r] = $$('.nbar i', b);
+  l.style.width = n.share + '%'; r.style.width = 100 - n.share + '%';
+  b.lastChild.innerHTML = n.say;
+  // Two long names and two numbers do not always share a phone's width.
+  const row = $('.nsay', b);
+  if (row && n.brief && row.scrollWidth > row.clientWidth) b.lastChild.innerHTML = n.brief;
+  b.setAttribute('aria-label', n.label + '. Open the analysis');
+}
+
 /* -- what you missed, and questions about it -- */
+/* The AI's three lines are asked for when they are about to be read, and the
+   charts do not wait for them. Past three seconds the app's own stand in. */
+const words = {};                    // match -> { at, asking, since, catchUp }
+async function wantWords(e) {
+  const s = studyOf(e), key = seriesKey(e), had = words[key];
+  if (sheetTab !== 'analysis' || !s || !s.at || !s.ask || !s.catchUp || !subscribed) return;
+  if (had && (had.asking || Date.now() - had.at < (e.state === 'in' ? 60000 : 3600000))) return;
+  words[key] = { ...had, asking: true, since: Date.now() };
+  const again = () => { if (openEvent && seriesKey(openEvent) === key && sheetTab === 'analysis') drawSheet(openEvent, openDetail); };
+  if (!(had && had.catchUp)) { again(); setTimeout(() => { if (words[key].asking) again(); }, 3050); }
+  let got = null;
+  try { got = (await api('/sports/catch-up?league=' + encodeURIComponent(e.league) + '&id=' + encodeURIComponent(e.id) + '&userId=' + encodeURIComponent(uid))).catchUp; } catch (_) { /* its own lines will do */ }
+  words[key] = { at: Date.now(), asking: false, catchUp: got || (had && had.catchUp) || null };
+  again();
+}
 const asked = {};                    // match -> [{ q, a }]
 let askDraft = '', askBusy = false;
 function catchPanel(e, s) {
-  const c = s.catchUp, qa = asked[seriesKey(e)] || [];
+  const w = words[seriesKey(e)] || {}, c = w.catchUp || s.catchUp, qa = asked[seriesKey(e)] || [];
+  const wait = w.asking && !w.catchUp && Date.now() - w.since < 3000;
   if (!c || !c.lines.length) return '';
   const ideas = e.sport === 'cricket' ? ['Who bowled best?', 'What was the turning point?'] : ['Who had the most shots?', 'Who made the goals?'];
-  return '<div class="panel catch"><h3>' + (e.state === 'in' ? 'Catch me up' : 'In short') + '</h3>' + c.lines.map(l => '<p>' + esc(l) + '</p>').join('') +
-    (c.by === 'ai' ? '<small class="by">Written by AI from this match’s facts</small>' : '') +
+  return '<div class="panel catch"><h3>' + (e.state === 'in' ? 'Catch me up' : 'In short') + '</h3>' + (wait ? '<div class="wait"></div>'.repeat(3) : c.lines.map(l => '<p>' + esc(l) + '</p>').join('')) +
+    (c.by === 'ai' && !wait ? '<small class="by">Written by AI from this match’s facts</small>' : '') +
     (!s.ask ? '' : qa.map(x => '<div class="said-ai"><b>' + esc(x.q) + '</b><span>' + esc(x.a) + '</span></div>').join('') +
       (qa.length || askBusy ? '' : '<div class="picks" style="margin:12px 0 0">' + ideas.map(q => '<button class="pick" data-ask="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div>') +
       '<form class="ask"><input id="askQ" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Ask about this match" placeholder="Ask about this match" value="' + esc(askDraft) + '">' +
@@ -4149,6 +4234,170 @@ function hearNew(e, d) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && listening) stayOn(); });
 
+/* ------------------------------------------------------------ share ---- */
+/* The match as a picture, drawn here and handed to the phone's own share
+   sheet. A link would open an app only one person has. */
+const CARD = 1080;
+const cardImage = src => new Promise(done => {
+  if (!src) return done(null);
+  const i = new Image(), t = setTimeout(() => done(null), 2500);
+  i.crossOrigin = 'anonymous';
+  i.onload = () => { clearTimeout(t); done(i); };
+  i.onerror = () => { clearTimeout(t); done(null); };
+  // Its own address, or a copy the page fetched without leave to draw on it
+  // comes out of the cache and the picture cannot be saved.
+  i.src = src + (src.startsWith('data:') ? '' : (src.includes('?') ? '&' : '?') + 'card=1');
+});
+function cardText(c, text, x, y, { size, font = 'Archivo', weight = 600, colour = '#fff', align = 'center', wide = CARD - 160 }) {
+  let px = size;
+  const set = () => { c.font = weight + ' ' + px + 'px "' + font + '", sans-serif'; };
+  for (set(); c.measureText(text).width > wide && px > 20; set()) px -= 2;
+  c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'alphabetic';
+  c.fillText(text, x, y);
+  return px;
+}
+function cardWords(e, d) {
+  const live = e.state === 'in', pre = e.state === 'pre', [a, b] = orderSides(e);
+  const day = new Date(e.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const goals = ((d && d.timeline) || []).filter(k => k.kind === 'goal').slice().reverse();
+  const adds = [a, b].every(t => goals.filter(k => String(k.teamId) === String(t.id)).length === Number(t.score || 0));
+  const scorers = t => {
+    const by = new Map();
+    if (adds) goals.filter(k => String(k.teamId) === String(t.id)).forEach(k => { const w = lastName((k.players || [])[0] || 'Goal'); by.set(w, (by.get(w) || []).concat(k.clock)); });
+    return [...by].map(([w, at]) => w + ' ' + at.join(', '));
+  };
+  return { a, b, live, pre, scorers,
+    top: [e.leagueLabel, e.sport === 'cricket' ? e.title : ''].filter(Boolean).join(' · '),
+    state: pre ? day + ', ' + kickoff(e.date) : live ? (e.sport === 'cricket' ? e.summary || 'Live' : 'Live · ' + (e.clock || '')) : e.sport === 'cricket' ? e.summary || day : 'Full time · ' + day,
+    foot: e.venue || '' };
+}
+async function drawCard(e, d) {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'), w = cardWords(e, d), { a, b } = w;
+  cv.width = cv.height = CARD;
+  const [ia, ib] = await Promise.all([cardImage(a.logo), cardImage(b.logo), document.fonts && document.fonts.load('200px "Bebas Neue"')]);
+  c.fillStyle = '#0b0f14'; c.fillRect(0, 0, CARD, CARD);
+  [[a, 0], [b, CARD]].forEach(([t, x]) => {
+    const tint = teamTint(t);
+    if (!tint) return;
+    const g = c.createRadialGradient(x, 0, 0, x, 0, 900);
+    g.addColorStop(0, tint); g.addColorStop(1, 'rgba(11,15,20,0)');
+    c.globalAlpha = .5; c.fillStyle = g; c.fillRect(0, 0, CARD, CARD); c.globalAlpha = 1;
+  });
+  const crest = (i, t, x, y, s) => {
+    if (!i) return cardText(c, t.abbr || t.name || '', x, y + s * .15, { size: s * .36, weight: 700, wide: s * 1.1 });
+    const k = Math.min(s / i.width, s / i.height);
+    c.drawImage(i, x - i.width * k / 2, y - i.height * k / 2, i.width * k, i.height * k);
+  };
+  const soft = '#a9b4c1';
+  cardText(c, w.top, CARD / 2, 130, { size: 38, colour: soft });
+  if (e.sport === 'cricket' && !w.pre) {
+    [[a, ia, 340], [b, ib, 570]].forEach(([t, i, y]) => {
+      const [runs, aside] = cricketScore(e, t);
+      crest(i, t, 170, y, 150);
+      cardText(c, t.name || t.abbr, 280, y + (aside ? 2 : 18), { size: 52, weight: 700, align: 'left', wide: 400 });
+      if (aside) cardText(c, aside, 280, y + 50, { size: 34, weight: 500, colour: soft, align: 'left', wide: 400 });
+      cardText(c, runs || '–', CARD - 90, y + 54, { size: 150, font: 'Bebas Neue', weight: 400, align: 'right', wide: 300 });
+    });
+    cardText(c, w.state, CARD / 2, 800, { size: 52, weight: 700 });
+  } else {
+    const sides = [[a, 250], [b, CARD - 250]], y = sides.some(([t]) => w.scorers(t).length) ? 0 : 70;
+    crest(ia, a, 220, 390 + y, 230); crest(ib, b, CARD - 220, 390 + y, 230);
+    cardText(c, w.pre ? kickoff(e.date) : (a.score || 0) + ' – ' + (b.score || 0), CARD / 2, (w.pre ? 435 : 470) + y, { size: w.pre ? 130 : 230, font: 'Bebas Neue', weight: 400, wide: 400 });
+    // Both names at the size the longer one needs.
+    c.font = '700 42px "Archivo", sans-serif';
+    const size = Math.min(42, ...sides.map(([t]) => Math.floor(42 * 400 / Math.max(1, c.measureText(t.name || '').width))));
+    sides.forEach(([t, x]) => cardText(c, t.name || '', x, 590 + y, { size, weight: 700, wide: 420 }));
+    sides.forEach(([t, x]) => w.scorers(t).slice(0, 5).forEach((s, i) => cardText(c, s, x, 660 + i * 46, { size: 34, weight: 500, colour: soft, wide: 420 })));
+    cardText(c, w.state, CARD / 2, 920, { size: 46, weight: 700 });
+  }
+  if (w.foot) cardText(c, w.foot, CARD / 2, 985, { size: 32, weight: 500, colour: soft });
+  return new Promise((ok, no) => cv.toBlob(x => (x ? ok(x) : no(new Error('no picture'))), 'image/png'));
+}
+async function shareMatch() {
+  const e = openEvent, btn = $('#sheetShare');
+  if (!e || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const name = orderSides(e).map(t => t.name || t.abbr).join(' v ');
+    const file = new File([await drawCard(e, openDetail)], name.replace(/[^\w ]+/g, '') + '.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const a = el('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast('Picture saved');
+    }
+  } catch (err) { if (!err || err.name !== 'AbortError') toast('The picture could not be made. Try again.'); }
+  btn.disabled = false;
+}
+$('#sheetShare').onclick = shareMatch;
+
+/* ----------------------------------------------- moving the sheet ---- */
+/* Sideways turns to the next tab; down, from the top, puts the sheet away.
+   Both follow the finger, and both can be thought better of. */
+(() => {
+  const sheet = $('#sheet'), body = $('#sheetBody'), scrim = $('#scrim');
+  let g = null;
+  const sideways = node => {
+    for (let n = node; n && n !== sheet; n = n.parentElement) {
+      if (n.nodeType !== 1) continue;
+      if (n.matches('.scrub, input, textarea, select')) return true;
+      const ox = getComputedStyle(n).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 1 && n !== body) return true;
+    }
+    return false;
+  };
+  const beside = dx => {
+    if ($('#sheetSeg').hidden) return null;
+    const tabs = $$('#sheetSeg button'), i = tabs.findIndex(b => b.getAttribute('aria-selected') === 'true');
+    return tabs[i + (dx < 0 ? 1 : -1)] || null;
+  };
+  const clear = () => { sheet.style.transition = ''; sheet.style.transform = ''; scrim.style.opacity = ''; scrim.style.transition = ''; body.style.transform = ''; };
+  sheet.addEventListener('touchstart', ev => {
+    g = null;
+    if (ev.touches.length !== 1 || !sheet.classList.contains('open')) return;
+    const t = ev.touches[0], inBody = body.contains(ev.target);
+    // The edge of the screen is the phone's own way back.
+    g = { x: t.clientX, y: t.clientY, at: Date.now(), side: sideways(ev.target) || t.clientX < 24, top: !inBody || body.scrollTop <= 0, mode: '' };
+  }, { passive: true });
+  sheet.addEventListener('touchmove', ev => {
+    if (!g || ev.touches.length !== 1) return;
+    const dx = ev.touches[0].clientX - g.x, dy = ev.touches[0].clientY - g.y;
+    if (!g.mode) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.4 && !g.side && !$('#sheetSeg').hidden) g.mode = 'x';
+      else if (dy > Math.abs(dx) && g.top) g.mode = 'y';
+      else { g = null; return; }
+    }
+    if (ev.cancelable) ev.preventDefault();
+    if (g.mode === 'x') body.style.transform = 'translateX(' + Math.round(beside(dx) ? dx * .8 : dx * .2) + 'px)';
+    else {
+      const down = Math.max(0, dy);
+      sheet.style.transition = scrim.style.transition = 'none';
+      sheet.style.transform = 'translate(-50%,' + down + 'px)';
+      scrim.style.opacity = String(Math.max(0, 1 - down / sheet.offsetHeight));
+    }
+  }, { passive: false });
+  const release = ev => {
+    if (!g || !g.mode) { g = null; return; }
+    const t = ev.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, ms = Math.max(1, Date.now() - g.at), mode = g.mode;
+    g = null;
+    const kept = ev.type === 'touchcancel';
+    if (mode === 'y') {
+      const away = !kept && (dy > sheet.offsetHeight * .28 || (dy > 40 && dy / ms > .5));
+      void sheet.offsetWidth;
+      clear();
+      if (away) showSheet(false);
+      return;
+    }
+    const to = !kept && (Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / ms > .4)) ? beside(dx) : null, was = body.style.transform;
+    clear();
+    if (to) to.click();
+    if (!calmly() && body.animate) body.animate([{ transform: to ? 'translateX(' + (dx < 0 ? 90 : -90) + 'px)' : was, opacity: to ? 0 : 1 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+  };
+  sheet.addEventListener('touchend', release, { passive: true });
+  sheet.addEventListener('touchcancel', release, { passive: true });
+})();
+
 /* ------------------------------------------------- one-match alerts ---- */
 const matchFollowed = e => (prefs.matches || []).some(m => String(m.id) === String(e.id));
 
@@ -4158,6 +4407,7 @@ function syncBell(e) {
   // Nothing left to be alerted about once a match is over, unless it is still
   // on the list, in which case the button is how you take it off.
   b.hidden = e.state === 'post' && !on;
+  $('#sheetShare').hidden = false;
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', String(on));
   b.setAttribute('aria-label', on ? 'Stop alerts for this match' : 'Alert me about this match');

@@ -2587,8 +2587,20 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
         const d = await matchKept(...at);
         if (!d) return res.status(404).json({ error: 'that match could not be found' });
         const analysis = await analysisOf(withWinner(d.event)).catch(() => null);
-        res.json({ analysis, catchUp: d.event.state === 'pre' ? null : await ai.catchUp(d, analysis), ask: ai.on });
+        res.json({ analysis, catchUp: d.event.state === 'pre' ? null : ai.own(d, analysis), ask: ai.on });
       } catch { res.status(502).json({ error: 'the analysis could not be fetched' }); }
+    });
+    // Asked for when the tab is opened and not with every match, and apart from
+    // the charts, which should not wait for somebody to finish writing.
+    app.get('/sports/catch-up', async (req, res) => {
+      const at = askedFor(req, res);
+      if (!at) return;
+      try {
+        const d = await matchKept(...at);
+        if (!d || d.event.state === 'pre') return res.json({ catchUp: null });
+        const a = await analysisOf(withWinner(d.event)).catch(() => null);
+        res.json({ catchUp: store.sportsSubs[String(req.query.userId || '')] ? await ai.catchUp(d, a) : ai.own(d, a) });
+      } catch { res.status(502).json({ error: 'the match could not be fetched' }); }
     });
     // Only a phone this server sends alerts to may spend the day's allowance.
     app.post('/sports/ask', async (req, res) => {

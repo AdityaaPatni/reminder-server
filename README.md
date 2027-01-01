@@ -552,9 +552,19 @@ Asked for after the match itself, so the sheet never waits for it, and worked ou
 `backend/ai.js` writes **Catch me up** and answers **Ask about this match**. With no
 `GROQ_API_KEY` the app writes the three lines itself and the question box is not shown. With
 one, it sends the match's facts and the question, and nothing about the phone. Text that
-contains a number or a scoreline the facts do not have is thrown away. It stops at 90 requests
-a day, only answers a subscribed phone, and `/health` says under `sports.ai` whether it is on,
+contains a number or a scoreline the facts do not have is thrown away. The lines are asked for
+when the tab is opened, apart from the charts, which do not wait for them. It stops at 90
+requests a day, the last 30 kept for questions, only answers a subscribed phone, and `/health` says under `sports.ai` whether it is on,
 when it last worked and the last error, never the key.
+
+### Moving around a match
+
+Swipe sideways for the next tab (not from a chart, or from anything that itself scrolls
+sideways), and pull the sheet down to put it away. A live match says under its score who is
+ahead: the chance of winning in a limited-overs match, or who has had the last ten minutes of
+a football match. More than three substitutions are folded into one line under the moments.
+The share button draws the match on a 1080 by 1080 canvas and hands the picture to the phone's
+share sheet; where there is none, it is saved.
 
 ### Leagues
 
@@ -613,6 +623,7 @@ GET  /sports/my-teams?ids=football:359,…   each team with its last match and i
 GET  /sports/cricket-series?league=&id=      who leads the series, and every match of it (backend/series.js)
 GET  /sports/analysis?league=&id=        what lies behind the score, and three lines on it (backend/analysis.js, ai.js)
 GET  /sports/worth?ids=league|id,…       how good finished matches were to watch, never who won
+GET  /sports/catch-up?league=&id=&userId=   the three lines again, by the AI when it is on
 POST /sports/ask         {userId, league, id, question}   a question about one match; needs GROQ_API_KEY
 GET  /sports/team?id=football:359          one team, its last six and next eight (backend/teams.js)
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites

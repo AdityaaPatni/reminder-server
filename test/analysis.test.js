@@ -180,6 +180,15 @@ test('a number the match does not have throws the text away', async () => {
   assert.match((await ai.ask(detail, study, 'Who had the ball?')).answer, /don’t have that/);
 });
 
+test('catch-ups leave some of the day for questions', async () => {
+  const seen = [], ai = createAi({ key: 'k', keepFew, perDay: 3, keptForAsking: 2, fetcher: answering(['Away won 2–1.\nA late goal at 89 decided it.'], seen) });
+  const at = id => ({ ...detail, event: { ...detail.event, id } });
+  assert.equal((await ai.catchUp(at('1'), study)).by, 'ai');
+  assert.equal((await ai.catchUp(at('2'), study)).by, 'app', 'the app writes the rest itself');
+  assert.match((await ai.ask(detail, study, 'Who won?')).answer, /Away won/);
+  assert.equal(seen.length, 2);
+});
+
 test('a busy model gives way to the next, a refused key does not, and the day has a limit', async () => {
   let seen = [];
   let ai = createAi({ key: 'k', keepFew, fetcher: answering([429, 'Away Four scored twice.'], seen) });

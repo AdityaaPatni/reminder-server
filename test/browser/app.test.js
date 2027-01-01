@@ -2809,4 +2809,110 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  // A real finger: down, along in steps, and up.
+  const drag = async (page, [x0, y0], [x1, y1]) => {
+    const c = await page.context().newCDPSession(page);
+    const send = (type, at) => c.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    await send('touchStart', [x0, y0]);
+    for (let i = 1; i <= 8; i++) { await send('touchMove', [x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8]); await page.waitForTimeout(12); }
+    await send('touchEnd');
+    await page.waitForTimeout(450);
+  };
+  const tabNow = page => page.locator('#sheetSeg button[aria-selected="true"]').innerText();
+
+  test('a swipe turns to the next tab, but not from a chart, and not past the last', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await openSheet(page, FB(), GOAL);
+    await drag(page, [330, 650], [120, 655]);
+    assert.equal(await tabNow(page), 'ANALYSIS');
+    await page.locator('[data-scrub="press"]').scrollIntoViewIfNeeded();
+    const b = await page.locator('[data-scrub="press"]').boundingBox();
+    await drag(page, [b.x + b.width * .7, b.y + 30], [b.x + 30, b.y + 32]);
+    assert.equal(await tabNow(page), 'ANALYSIS', 'a finger on a chart is reading it');
+    await page.evaluate(() => { document.querySelector('#sheetBody').scrollTop = 0; });
+    await drag(page, [120, 600], [330, 600]);
+    assert.equal(await tabNow(page), 'TIMELINE');
+    await drag(page, [120, 600], [330, 600]);
+    assert.equal(await tabNow(page), 'TIMELINE');
+    assert.equal(await page.evaluate(() => document.querySelector('#sheetBody').style.transform), '');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('pulled down far enough the sheet goes away, and a little pull springs back', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await openSheet(page, FB(), GOAL);
+    const isOpen = () => page.evaluate(() => document.querySelector('#sheet').classList.contains('open'));
+    await drag(page, [200, 200], [200, 230]);
+    assert.equal(await isOpen(), true);
+    await drag(page, [200, 200], [200, 620]);
+    assert.equal(await isOpen(), false);
+    assert.equal(await page.evaluate(() => document.querySelector('#sheet').style.transform), '', 'and it can come back up');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a live header says who is ahead, and leads to why; a finished one does not', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await openSheet(page, FB(), GOAL);
+    assert.equal(await page.locator('.now').innerText(), 'Chelsea on top, last 10 minutes');
+    await page.click('.now');
+    assert.equal(await tabNow(page), 'ANALYSIS');
+    await openSheet(page, FB({ id: 'f2', state: 'post', clock: '', detail: 'FT' }), GOAL);
+    assert.equal(await page.locator('.now').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a crowd of substitutions is one line under the moments, and stays open once opened', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    const sub = i => ({ id: 's' + i, kind: 'sub', typeText: 'Substitution', clock: 60 + i + "'", teamId: '359', players: ['On ' + i, 'Off ' + i] });
+    await openSheet(page, FB(), { ...GOAL, timeline: [...[5, 4, 3, 2, 1].map(sub), ...GOAL.timeline] });
+    assert.equal(await page.locator('.tlr:visible').count(), 1, 'the goal');
+    assert.match((await page.locator('.subs summary').innerText()).replace(/\s+/g, ' '), /Substitutions 5/);
+    await page.click('.subs summary');
+    await page.evaluate(() => drawSheet(openEvent, openDetail));
+    assert.equal(await page.locator('.subs .tlr:visible').count(), 5);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the AI is asked when its lines are about to be read, and the charts do not wait', async () => {
+    const { ctx, page, errors } = await withStudy({ ...STUDY, ask: true });
+    let asked = 0, answer;
+    await page.route('**/sports/catch-up*', r => { asked += 1; answer = () => r.fulfill({ json: { catchUp: { by: 'ai', lines: ['One.', 'Two.'] } } }); });
+    await openSheet(page, FB(), GOAL);
+    await page.evaluate(() => { subscribed = true; });
+    assert.equal(asked, 0, 'a match that is only opened costs nothing');
+    await page.click('#sheetSeg button:has-text("Analysis")');
+    await page.waitForSelector('.catch .wait');
+    assert.ok(await page.locator('[data-scrub="press"]').count());
+    await page.waitForSelector('.catch p', { timeout: 5000 });
+    assert.equal(await page.locator('.catch p').first().innerText(), STUDY.catchUp.lines[0], 'its own lines when the AI is slow');
+    await answer();
+    await page.waitForSelector('.catch .by');
+    assert.deepEqual(await page.$$eval('.catch p', ps => ps.map(x => x.textContent)), ['One.', 'Two.']);
+    assert.equal(asked, 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a match is shared as a picture, and changing your mind is not an error', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await page.addInitScript(() => {
+      window.shared = [];
+      navigator.canShare = () => true;
+      navigator.share = async x => { const f = x.files[0]; const i = await createImageBitmap(f); window.shared.push([f.name, f.type, i.width, i.height]); throw new DOMException('no', 'AbortError'); };
+    });
+    await openSheet(page, FB(), GOAL);
+    await page.click('#sheetShare');
+    await page.waitForFunction(() => window.shared.length && !document.querySelector('#sheetShare').disabled);
+    assert.deepEqual(await page.evaluate(() => window.shared), [['Arsenal v Chelsea.png', 'image/png', 1080, 1080]]);
+    assert.equal(await page.locator('.toast').count(), 0);
+    await page.evaluate(() => openTeam('football:359', { name: 'Arsenal' }));
+    assert.equal(await page.locator('#sheetShare').isVisible(), false, 'a team is not a match');
+    assert.deepEqual(errors.filter(x => !/404/.test(x)), []);
+    await ctx.close();
+  });
 });
