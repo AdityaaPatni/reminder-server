@@ -269,17 +269,20 @@ function createRecap({ dayFeed, live = () => [], onBoard, keenly, labelFor, unpl
     if (!due.length) return;
     due.forEach(p => asked.set(user + p.id + p.day, now));
     const got = await ai.recap(due.map(p => ({ id: p.id, title: p.title, facts: factsText(p) }))).catch(() => null);
+    // What is so of a side in one part is so of it in the next.
+    const points = parts.flatMap(p => p.points), why = new Set();
     for (const p of due) {
       const text = got && got[p.id];
       if (!text) continue;
-      const known = factsText(p) + ' ' + p.title, met = [...p.facts.map(f => ({ ...f, text: noScore(f.text) })), ...p.points.filter(x => x.r)];
-      const all = check(text, p.points, listedIn(p)).map(x => ({ ...x, why: x.why || (!rightWayRound(x.text, met, false) ? 'who won' : !namesKnown(x.text, known) ? 'a name' : '') }));
+      const known = [factsText(p), p.title, ...points.map(x => x.text)].join(' '), met = [...p.facts.map(f => ({ ...f, text: noScore(f.text) })), ...points.filter(x => x.r)];
+      const all = check(text, points, listedIn(p)).map(x => ({ ...x, why: x.why || (!rightWayRound(x.text, met, false) ? 'who won' : !namesKnown(x.text, known) ? 'a name' : '') }));
       // A sentence that says too much goes, and the points for the sides it was
       // about are told in their own words after the rest.
       const kept = all.filter(x => !x.why), told = new Set(kept.flatMap(x => x.names));
-      for (const x of all) if (x.why) note('the AI said more than it was given: ' + x.why);
+      for (const x of all) if (x.why) why.add(x.why);
       if (kept.length) written.set(p.key, [...kept.map(x => x.text), plainly(pointed(p).filter(x => !x.who.some(n => told.has(n))))].filter(Boolean).join(' '));
     }
+    if (why.size) note('the AI said more than it was given: ' + [...why].join('; '));
   }
 
   /**

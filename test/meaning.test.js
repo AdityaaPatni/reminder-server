@@ -106,6 +106,10 @@ test('the ways a newsreader would put it all pass, and their wrong twins do not'
     'Manchester United could climb from 15th to 13th with a win over Brighton & Hove Albion, who are 3rd and unbeaten in six.',
     'Manchester United visit third-placed Brighton at 6 pm, and a win would lift them to 13th.',
     'Victory would take Manchester United from 15th to 13th.',
+    'A win at Brighton & Hove Albion would take Manchester United up to 13th.',
+    'Arsenal host Ipswich Town, and victory would put them nine points clear at the top.',
+    'Arsenal meet Ipswich Town, the league’s bottom club.',
+    'Manchester United visit Brighton & Hove Albion, 3rd in the table.',
     'Arsenal would go nine points clear at the top by beating Ipswich Town, who are bottom and without a win in 12.',
     'Arsenal can move nine points clear against bottom side Ipswich Town.',
     'Ipswich Town (20th) have not won in 12 matches.',
@@ -114,6 +118,9 @@ test('the ways a newsreader would put it all pass, and their wrong twins do not'
     'India swept the three-match T20I series 3–0.']) assert.equal(keepsTo(ok, pts, listed), true, ok);
   for (const no of [
     'Manchester United climbed from 15th to 13th.',
+    'A win over Manchester United would take Brighton & Hove Albion up to 13th.',
+    'Ipswich Town host Arsenal, the league’s bottom club.',
+    'Brighton & Hove Albion host Manchester United, 3rd in the table.',
     'Manchester United, who are 3rd, visit Brighton & Hove Albion.',
     'Manchester United could climb to 3rd with a win over Brighton & Hove Albion.',
     'Third-placed Manchester United visit Brighton.',

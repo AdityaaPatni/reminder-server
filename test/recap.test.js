@@ -130,6 +130,13 @@ test('a sentence that is wrong goes, and the rest of the part stays', async () =
   assert.deepEqual(notes, ['the AI said more than it was given: says #40 unbeaten'], 'and why is kept, without who');
 });
 
+test('a hyphen that will not break is still a hyphen', async () => {
+  const said = '[week] Arsenal\u202fhave won three in a row and are 3\u00a0points clear of Liverpool.\n[ahead] Arsenal beat Brentford 2\u20110 when they met in December, and Arsenal are first\u2011placed.';
+  const ai = createAi({ key: 'k', keepFew: few, now: () => NOW, fetcher: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: said } }] }) }) });
+  const got = await ai.recap([{ id: 'week', title: 'W', facts: '3 points' }, { id: 'ahead', title: 'A', facts: 'Arsenal beat Brentford 2–0' }]);
+  assert.deepEqual(got, { week: 'Arsenal have won three in a row and are 3 points clear of Liverpool.', ahead: 'Arsenal beat Brentford 2–0 when they met in December, and Arsenal are first-placed.' });
+});
+
 test('a slow AI does not hold the page up', async () => {
   let done;
   const ai = { on: true, recap: () => new Promise(r => { done = r; }) }, r = make(ai, { season });

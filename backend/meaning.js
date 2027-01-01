@@ -84,7 +84,7 @@ function atStake(s, i, now, comp) {
   // only where goals decide it and they already are.
   const win = me.pts + (s.sport === 'cricket' ? 2 : 3), goals = BY_GOALS.has(s.league);
   const over = now.filter((r, j) => j !== i && (r.pts > win || (r.pts === win && !(goals && me.gd + 1 > r.gd)))).length + 1;
-  const say = text => ({ who: [name], text: `As the table stands, a win would ${text}.`, claims: [{ who: name, text: 'a win would move up ' + text }] });
+  const say = text => ({ who: [name], text: `As the table stands, a win would ${text}.`, claims: [{ who: name, text: 'a win would move up ' + text }, { who: name, text: `are ${ORD(me.place)}${me.place === now.length ? ' bottom' : ''}` }] });
   if (me.place === 1) {
     const best = Math.max(...now.filter((r, j) => j !== i).map(r => r.pts));
     return win - best >= 2 ? say(`put ${name} ${points(win - best)} clear at the top of ${the(comp)}`) : null;
@@ -203,7 +203,7 @@ const MEANT = [['won', /\b(won|wins?|winning|beat\w*|victor\w+)\b/i], ['lost', /
   ['down', /\b(down|drop\w*|f[ae]ll\w*|slip\w*|below)\b/i], ['drew', /\b(drew|draw\w*|level)\b/i], ['series', /\bseries\b/i], ['surprise', /\b(surpris\w*|upset|shock\w*)\b/i],
   ['bad', /\b(relegat\w*|title|champions?\b(?! League)|qualif\w*|record|best|worst|crisis|injur\w*|sacked|favourites?)\b/i]];
 /** Other ways of saying the same, and small words that are no claim at all. */
-const plain = text => text.replace(/[‒–—−]/g, '-').replace(/[’]/g, "'")
+const plain = text => text.replace(/[\u2010\u2011‒–—−]/g, '-').replace(/[\u00a0\u202f]/g, ' ').replace(/[’]/g, "'")
   .replace(/\b(?:(?:have|has|had)(?: not|n't) (?:yet )?(?:lost|been beaten)|without (?:defeat|losing|a (?:defeat|loss)))\b/gi, 'are unbeaten').replace(/\b(?:(?:have|has|had)(?: not|n't) (?:yet )?won|without winning|(?:are |still )?yet to win)\b/gi, 'are without a win')
   .replace(/\b(next up|up next|first up|up against|up for|(?:the|these|those) two|(?:last|past|next) (?:7|seven) days)\b/gi, 'then');
 /** The things a stretch of words claims: its numbers, and which way they point. */
@@ -245,12 +245,18 @@ function check(text, points, listed = []) {
     if (lost && !here.length) why = 'after one that failed';
     for (const clause of s.split(/[,;]\s+(?:(?:and|but|while|as|though)\s+)?|\s+(?:and|but|while|after|as|though)\s+|\s+(?=(?:with|who|which|when)\s)|\s+-+\s+/)) {
       const spots = named(clause), real = [...tokens(clause)];
-      const near = spots.filter(([k]) => !tokens(clause.slice(0, k)).size).pop()
-        // "A win would put Arsenal clear" names it after. "With a win over Chelsea" is still the side before.
-        || (first || /^(a|another|one more) (win|victory)\b[^,]*\b(would|could)\b/i.test(clause.trim()) || !about ? spots[0] : null);
-      const who = near ? near[1] : /^(who|which)\b/.test(clause.trim()) && last ? last
+      const start = clause.trim(), ifWon = /^(?:(?:a|another|one more) )?(?:win|victory|winning|beating)\b/i.test(start);
+      // "A win at Brighton would take Arsenal clear" is about who is taken.
+      const taken = ifWon && /\b(?:would|could|will|can) \w+ (?=\u0001)/i.exec(clause);
+      const near = (taken && spots.find(([k]) => k === taken.index + taken[0].length))
+        || spots.filter(([k]) => !tokens(clause.slice(0, k)).size).pop()
+        // "With a win over Chelsea" is still the side before.
+        || (first || !about ? spots[0] : null);
+      const who = near ? near[1]
+        // ", who are 3rd", ", 3rd in the table" and ", the league's bottom club" are of the side just named.
+        : last && (/^(who|which|the league)\b/i.test(start) || new RegExp(`^(the )?(${PLACE})\\b`, 'i').test(start)) ? last
         // "And a win would lift them" is the side the sentence began with.
-        : /^(a|another|one more) (win|victory)\b/i.test(clause.trim()) && subject ? subject : about, own = claims.filter(c => c.who === who);
+        : ifWon && subject ? subject : about, own = claims.filter(c => c.who === who);
       // "Beat Fulham to go six clear" is a result and a point in one. A run is not made up that way.
       const added = real.some(t => ['row', 'without', 'unbeaten', 'firsttime'].includes(t)) ? [null] : [null, ...own.filter(c => c.listed)];
       // What a win would do is not what has happened.
