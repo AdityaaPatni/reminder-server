@@ -2489,6 +2489,23 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('in Safari, which has no notifications to ask about, the app still runs', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, {});
+    await page.addInitScript(() => { delete window.Notification; delete window.PushManager; });
+    await openSheet(page, match({ state: 'in' }), { timeline: [], stats: null, form: null });
+    assert.equal(await page.evaluate(() => typeof Notification), 'undefined');
+    // Coming back to it has to refresh what is open, which is below the check.
+    const asked = page.waitForRequest(/\/sports\/match\?/, { timeout: 5000 });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await asked;
+    assert.equal(await page.evaluate(() => registerPush()), false);
+    await page.click('#sheetClose');
+    await page.evaluate(() => document.querySelector('[data-view="alerts"]').click());
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('a club is known by its last word, and a country by all of them', async () => {
     const { ctx, page } = await open();
     await seed(page, {});
