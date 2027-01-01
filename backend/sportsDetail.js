@@ -908,19 +908,25 @@ async function standings(leagueId) {
  * seen for each player rather than by adding anything up — no guessing about
  * whether a wide counts to the striker.
  */
-async function cricketAllBalls(leagueId, eventId, { maxPages = 60 } = {}) {
+/* Five full days are some 2,700 balls, or 108 pages. It used to stop at 60,
+   which left the last innings of a long Test at 15 for none. A page already
+   read in full does not change, so a refresh asks only for the newest two. */
+async function cricketAllBalls(leagueId, eventId, { maxPages = 130, had = null } = {}) {
   const url = p => `${ESPN}/${leagueId}/playbyplay?event=${encodeURIComponent(eventId)}&page=${p}`;
   const first = await getJson(url(1));
   const total = Number(((first || {}).commentary || {}).pageCount || 1);
   const pages = Math.min(total, maxPages);
+  const page1 = ((first || {}).commentary || {}).items || [], size = page1.length;
+  const whole = had && size && !had.missed && had.items.length > size * 2 && pages >= had.pages ? had.pages - 2 : 0;
+  let missed = false;
   const rest = await pooled(
-    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2), 6,
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2).filter(p => p > whole), 6,
     // A page that will not load is skipped rather than failing the sheet: a
     // card missing one over still beats no card at all.
-    async p => { try { return await getJson(url(p)); } catch (_) { return null; } },
+    async p => { try { return await getJson(url(p)); } catch (_) { missed = true; return null; } },
   );
-  const items = [first, ...rest].flatMap(j => ((j || {}).commentary || {}).items || []);
-  return { items, pages, total, truncated: total > pages };
+  const items = (whole > 1 ? had.items.slice(0, whole * size) : page1).concat(rest.flatMap(j => ((j || {}).commentary || {}).items || []));
+  return { items, pages, total, missed, truncated: total > pages };
 }
 
 /** Innings number -> { batting, bowling }, rebuilt from those running totals. */

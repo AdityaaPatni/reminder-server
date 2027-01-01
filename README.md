@@ -526,6 +526,36 @@ so a hiccup degrades the detail rather than going silent. On first contact with 
 the feeds are only recorded as a baseline, never announced, restarting the server or
 following a match at half-time will not replay what already happened.
 
+### The Analysis tab
+
+Asked for after the match itself, so the sheet never waits for it, and worked out in
+`backend/analysis.js`:
+
+- **Football.** ESPN's core feed (`sports.core.api.espn.com … /plays`) lists some 1,400
+  moments a match, each with a place on the pitch. A goal is walked back through its side's
+  touches to where they won the ball, which is what "Watch the move" plays. Pressure is
+  shots (4), crosses and corners (2) and passes into the last fifth (1), smoothed over five
+  minutes. The feed counts across the pitch **from the right**.
+- **Cricket.** Each ball carries the innings as it stood. The run race is that, over by over.
+  The chance of winning comes from `backend/winmodel.json`: runs still to come for every
+  (balls left, wickets lost), its spread, and a small logistic fit on top, one set each for
+  men's and women's T20s and one-dayers. Learned from ball-by-ball data by
+  [Cricsheet](https://cricsheet.org). Trained on matches before July 2025 and asked about the
+  788 after it, the method named the eventual winner on 78 to 83% of the balls of a chase and
+  56 to 69% of a first innings. The file shipped is then fitted on all of them. Tests and
+  shortened matches get no chance at all: it has never seen one.
+- **Worth watching.** Out of ten, from goals, lead changes, late drama, comebacks and chances,
+  or from how far a T20's chances travelled. Shown on a row from 8 up, and on every finished
+  row while scores are hidden. The reasons never name a side or a number.
+- **Listen** reads new commentary aloud with the phone's own voice while the match is open.
+
+`backend/ai.js` writes **Catch me up** and answers **Ask about this match**. With no
+`GROQ_API_KEY` the app writes the three lines itself and the question box is not shown. With
+one, it sends the match's facts and the question, and nothing about the phone. Text that
+contains a number or a scoreline the facts do not have is thrown away. It stops at 90 requests
+a day, only answers a subscribed phone, and `/health` says under `sports.ai` whether it is on,
+when it last worked and the last error, never the key.
+
 ### Leagues
 
 **Two ids for the same competition.** ESPN answers two ways about football. Its
@@ -581,6 +611,9 @@ GET  /sports/series?sport=               competitions with matches in the next 2
 GET  /sports/my-board?userId=&prefs=     every match the subscriber follows
 GET  /sports/my-teams?ids=football:359,…   each team with its last match and its next: the badges
 GET  /sports/cricket-series?league=&id=      who leads the series, and every match of it (backend/series.js)
+GET  /sports/analysis?league=&id=        what lies behind the score, and three lines on it (backend/analysis.js, ai.js)
+GET  /sports/worth?ids=league|id,…       how good finished matches were to watch, never who won
+POST /sports/ask         {userId, league, id, question}   a question about one match; needs GROQ_API_KEY
 GET  /sports/team?id=football:359          one team, its last six and next eight (backend/teams.js)
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)

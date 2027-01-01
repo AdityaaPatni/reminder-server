@@ -20,6 +20,8 @@ const webpush = require('web-push');
 const detail = require('./sportsDetail');
 const { createDiscovery } = require('./discover');
 const { createTeams } = require('./teams.js');
+const { createAnalysis } = require('./analysis.js');
+const { createAi } = require('./ai.js');
 const { createCricketSeries, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
 const { createDiag } = require('./diag');
 
@@ -1142,6 +1144,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                                teams: suppliedTeams = null,
                                summaryOf = detail.matchSummary,
                                seriesOf: suppliedSeries = null,
+                               analysisOf: suppliedAnalysis = null,
+                               ai: suppliedAi = null,
                                leagueEvents: suppliedLeagueEvents = null }) {
   // Every route reads the scoreboard through this, so a test can put known
   // matches behind it and leave the network out of it.
@@ -1169,6 +1173,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     known: (sport, id) => ((store.sportsDirectory || {})[sport] || {})[id],
     learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
   });
+  const ai = suppliedAi || createAi({ keepFew });
   const cricketSeries = suppliedSeries || createCricketSeries({ keepFew });
   const teamKey = s => {
     const m = /^(football|cricket):(\d{1,10})$/.exec(s);
@@ -2418,9 +2423,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const key = league + '|' + id;
       const hit = ballCache.get(key);
       if (hit && Date.now() - hit.at < (live ? 20 * 1000 : 10 * 60 * 1000)) return hit.items;
-      const { items } = await detail.cricketAllBalls(league, id);
-      ballCache.set(key, { at: Date.now(), items });
-      return items;
+      const got = await detail.cricketAllBalls(league, id, { had: hit });
+      ballCache.set(key, { at: Date.now(), ...got });
+      return got.items;
     }
 
     /* A cricket series: who leads it, and every match of it. Asked for apart
@@ -2431,120 +2436,184 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     });
 
     // Football gets the key-event timeline, cricket the most recent balls.
+    async function matchDetail(league, id) {
+      let ev = (await eventsIn(league)).find(e => String(e.id) === id);
+
+      // One /summary carries the timeline, the lineups, the stats, the form and
+      // the cricket card, so the sheet costs ESPN a single request.
+      let summary = null;
+      try { summary = await detail.matchSummary(league, ev ? ev.id : id); } catch { summary = null; }
+
+      // Yesterday's match has dropped off the scoreboard, but its summary is
+      // still there and carries the same header the board would have given
+      // us. That is what makes an old notification, or a result you scrolled
+      // past at midnight, still open.
+      if (!ev && summary && summary.header) {
+        try { ev = normalizeEvent(league, summary.header); } catch { ev = null; }
+      }
+      if (!ev) return null;
+      // A summary files the ground under gameInfo rather than on the
+      // competition, so a match rebuilt from one has to be told where it was
+      // played.
+      if (!ev.venue && summary && summary.gameInfo) {
+        try { ev.venue = venueOf(summary.gameInfo); } catch { /* leave it blank */ }
+      }
+      const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
+
+      if (ev.sport === 'football' && summary) {
+        try { out.lineups = detail.footballLineups(summary); } catch { out.lineups = null; }
+        try { out.series = footballSeries(summary, ev); } catch { out.series = null; }
+        try { out.form = detail.footballForm(summary); } catch { out.form = null; }
+        try { out.stats = ev.state === 'pre' ? null : detail.footballTeamStats(summary); } catch { out.stats = null; }
+      }
+
+      if (ev.sport === 'football' && summary && ev.state !== 'pre') {
+        try {
+          // classifyFootball answers "does this deserve a push?", which is not
+          // quite "is this worth a line on screen": kick-off belongs here, and
+          // injury-delay pairs are noise either way.
+          const shown = k => {
+            const t = (k.typeText || '').toLowerCase();
+            if (/delay/.test(t)) return null;
+            if (/kickoff|start 1st half|first half begins/.test(t)) return 'start';
+            return detail.classifyFootball(k.typeText) || 'other';
+          };
+          out.timeline = detail.keyEventsFrom(summary)
+            .map(k => ({
+              id: k.id,
+              kind: shown(k),
+              typeText: k.typeText,
+              text: k.shortText || k.text,
+              clock: k.clock,
+              teamId: k.teamId,
+              players: k.players,
+              // "Goal! Arsenal 2, Chelsea 1." -- what each goal made it.
+              score: (/^Goal!.*? (\d+), .*? (\d+)\./.exec(k.text) || /^Own Goal.*? (\d+), .*? (\d+)\./i.exec(k.text) || []).slice(1).join('–'),
+            }))
+            .filter(k => k.kind)
+            .reverse();
+        } catch { out.timeline = null; }
+        // The whole account of the match, not only its highlights. Cricket
+        // has had ball-by-ball from the start; this is football's.
+        try {
+          const said = detail.footballCommentary(summary);
+          // A long match is a hundred and forty lines, and the ones worth
+          // scrolling to are at the top. Enough to read, not enough to make
+          // the sheet's first paint wait for it.
+          out.commentary = said ? said.slice(0, 90).map(c => ({
+            clock: c.clock,
+            text: plain(c.text),
+            kind: c.kind,
+            teamName: c.teamName,
+            players: c.players,
+          })) : null;
+        } catch { out.commentary = null; }
+      }
+
+      // One full read of the ball feed serves both the scorecard and the
+      // commentary, so the sheet pays for it once.
+      let allBalls = null;
+      if (ev.sport === 'cricket' && ev.state !== 'pre') {
+        try { allBalls = await ballsFor(league, ev.id, ev.state === 'in'); } catch { allBalls = null; }
+      }
+
+      if (ev.sport === 'cricket' && summary) {
+        try {
+          out.card = detail.cricketScorecard(summary, { live: ev.state === 'in', balls: allBalls });
+        } catch { out.card = null; }
+      }
+
+      if (ev.sport === 'cricket' && ev.state !== 'pre') {
+        try {
+          const items = allBalls || (await detail.cricketBalls(league, ev.id)).items;
+          out.balls = items.slice(-30).reverse().map(b => ({
+            seq: Number(b.sequence || 0),
+            over: (b.over || {}).overs || (b.over || {}).displayValue || '',
+            runs: b.scoreValue === undefined || b.scoreValue === null ? null : Number(b.scoreValue),
+            play: ((b.playType || {}).description || ''),
+            wicket: /^out$|wicket/i.test((b.playType || {}).description || ''),
+            text: b.shortText || b.text || '',
+            score: detail.battingScore(b),
+            team: (b.team || {}).abbreviation || (b.team || {}).displayName || '',
+            innings: b.periodText || '',
+            batter: ((b.batsman || {}).athlete || {}).displayName || '',
+            batterRuns: (b.batsman || {}).totalRuns,
+            batterBalls: (b.batsman || {}).faced,
+            bowler: ((b.bowler || {}).athlete || {}).displayName || '',
+          }));
+        } catch { out.balls = null; }
+      }
+
+      return out;
+    }
+
+    const askedFor = (req, res) => {
+      const from = req.method === 'POST' ? req.body || {} : req.query;
+      const league = String(from.league || ''), id = String(from.id || '');
+      if (league && id) return [league, id];
+      res.status(400).json({ error: 'missing league or id' });
+      return null;
+    };
     app.get('/sports/match', async (req, res) => {
-      const league = String(req.query.league || '');
-      const id = String(req.query.id || '');
-      if (!league || !id) return res.status(400).json({ error: 'missing league or id' });
+      const at = askedFor(req, res);
+      if (!at) return;
       try {
-        let ev = (await eventsIn(league)).find(e => String(e.id) === id);
-
-        // One /summary carries the timeline, the lineups, the stats, the form and
-        // the cricket card, so the sheet costs ESPN a single request.
-        let summary = null;
-        try { summary = await detail.matchSummary(league, ev ? ev.id : id); } catch { summary = null; }
-
-        // Yesterday's match has dropped off the scoreboard, but its summary is
-        // still there and carries the same header the board would have given
-        // us. That is what makes an old notification, or a result you scrolled
-        // past at midnight, still open.
-        if (!ev && summary && summary.header) {
-          try { ev = normalizeEvent(league, summary.header); } catch { ev = null; }
-        }
-        if (!ev) return res.status(404).json({ error: 'that match could not be found' });
-        // A summary files the ground under gameInfo rather than on the
-        // competition, so a match rebuilt from one has to be told where it was
-        // played.
-        if (!ev.venue && summary && summary.gameInfo) {
-          try { ev.venue = venueOf(summary.gameInfo); } catch { /* leave it blank */ }
-        }
-        const out = { event: { ...ev, line: scoreline(ev) }, at: new Date().toISOString() };
-
-        if (ev.sport === 'football' && summary) {
-          try { out.lineups = detail.footballLineups(summary); } catch { out.lineups = null; }
-          try { out.series = footballSeries(summary, ev); } catch { out.series = null; }
-          try { out.form = detail.footballForm(summary); } catch { out.form = null; }
-          try { out.stats = ev.state === 'pre' ? null : detail.footballTeamStats(summary); } catch { out.stats = null; }
-        }
-
-        if (ev.sport === 'football' && summary && ev.state !== 'pre') {
-          try {
-            // classifyFootball answers "does this deserve a push?", which is not
-            // quite "is this worth a line on screen": kick-off belongs here, and
-            // injury-delay pairs are noise either way.
-            const shown = k => {
-              const t = (k.typeText || '').toLowerCase();
-              if (/delay/.test(t)) return null;
-              if (/kickoff|start 1st half|first half begins/.test(t)) return 'start';
-              return detail.classifyFootball(k.typeText) || 'other';
-            };
-            out.timeline = detail.keyEventsFrom(summary)
-              .map(k => ({
-                id: k.id,
-                kind: shown(k),
-                typeText: k.typeText,
-                text: k.shortText || k.text,
-                clock: k.clock,
-                teamId: k.teamId,
-                players: k.players,
-                // "Goal! Arsenal 2, Chelsea 1." -- what each goal made it.
-                score: (/^Goal!.*? (\d+), .*? (\d+)\./.exec(k.text) || /^Own Goal.*? (\d+), .*? (\d+)\./i.exec(k.text) || []).slice(1).join('–'),
-              }))
-              .filter(k => k.kind)
-              .reverse();
-          } catch { out.timeline = null; }
-          // The whole account of the match, not only its highlights. Cricket
-          // has had ball-by-ball from the start; this is football's.
-          try {
-            const said = detail.footballCommentary(summary);
-            // A long match is a hundred and forty lines, and the ones worth
-            // scrolling to are at the top. Enough to read, not enough to make
-            // the sheet's first paint wait for it.
-            out.commentary = said ? said.slice(0, 90).map(c => ({
-              clock: c.clock,
-              text: plain(c.text),
-              kind: c.kind,
-              teamName: c.teamName,
-              players: c.players,
-            })) : null;
-          } catch { out.commentary = null; }
-        }
-
-        // One full read of the ball feed serves both the scorecard and the
-        // commentary, so the sheet pays for it once.
-        let allBalls = null;
-        if (ev.sport === 'cricket' && ev.state !== 'pre') {
-          try { allBalls = await ballsFor(league, ev.id, ev.state === 'in'); } catch { allBalls = null; }
-        }
-
-        if (ev.sport === 'cricket' && summary) {
-          try {
-            out.card = detail.cricketScorecard(summary, { live: ev.state === 'in', balls: allBalls });
-          } catch { out.card = null; }
-        }
-
-        if (ev.sport === 'cricket' && ev.state !== 'pre') {
-          try {
-            const items = allBalls || (await detail.cricketBalls(league, ev.id)).items;
-            out.balls = items.slice(-30).reverse().map(b => ({
-              seq: Number(b.sequence || 0),
-              over: (b.over || {}).overs || (b.over || {}).displayValue || '',
-              runs: b.scoreValue === undefined || b.scoreValue === null ? null : Number(b.scoreValue),
-              play: ((b.playType || {}).description || ''),
-              wicket: /^out$|wicket/i.test((b.playType || {}).description || ''),
-              text: b.shortText || b.text || '',
-              score: detail.battingScore(b),
-              team: (b.team || {}).abbreviation || (b.team || {}).displayName || '',
-              innings: b.periodText || '',
-              batter: ((b.batsman || {}).athlete || {}).displayName || '',
-              batterRuns: (b.batsman || {}).totalRuns,
-              batterBalls: (b.batsman || {}).faced,
-              bowler: ((b.bowler || {}).athlete || {}).displayName || '',
-            }));
-          } catch { out.balls = null; }
-        }
-
+        const out = await matchDetail(...at);
+        if (!out) return res.status(404).json({ error: 'that match could not be found' });
         res.json(out);
       } catch (e) { res.status(502).json({ error: e.message }); }
+    });
+
+    /* What lies behind the score (analysis.js) and three lines on what was
+       missed (ai.js). Asked for after the match itself, which never waits. */
+    const analysisOf = suppliedAnalysis || createAnalysis({ keepFew, ballsOf: ballsFor });
+    const details = keepFew(12);
+    async function matchKept(league, id) {
+      const key = league + '|' + id, hit = details.get(key);
+      if (hit && Date.now() - hit.at < 20 * 1000) return hit.out;
+      const out = await matchDetail(league, id);
+      if (out) details.set(key, { at: Date.now(), out });
+      return out;
+    }
+    // ESPN says who won a cricket match in words alone.
+    const withWinner = ev => {
+      const { team } = ev.sport === 'cricket' && ev.state === 'post' ? winnerOf(ev.summary, ev.teams) : {};
+      return team ? { ...ev, teams: ev.teams.map(t => ({ ...t, winner: t === team })) } : ev;
+    };
+    app.get('/sports/analysis', async (req, res) => {
+      const at = askedFor(req, res);
+      if (!at) return;
+      try {
+        const d = await matchKept(...at);
+        if (!d) return res.status(404).json({ error: 'that match could not be found' });
+        const analysis = await analysisOf(withWinner(d.event)).catch(() => null);
+        res.json({ analysis, catchUp: d.event.state === 'pre' ? null : await ai.catchUp(d, analysis), ask: ai.on });
+      } catch { res.status(502).json({ error: 'the analysis could not be fetched' }); }
+    });
+    // Only a phone this server sends alerts to may spend the day's allowance.
+    app.post('/sports/ask', async (req, res) => {
+      const at = askedFor(req, res);
+      if (!at) return;
+      if (!ai.on) return res.status(404).json({ error: 'the AI is not set up' });
+      if (!store.sportsSubs[String(req.body.userId || '')]) return res.status(403).json({ error: 'turn on live updates first' });
+      try {
+        const d = await matchKept(...at);
+        if (!d) return res.status(404).json({ error: 'that match could not be found' });
+        res.json(await ai.ask(d, await analysisOf(withWinner(d.event)).catch(() => null), req.body.question));
+      } catch { res.status(502).json({ error: 'the match could not be fetched' }); }
+    });
+    // How good finished matches were to watch, for the board. Never who won.
+    app.get('/sports/worth', async (req, res) => {
+      const ids = String(req.query.ids || '').split(',').map(x => x.split('|')).filter(x => /^(soccer|cricket)\//.test(x[0]) && /^\d{1,12}$/.test(x[1] || '')).slice(0, 8);
+      const worth = {};
+      for (const [league, id] of ids) {
+        try {
+          const ev = (await eventsIn(league)).find(e => String(e.id) === id);
+          const a = ev && ev.state === 'post' ? await analysisOf(withWinner(ev)) : null;
+          if (a && a.worth) worth[id] = a.worth;
+        } catch { /* it is a nicety */ }
+      }
+      res.json({ worth });
     });
 
     // Tables move once a match, not once a minute.
@@ -2567,6 +2636,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   return {
     register, start, poll, leagueEvents, leagueTeams,
     status: () => ({
+      ai: ai.status(),
       live: lastLiveCount,
       keen: lastKeenCount,
       // Ages in seconds read better than timestamps when you are squinting at

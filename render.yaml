@@ -20,3 +20,7 @@ services:
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
+      # Optional: a free key from console.groq.com turns on the AI catch-up and
+      # questions about a match. Without it the app writes its own summary.
+      - key: GROQ_API_KEY
+        sync: false

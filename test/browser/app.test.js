@@ -1893,6 +1893,8 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.route('**/sports/cricket-series*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ series: {
       title: 'T20I series', lead: 'India lead the 3-match series 2–0', matches: [first, second, third], others: [{ kind: 'ODI', lead: 'Sri Lanka won the 3-match series 2–1' }] } }) }));
     await openSheet(page, third, { card: null, balls: [] });
+    // Each match answers as itself, or the third one overwrites whichever was opened.
+    await page.route('**/sports/match*', r => r.fulfill({ json: { event: [first, second, third].find(x => r.request().url().endsWith('id=' + x.id)), card: null, balls: [] } }));
     assert.equal(await page.locator('.hlead').innerText(), 'India lead the 3\u2011match series 2–0');
     await page.click('.hlead');
     assert.equal(await page.locator('.serlead').innerText(), 'India lead the 3\u2011match series 2–0');
@@ -2666,6 +2668,144 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.evaluate(() => loadBoard());
     await page.waitForTimeout(300);
     assert.equal((await ids()).length, 11, 'and it stays open');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  const STUDY = { ask: false, catchUp: { by: 'app', lines: ['Away lead 1–0 after 30 minutes.', 'The goal: Nine Three 11′.'] }, analysis: { kind: 'football', sides: ['359', '363'], xg: [0.2, 0.9], worth: null,
+    pressure: { bars: Array.from({ length: 30 }, (_, i) => (i < 15 ? 50 : -80)), halves: [] },
+    shots: [{ team: '363', who: 'Nine Three', clock: '11′', x: 92, y: 30, xg: 0.48, goal: true, own: false, on: true, at: 10 }, { team: '359', who: 'Home One', clock: '20′', x: 80, y: 50, xg: 0.05, goal: false, own: false, on: false, at: 19 }],
+    goals: [{ team: '363', who: 'Nine Three', clock: '11′', at: 10, own: false, xg: 0.48, end: { x: 100, y: 47 },
+      steps: [{ who: 'Back One', x: 60, y: 50, how: 'pass' }, { who: 'Wide Two', x: 80, y: 10, how: 'cross' }, { who: 'Nine Three', x: 92, y: 30, how: 'goal' }] }] } };
+  const FB = (over = {}) => ({ id: 'f1', league: 'soccer/eng.1', leagueLabel: 'Premier League', sport: 'football', state: 'in', clock: "30'", detail: "30'", title: '', name: 'Arsenal v Chelsea', date: new Date().toISOString(),
+    teams: [{ id: '359', name: 'Arsenal', abbr: 'ARS', home: true, score: '0' }, { id: '363', name: 'Chelsea', abbr: 'CHE', score: '1' }], ...over });
+  const GOAL = { timeline: [{ id: '1', kind: 'goal', typeText: 'Goal', clock: "11'", teamId: '363', players: ['Nine Three', 'Wide Two'], score: '0–1' }], commentary: null, lineups: null, stats: null };
+  const withStudy = async (study, prefs = {}, opts = {}) => {
+    const o = await open({ serviceWorkers: 'block', ...opts });
+    await seed(o.page, prefs);
+    await o.page.route('**/sports/analysis*', r => r.fulfill({ json: study }));
+    return o;
+  };
+
+  test('a goal in the timeline can be watched again, and a refresh does not stop it', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await openSheet(page, FB(), GOAL);
+    await page.click('.tlw');
+    assert.equal(await page.locator('#sheetSeg button[aria-selected="true"]').innerText(), 'ANALYSIS');
+    assert.equal(await page.evaluate(() => playing), true, 'playing at once');
+    await page.evaluate(() => { window.was = document.querySelector('#gBall'); drawSheet(openEvent, openDetail); });
+    assert.equal(await page.evaluate(() => document.querySelector('#gBall') === window.was), true);
+    await page.waitForSelector('.play.again:visible');
+    const [cx, cy] = await page.evaluate(() => ['cx', 'cy'].map(k => Number(document.querySelector('#gBall').getAttribute(k))));
+    assert.ok(Math.abs(cy) < 1 && Math.abs(cx - 0.53 * 340) < 1, 'in the net, on its own side: ' + cx + ',' + cy);
+    assert.equal(await page.locator('.move').innerText(), 'One →\nTwo →\nThree');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a phone that asks for less motion gets the move drawn and not played', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY, {}, { reducedMotion: 'reduce' });
+    await openSheet(page, FB(), GOAL);
+    await page.click('.tlw');
+    assert.equal(await page.evaluate(() => playing), false);
+    assert.ok(await page.locator('#gShot').getAttribute('d'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a finger on the pressure chart reads a minute, and one on the map reads a shot', async () => {
+    const { ctx, page, errors } = await withStudy(STUDY);
+    await openSheet(page, FB(), GOAL);
+    await page.click('#sheetSeg button:has-text("Analysis")');
+    assert.deepEqual(await page.$$eval('.catch p', ps => ps.map(x => x.textContent)), STUDY.catchUp.lines);
+    assert.equal(await page.locator('.ask').count(), 0, 'no box for questions nobody can answer');
+    const chart = page.locator('[data-scrub="press"]');
+    await chart.scrollIntoViewIfNeeded();
+    const b = await chart.boundingBox();
+    await chart.click({ position: { x: b.width * 20.5 / 90, y: 40 } });
+    assert.match(await page.locator('.panel:has([data-scrub="press"]) [data-say]').innerText(), /^21′ Chelsea well on top$/, 'room is kept for the hour still to play');
+    await page.click('[data-shots="363"]');
+    await page.locator('[data-map] circle[data-i]').first().click({ force: true });
+    assert.match(await page.locator('.panel:has([data-map]) [data-say]').innerText(), /Nine Three 11′ · goal · 48% chance of scoring/);
+    await page.click('[data-shots="359"]');
+    assert.equal(await page.locator('[data-map] circle[data-i]').count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a question being typed survives a refresh, and its answer is text and not markup', async () => {
+    const { ctx, page, errors } = await withStudy({ ...STUDY, ask: true });
+    let sent = null;
+    await page.route('**/sports/ask', r => { sent = r.request().postDataJSON(); r.fulfill({ json: { answer: 'Nine Three <img src=x onerror=alert(1)>' } }); });
+    await openSheet(page, FB(), GOAL);
+    await page.click('#sheetSeg button:has-text("Analysis")');
+    await page.fill('#askQ', 'Who sco');
+    await page.evaluate(() => drawSheet(openEvent, openDetail));
+    await page.type('#askQ', 'red?');
+    await page.press('#askQ', 'Enter');
+    await page.waitForSelector('.said-ai');
+    assert.equal(sent.question, 'Who scored?');
+    assert.deepEqual(Object.keys(sent).sort(), ['id', 'league', 'question', 'userId']);
+    assert.equal(await page.locator('.said-ai span').innerText(), 'Nine Three <img src=x onerror=alert(1)>');
+    assert.equal(await page.locator('.said-ai img').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a T20 shows its chances and its race, and a match with neither has no Analysis tab', async () => {
+    const overs = n => Array.from({ length: n }, (_, i) => [i + 1, (i + 1) * 8, i === 2 ? 1 : 0]);
+    const study = { ask: false, catchUp: null, analysis: { kind: 'cricket', sides: ['1', '2'], worth: null, race: [{ n: 1, team: '1', overs: overs(20) }, { n: 2, team: '2', overs: overs(5) }],
+      win: { team: '1', overs: 20, points: [...overs(20).map(o => [1, o[0], 50]), ...overs(5).map(o => [2, o[0], 50 + o[0] * 5])], turns: [{ inn: 2, over: 3, to: '1', by: 12, runs: 4, outs: ['Ann Bat'] }] } } };
+    const { ctx, page, errors } = await withStudy(study);
+    const ev = { id: 'c1', league: 'cricket/8048', sport: 'cricket', state: 'in', title: '9th Match', name: 'A v B', date: new Date().toISOString(),
+      teams: [{ id: '1', name: 'Alpha', abbr: 'ALP', score: '160/1' }, { id: '2', name: 'Beta', abbr: 'BET', score: '40/1' }] };
+    await openSheet(page, ev, { card: null, balls: [] });
+    await page.click('#sheetSeg button:has-text("Analysis")');
+    assert.match((await page.locator('.odds').innerText()).replace(/\s+/g, ' '), /75% Alpha 25% Beta/);
+    assert.match((await page.locator('.swing').innerText()).replace(/\s+/g, ' '), /Bat out Chase, over 3 · 4 runs \+12% ALP/);
+    const race = page.locator('[data-scrub="race"]'), b = await race.boundingBox();
+    await race.click({ position: { x: b.width * 0.25, y: 30 } });
+    assert.match(await page.locator('.panel:has([data-scrub="race"]) [data-say]').innerText(), /Over 5 ALP 40\/1 · BET 40\/1/);
+    await page.route('**/sports/analysis*', r => r.fulfill({ json: { analysis: null, catchUp: null, ask: false } }));
+    await openSheet(page, { ...ev, id: 'c2' }, { card: null, balls: [] });
+    assert.equal(await page.locator('#sheetSeg button:has-text("Analysis")').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('listening reads each new ball once, and closing the match stops it', async () => {
+    const { ctx, page, errors } = await withStudy({ analysis: null, catchUp: null, ask: false });
+    await page.addInitScript(() => {
+      window.heard = []; window.stops = 0;
+      window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+      Object.defineProperty(window, 'speechSynthesis', { value: { speak: u => window.heard.push(u.text), cancel: () => { window.stops += 1; } } });
+    });
+    const ball = (seq, over, text) => ({ seq, over, runs: 1, text, score: '9/1', innings: '1' });
+    const ev = { id: 'c1', league: 'cricket/8048', sport: 'cricket', state: 'in', title: '9th Match', name: 'A v B', date: new Date().toISOString(),
+      teams: [{ id: '1', name: 'Alpha', abbr: 'ALP', score: '9/1 (1.4 ov)' }, { id: '2', name: 'Beta', abbr: 'BET', score: '' }] };
+    await openSheet(page, ev, { card: null, balls: [ball(2, '1.2', 'Second ball'), ball(1, '1.1', 'First ball')] });
+    await page.click('#sheetSeg button:has-text("Commentary")');
+    await page.click('[data-listen]');
+    assert.deepEqual(await page.evaluate(() => window.heard), ['Alpha 9 for 1', 'Second ball']);
+    await page.route('**/sports/match*', r => r.fulfill({ json: { event: ev, card: null, balls: [ball(3, '1.3', 'Third ball'), ball(2, '1.2', 'Second ball'), ball(1, '1.1', 'First ball')] } }));
+    await page.evaluate(async () => { await loadDetail(openEvent); await loadDetail(openEvent); });
+    assert.deepEqual(await page.evaluate(() => window.heard.slice(2)), ['Third ball']);
+    assert.equal(await page.locator('[data-listen]').getAttribute('aria-pressed'), 'true');
+    const before = await page.evaluate(() => window.stops);
+    await page.click('#sheetClose');
+    assert.ok(await page.evaluate(() => window.stops) > before && !(await page.evaluate(() => listening)));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a finished match says it was a good one, and a hidden one says how good without the score', async () => {
+    const ended = (id, a, b) => done(id, 0, a, b, [3, 2], { date: new Date(Date.now() - 3600000).toISOString() });
+    const routes = { '/sports/worth': { worth: { g: { score: 9.1, why: [] }, q: { score: 3.2, why: [] } } } };
+    const { ctx, page, errors } = await boardOf({}, [ended('g', '1', '2'), ended('q', '3', '4')], routes);
+    await page.waitForSelector('.mworth');
+    assert.deepEqual(await page.$$eval('.mworth', ws => ws.map(w => w.textContent)), ['Great match']);
+    await page.evaluate(() => { prefs.hideScores = true; revealed.clear(); drawBoard(); });
+    assert.deepEqual((await page.$$eval('.mworth', ws => ws.map(w => w.textContent))).sort(), ['Great match 9.1', 'Quiet match 3.2']);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

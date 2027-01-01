@@ -46,7 +46,7 @@ try {
      the same colour, and the lime survives only as a fill with ink on it. */
   --accent:#4a6b00;
   --on-accent:#ffffff;
-  --live:#4a6b00;
+  --live:#4a6b00; --side-a:#4a6b00; --side-b:#3f5fd6;
   --warn:#9a5b00;
   --crit:#c0291c;
   --fill:rgba(11,14,18,.055);
@@ -80,7 +80,7 @@ try {
   --label:#ffffff; --label-2:#a9b4c1; --label-3:#808c9a; --lift:#29313b;
   --sep:rgba(255,255,255,.075); --sep-strong:rgba(255,255,255,.17);
   --accent:#d6ff3f; --on-accent:#07090c; --live:#d6ff3f;
-  --warn:#ffb020; --crit:#ff5547;
+  --warn:#ffb020; --crit:#ff5547; --side-a:#8aaa1e; --side-b:#6f8cf7;
   --fill:rgba(255,255,255,.065); --fill-2:rgba(255,255,255,.04);
   --blur:rgba(7,9,12,.88);
   --shadow:0 1px 2px rgba(0,0,0,.45);
@@ -91,7 +91,7 @@ try {
   --label:#ffffff; --label-2:#a9b4c1; --label-3:#808c9a; --lift:#29313b;
   --sep:rgba(255,255,255,.075); --sep-strong:rgba(255,255,255,.17);
   --accent:#d6ff3f; --on-accent:#07090c; --live:#d6ff3f;
-  --warn:#ffb020; --crit:#ff5547;
+  --warn:#ffb020; --crit:#ff5547; --side-a:#8aaa1e; --side-b:#6f8cf7;
   --fill:rgba(255,255,255,.065); --fill-2:rgba(255,255,255,.04);
   --blur:rgba(7,9,12,.88);
   --shadow:0 1px 2px rgba(0,0,0,.45);
@@ -917,6 +917,73 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 #ptr.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* ---------- analysis ---------- */
+/* Two sides, two colours, the same two in every chart of a match. Not the
+   clubs' own: half of all matches would be one blue against another. */
+.an{--a:var(--side-a);--b:var(--side-b)}
+.an h3{margin-bottom:4px}
+.an svg{display:block;width:100%;overflow:visible}
+.an .hint{font-size:calc(13px * var(--ts));line-height:1.45;color:var(--label-2);margin-bottom:12px;font-variant-numeric:tabular-nums}
+.an .hint b{color:var(--label);font-weight:600}
+.an .key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:calc(13px * var(--ts));color:var(--label-2)}
+.an .key span{display:flex;align-items:center;gap:6px}
+.an .key i{width:12px;height:3px;border-radius:2px;background:var(--a)}
+.an .key .kb i{background:var(--b)}
+.an .axis{stroke:var(--sep);stroke-width:1;fill:none}
+.an .tick{fill:var(--label-3);font-size:10px;font-variant-numeric:tabular-nums}
+.an .cross{stroke:var(--label-3);stroke-width:1;opacity:0}
+.an .scrub{touch-action:pan-y;cursor:crosshair}
+.an .fa{fill:var(--a)} .an .fb{fill:var(--b)}
+.an .sa{stroke:var(--a)} .an .sb{stroke:var(--b)}
+.an .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.an .ring{stroke:var(--surface);stroke-width:2}
+.an .lit{fill:var(--label)}
+.an .picks{margin:0 0 12px}
+.an .field{max-height:min(400px,42vh)}
+.an .lines{stroke:var(--sep-strong);stroke-width:1;fill:none}
+.an .who{fill:var(--label);font-size:13px;font-weight:650;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.an .stage{position:relative}
+.an .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 20px 8px 16px;
+  border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:calc(15px * var(--ts));font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.an .play.again{left:auto;top:auto;right:0;bottom:0;transform:none;background:var(--lift);color:var(--label)}
+.an .pick[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--label-2)}
+.an .move{display:flex;flex-wrap:wrap;gap:2px 6px;margin-top:12px;font-size:calc(13px * var(--ts));line-height:1.45;color:var(--label-2)}
+.an .move b{color:var(--label);font-weight:650}
+.an .odds{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:12px}
+.an .odds div:last-child{text-align:right}
+.an .odds b{display:block;font-family:var(--font-s);font-weight:400;font-size:calc(40px * var(--ts));line-height:1.1}
+.an .odds .dim b{color:var(--label-3)}
+.an .odds span{font-size:calc(13px * var(--ts));color:var(--label-2)}
+.an .swings{margin-top:12px}
+.an .swing{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:8px 0;border-top:1px solid var(--sep);font-size:calc(14px * var(--ts));line-height:1.4}
+.an .swing small{display:block;font-size:calc(12.5px * var(--ts));color:var(--label-2)}
+.an .swing > b{flex:0 0 auto;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.an .worth{display:flex;align-items:center;gap:16px}
+.an .worth > b{font-family:var(--font-s);font-weight:400;font-size:calc(40px * var(--ts));line-height:1.1}
+.an .worth h3{margin:0;color:var(--label)}
+.an .worth p{font-size:calc(13px * var(--ts));line-height:1.45;color:var(--label-2)}
+.catch p{font-size:calc(15px * var(--ts));line-height:1.45;padding:6px 0;color:var(--label)}
+.catch p + p{border-top:1px solid var(--sep)}
+.catch .by{display:block;margin-top:4px;font-size:calc(12px * var(--ts));color:var(--label-3)}
+.ask{display:flex;gap:8px;margin-top:12px}
+.ask input{flex:1 1 auto;min-width:0;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--sep);background:var(--fill-2);color:var(--label);font:inherit;font-size:16px}
+.ask button{flex:0 0 auto;min-width:64px;min-height:44px;padding:8px 16px;border-radius:12px;background:var(--lift);color:var(--label);font-weight:600}
+.ask button:disabled{opacity:.5}
+.said-ai{margin-top:12px}
+.said-ai b{display:block;font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-2)}
+.said-ai span{font-size:calc(15px * var(--ts));line-height:1.45}
+.listen{margin-left:auto;display:flex;align-items:center;gap:6px}
+.listen[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.mworth{flex:0 0 auto;margin-left:auto;font-weight:600;color:var(--label)}
+.tlw{display:flex;align-items:center;gap:4px;margin-top:4px;padding:0;font:inherit;font-size:calc(13px * var(--ts));font-weight:600;color:var(--live);position:relative}
+.tlw::after{content:"";position:absolute;inset:-12px -12px}
+/* Five words do not share a line equally: each takes what it needs, and the
+   chosen one carries its own plate. */
+.seg.five{grid-auto-columns:auto}
+.seg.five .thumb{display:none}
+.seg.five button{padding:8px 2px;font-size:min(calc(11px * var(--ts)),2.7vw)}
+.seg.five button[aria-selected="true"]{background:var(--lift);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+
 /* over-by-over momentum */
 .worm{display:flex;align-items:flex-end;gap:6px;height:88px;padding-top:2px}
 .wcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
@@ -1700,7 +1767,7 @@ function matchRow(e) {
     '<span class="msay">' +
       (note ? '<span class="dotsep"></span><span class="mnote">' + esc(note) + '</span>' : '') +
       venueLine(e) +
-    '</span></div>';
+    '</span>' + worthChip(e) + '</div>';
 
   inner += sideRow(e, a) + sideRow(e, b);
   if (e.state === 'pre') {
@@ -2239,7 +2306,7 @@ async function loadBoard(manual) {
     boardErr = null; offline = false; loadingBoard = false;
     drawTrouble();
     try { localStorage.setItem(BOARD_KEY, JSON.stringify({ events, at: boardAt })); } catch (_) {}
-    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh); loadRail();
+    drawBoard(); syncHeaderSub(); flashChanged(); syncSheet(fresh); maybeShowAway(fresh); loadRail(); loadWorth(fresh);
     setBadge(fresh.filter(e => e.state === 'in').length);
   } catch (e) {
     if (token !== boardToken) return;
@@ -2520,7 +2587,7 @@ let openEvent = null, sheetTimer = null;
 const TAB_LABEL = {
   series: 'Series',
   preview: 'Preview', timeline: 'Timeline', lineups: 'Line-ups', stats: 'Stats',
-  table: 'Table', card: 'Scorecard', comm: 'Commentary',
+  table: 'Table', card: 'Scorecard', comm: 'Commentary', analysis: 'Analysis',
 };
 let sheetTab = '';
 let openDetail = null;
@@ -2531,13 +2598,14 @@ const note = t => '<div class="panel"><p class="note">' + esc(t) + '</p></div>';
 const crestImg = (src, cls) => (src ? '<img class="' + cls + '" src="' + esc(art(src)) + '" alt="" loading="lazy" onerror="this.remove()">' : '');
 
 function tabsFor(e, d) {
-  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'series', 'table'] : ['card', 'comm', 'series', 'table'])
-    : e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'lineups', 'stats', 'table'];
+  const all = e.sport === 'cricket' ? (e.state === 'pre' ? ['preview', 'series', 'table'] : ['card', 'comm', 'analysis', 'series', 'table'])
+    : e.state === 'pre' ? ['preview', 'lineups', 'table'] : ['timeline', 'analysis', 'lineups', 'stats', 'table'];
   // Once the match has answered, a tab that would only open on an apology is
   // not offered. The first one always is: it is where the apology goes. So is
   // the one being read, or a feed that skips a beat turns the page for you.
-  const t = tables[e.league];
+  const t = tables[e.league], s = studyOf(e);
   const bare = {
+    analysis: s && s.at && !s.analysis && !s.catchUp,
     series: !seriesOf(e, d),
     lineups: d && !d.error && !(d.lineups || []).length,
     comm: d && !d.error && !(d.balls || []).length,
@@ -2573,6 +2641,7 @@ function showSheet(on) {
     openEvent = null; openDetail = null; leagueOpen = null; teamOpen = null; trail = [];
     clearInterval(sheetTimer); sheetTimer = null;
     dropWire();
+    hush(true);
   }
 }
 // A sheet polls only while its match is live. That has to be re-decided every
@@ -2744,7 +2813,11 @@ $('#sheetBody').addEventListener('scroll', () => {
 }, { passive: true });
 $('#sheetBody').addEventListener('click', ev => {
   const b = ev.target.closest('.pick');
-  if (!b) return;
+  if (!b || b.dataset.listen !== undefined || b.dataset.ask) return;
+  if (sheetTab === 'analysis') {
+    if (b.dataset.goal) { goalAt = Number(b.dataset.goal); playing = false; } else shotsOf = b.dataset.shots;
+    return drawSheet(openEvent, openDetail);
+  }
   if (sheetTab === 'timeline') tlAll = b.dataset.pick === 'all'; else inningsAt = b.dataset.pick;
   drawSheet(openEvent, openDetail);
   $('#sheetBody').scrollTop = 0;
@@ -3060,7 +3133,8 @@ const crestButton = (e, t) => (/^\d+$/.test(t.id || '') ? '<button class="hcrest
 function openMatch(e, pre, from) {
   stepIn();
   leagueOpen = null;
-  tlAll = false; inningsAt = null;
+  tlAll = false; inningsAt = null; goalAt = 0; shotsOf = ''; playNext = false; playing = false; askDraft = '';
+  if (listening !== seriesKey(e)) hush(true);
   $('#sheet').classList.remove('tight');
   const land = flipInto(from);
   openEvent = pre ? { ...e, ...pre.event } : e;
@@ -3075,6 +3149,7 @@ function openMatch(e, pre, from) {
   loadTable(e.league);
   if (!pre) loadDetail(e);
   if (e.sport === 'cricket') loadSeriesOf(e);
+  loadStudy(e);
   armSheet();
 }
 async function loadDetail(e) {
@@ -3085,6 +3160,8 @@ async function loadDetail(e) {
     openDetail = d;
     armSheet();
     drawSheet(openEvent, d);
+    hearNew(openEvent, d);
+    loadStudy(openEvent);
   } catch (err) {
     if (!openEvent || String(openEvent.id) !== String(e.id)) return;
     openDetail = { error: err.message };
@@ -3110,6 +3187,7 @@ function drawSheet(e, d) {
   const tabs = tabsFor(e, d);
   if (!tabs.includes(sheetTab)) sheetTab = tabs[0];
   seg.hidden = tabs.length < 2;
+  seg.classList.toggle('five', tabs.length > 3);
   if (!seg.hidden) {
     buildSeg(seg, $('#sheetThumb'), tabs.map(t => [t, TAB_LABEL[t]]), sheetTab, k => {
       if (k === sheetTab) return;
@@ -3121,6 +3199,7 @@ function drawSheet(e, d) {
     });
   }
 
+  if (studying() && $('.an', body)) return;
   const keep = body.scrollTop;
   let html = renderTab(sheetTab, e, d);
   if (d && d.error) html += '<p class="note bad" style="text-align:center;padding:8px">Detail unavailable: ' + esc(d.error) + '</p>';
@@ -3133,6 +3212,11 @@ function drawSheet(e, d) {
     only.classList.add('lone');
   }
   body.scrollTop = keep;
+  if (playNext && sheetTab === 'analysis' && $('#goalPanel')) {
+    playNext = false;
+    body.scrollTop += $('#goalPanel').getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+    playGoal();
+  }
 }
 
 function renderTab(tab, e, d) {
@@ -3144,6 +3228,7 @@ function renderTab(tab, e, d) {
   if (tab === 'card') return tabCard(e, d);
   if (tab === 'comm') return tabComm(e, d);
   if (tab === 'series') return tabSeries(e, d);
+  if (tab === 'analysis') return tabAnalysis(e);
   return '';
 }
 
@@ -3338,9 +3423,9 @@ function tabPreview(e, d) {
 // How much of the timeline is showing, and which innings. Both belong to the
 // match that is open, and start afresh with the next one.
 let tlAll = false, inningsAt = null;
-const picks = (label, items) => '<div class="picks" role="group" aria-label="' + esc(label) + '">' +
+const picks = (label, items, more = '') => (!items.length && !more ? '' : '<div class="picks" role="group" aria-label="' + esc(label) + '">' +
   items.map(([k, text, on]) => '<button class="pick" data-pick="' + esc(k) + '" aria-pressed="' + !!on + '">' +
-    esc(text) + '</button>').join('') + '</div>';
+    esc(text) + '</button>').join('') + more + '</div>');
 
 /* One feed, not two lists.
    A timeline of goals and cards is a summary of a match; the commentary is an
@@ -3383,10 +3468,12 @@ function tabTimeline(e, d) {
       : who && missed(k) ? (/saved/i.test(k.typeText) ? 'Penalty saved' : 'Penalty missed')
       : k.kind === 'yellow' && who ? 'Yellow card'
       : who ? k.typeText : (k.text && k.text !== k.typeText ? k.text : '');
+    const nth = goalFor(k);
     return '<div class="tlr' + (k.kind === 'goal' ? ' goal' : small ? ' small' : '') + '"><span class="tlm">' + esc(k.clock || '') + '</span>' +
       '<span class="tli" style="color:' + (k.kind === 'goal' ? 'var(--label)' : 'var(--label-2)') + '">' +
       iconFor(k) + '</span>' +
-      '<span class="tlt"><b>' + esc(main) + '</b> ' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+      '<span class="tlt"><b>' + esc(main) + '</b> ' + (sub ? '<small>' + esc(sub) + '</small>' : '') +
+      (nth < 0 ? '' : '<button class="tlw" data-watch="' + nth + '">' + PLAY + 'Watch the move</button>') + '</span>' +
       '<span class="tlsc">' + (k.kind === 'goal' && k.score ? '<b>' + esc(k.score) + '</b>' : '') +
       (crests[String(k.teamId)] ? crestImg(crests[String(k.teamId)], 'crest') : '') + '</span></div>';
   };
@@ -3395,7 +3482,7 @@ function tabTimeline(e, d) {
   // the moments first, and all of it for whoever asks. A match with only one
   // of the two has nothing to choose between.
   const choose = key.length && said.length ? picks('Timeline', [
-    ['key', 'Key moments', !tlAll], ['all', 'Full commentary', tlAll]]) : '';
+    ['key', 'Key moments', !tlAll], ['all', 'Full commentary', tlAll]], listenButton(e)) : said.length ? picks('Timeline', [], listenButton(e)) : '';
   if (key.length && !(tlAll && said.length)) {
     // "Start 2nd Half" straight after half-time is the same line twice.
     const rows = key.filter(k => !(k.kind === 'break' && /^start/i.test(k.typeText)));
@@ -3696,7 +3783,7 @@ function tabComm(e, d) {
     return '<span class="ball' + cls + '">' + esc(lbl) + '</span>';
   };
   const many = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
-  return momentum(overs) + overs.reverse().map(o => {
+  return picks('Commentary', [], listenButton(e)) + momentum(overs) + overs.reverse().map(o => {
     const said = [o.runs === null ? '' : many(o.runs, 'run'), o.wkts ? many(o.wkts, 'wicket') : ''].filter(Boolean).join(', ');
     return '<div class="panel"><div class="over-h">Over ' + o.n + (said ? '<span>' + said + '</span>' : '') +
       '<b>' + esc(o.score.replace(/\/10$/, '')) + '</b></div>' +
@@ -3706,6 +3793,361 @@ function tabComm(e, d) {
         esc(bl.text || '') + '</span></div>').join('') + '</div></div>';
   }).join('');
 }
+
+/* --------------------------------------------------------- analysis ---- */
+/* What lies behind the score: three lines on what was missed, who was on
+   top, the goals again, the shots; or the chances and the race of a cricket
+   match. Asked for after the match, and again while it is being played. */
+const studies = {};                  // 'soccer/eng.1|740881' -> { at, analysis, catchUp, ask }
+const studyOf = e => (e && studies[seriesKey(e)]) || null;
+let goalAt = 0, shotsOf = '', playNext = false, playing = false;
+async function loadStudy(e) {
+  const key = seriesKey(e), had = studies[key];
+  if (e.state === 'pre' || (had && (had.asking || Date.now() - had.at < (e.state === 'in' ? 25000 : 600000)))) return;
+  studies[key] = { at: 0, ...had, asking: true };
+  try {
+    const got = await api('/sports/analysis?league=' + encodeURIComponent(e.league) + '&id=' + encodeURIComponent(e.id));
+    studies[key] = { ...got, at: Date.now() };
+  } catch (_) {
+    // A match can do without it. Try again at the next refresh, not before.
+    studies[key] = { ...had, at: Date.now(), failed: !(had && had.at) };
+  }
+  if (openEvent && seriesKey(openEvent) === key) drawSheet(openEvent, openDetail);
+}
+/* Typing, or watching a goal, is not to be interrupted by a refresh. */
+const studying = () => sheetTab === 'analysis' && (playing || (document.activeElement && document.activeElement.id === 'askQ'));
+
+const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg>';
+const sideNamed = (e, id) => (e.teams || []).find(t => String(t.id) === String(id)) || {};
+const lastName = n => String(n || '').trim().split(/\s+/).pop();
+const keyLine = (a, b, dash) => '<div class="key"><span><i></i>' + esc(a) + '</span>' + (b ? '<span class="kb"><i></i>' + esc(b) + '</span>' : '') + (dash ? '<span>' + esc(dash) + '</span>' : '') + '</div>';
+
+function tabAnalysis(e) {
+  const s = studyOf(e);
+  if (!s || !s.at) return skel();
+  const a = s.analysis, parts = [catchPanel(e, s)];
+  if (a && a.kind === 'football') parts.push(goalPanel(e, a), pressPanel(e, a), shotPanel(e, a));
+  if (a && a.kind === 'cricket') parts.push(chancePanel(e, a), racePanel(e, a));
+  if (a && a.worth) parts.push(worthPanel(a.worth));
+  const html = parts.filter(Boolean).join('');
+  return html ? '<div class="an">' + html + '</div>' : note('There is nothing to analyse for this match yet.');
+}
+
+/* -- what you missed, and questions about it -- */
+const asked = {};                    // match -> [{ q, a }]
+let askDraft = '', askBusy = false;
+function catchPanel(e, s) {
+  const c = s.catchUp, qa = asked[seriesKey(e)] || [];
+  if (!c || !c.lines.length) return '';
+  const ideas = e.sport === 'cricket' ? ['Who bowled best?', 'What was the turning point?'] : ['Who had the most shots?', 'Who made the goals?'];
+  return '<div class="panel catch"><h3>' + (e.state === 'in' ? 'Catch me up' : 'In short') + '</h3>' + c.lines.map(l => '<p>' + esc(l) + '</p>').join('') +
+    (c.by === 'ai' ? '<small class="by">Written by AI from this match’s facts</small>' : '') +
+    (!s.ask ? '' : qa.map(x => '<div class="said-ai"><b>' + esc(x.q) + '</b><span>' + esc(x.a) + '</span></div>').join('') +
+      (qa.length || askBusy ? '' : '<div class="picks" style="margin:12px 0 0">' + ideas.map(q => '<button class="pick" data-ask="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div>') +
+      '<form class="ask"><input id="askQ" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Ask about this match" placeholder="Ask about this match" value="' + esc(askDraft) + '">' +
+      '<button' + (askBusy ? ' disabled' : '') + '>' + (askBusy ? 'Asking' : 'Ask') + '</button></form>') + '</div>';
+}
+async function askMatch(q) {
+  q = String(q || '').trim();
+  if (!q || askBusy || !openEvent) return;
+  const e = openEvent, key = seriesKey(e), put = a => { asked[key] = [...(asked[key] || []), { q, a }].slice(-4); };
+  askBusy = true; askDraft = '';
+  if (document.activeElement) document.activeElement.blur();
+  drawSheet(openEvent, openDetail);
+  try {
+    const r = await post('/sports/ask', { userId: uid, league: e.league, id: String(e.id), question: q });
+    put(r.answer || r.error || 'The AI did not answer. Try again in a minute.');
+  } catch (err) {
+    put(/turn on live updates/.test(err.message) ? 'Turn on live updates in Alerts first, then ask again.' : 'The AI did not answer. Try again in a minute.');
+  }
+  askBusy = false;
+  if (openEvent && seriesKey(openEvent) === key) drawSheet(openEvent, openDetail);
+}
+
+/* -- the pitch, attack going up. ESPN counts across from the right. -- */
+const M = 5;                         // drawing units to a metre
+const spot = (x, y) => [Math.round((100 - y) * .68 * M * 10) / 10, Math.round((100 - x) * 1.05 * M * 10) / 10];
+function pitchLines(deep) {
+  const w = 68 * M, mid = 52.5 * M, c = w / 2, box = (half, far, up) => {
+    const y = up ? 0 : 105 * M, d = up ? far : -far;
+    return 'M' + (c - half * M) + ' ' + y + 'v' + d * M + 'h' + half * 2 * M + 'v' + -d * M;
+  };
+  return '<path class="lines" d="M0 0H' + w + 'V' + deep + 'M0 0V' + deep + box(20.16, 16.5, true) + box(9.16, 5.5, true) + box(3.66, -1.6, true) +
+    (deep > mid ? 'M0 ' + mid + 'H' + w : '') + (deep >= 105 * M ? 'M0 ' + deep + 'H' + w + box(20.16, 16.5) + box(9.16, 5.5) : '') + '"/>' +
+    (deep > mid + 9.15 * M ? '<circle class="lines" cx="' + c + '" cy="' + mid + '" r="' + 9.15 * M + '"/>' : '');
+}
+
+/* -- replay the goal -- */
+const goalPoints = g => [...g.steps.map(s => spot(s.x, s.y)), spot(g.end.x, g.end.y)];
+function goalPanel(e, a) {
+  if (!a.goals.length) return '';
+  const g = a.goals[Math.min(goalAt, a.goals.length - 1)], n = a.goals.indexOf(g), pts = goalPoints(g);
+  const deep = Math.min(105 * M, Math.max(40 * M, Math.max(...pts.map(p => p[1])) + 40)), cls = g.team === a.sides[0] ? 'a' : 'b';
+  const names = g.steps.map(s => s.who).filter((w, i, all) => w && w !== all[i - 1]);
+  const how = g.own ? 'own goal' : g.steps[g.steps.length - 1].how === 'penalty' ? 'penalty' : g.steps.length > 2 ? g.steps.length - 1 + ' touches in the move' : '';
+  return '<div class="panel" id="goalPanel"><h3>Replay the goal</h3>' +
+    (a.goals.length > 1 ? '<div class="picks" role="group" aria-label="Goal" style="margin-top:8px">' + a.goals.map((x, i) =>
+      '<button class="pick" data-goal="' + i + '" aria-pressed="' + (i === n) + '">' + esc(x.clock + ' ' + lastName(x.who)) + '</button>').join('') + '</div>' : '') +
+    '<p class="hint"><b>' + esc(g.who || 'Goal') + '</b> ' + esc([g.clock, sideNamed(e, g.team).name, how].filter(Boolean).join(' · ')) + '</p>' +
+    '<div class="stage"><svg class="field" viewBox="-6 -12 ' + (68 * M + 12) + ' ' + (deep + 18) + '" role="img" aria-label="' +
+      esc('The move for the goal: ' + names.join(', to ')) + '">' + pitchLines(deep) +
+      '<path id="gTrail" class="ln s' + cls + '" opacity=".45" d="M' + pts.slice(0, -1).join('L') + '"/>' +
+      '<path id="gShot" class="ln s' + cls + '" style="stroke-width:3" d="M' + pts.slice(-2).join('L') + '"/>' +
+      pts.slice(0, -1).map((p, i) => '<circle class="f' + cls + ' ring gDot" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i === pts.length - 2 ? 7 : 5) + '"/>').join('') +
+      '<text class="who" id="gWho"></text>' +
+      '<circle id="gBall" class="lit ring" r="6" cx="' + pts[pts.length - 1][0] + '" cy="' + pts[pts.length - 1][1] + '"/></svg>' +
+      '<button class="play" data-play>' + PLAY + 'Play</button></div>' +
+    '<div class="move">' + names.map((w, i) => (i === names.length - 1 ? '<b>' + esc(lastName(w)) + '</b>' : '<span>' + esc(lastName(w)) + ' →</span>')).join('') + '</div></div>';
+}
+function playGoal() {
+  const a = (studyOf(openEvent) || {}).analysis, host = $('#goalPanel');
+  if (!a || !host || playing) return;
+  const g = a.goals[Math.min(goalAt, a.goals.length - 1)], pts = goalPoints(g), btn = $('.play', host);
+  const ball = $('#gBall'), trail = $('#gTrail'), shot = $('#gShot'), who = $('#gWho'), dots = $$('.gDot', host);
+  const done = () => { playing = false; btn.innerHTML = PLAY + 'Again'; btn.classList.add('again'); btn.hidden = false; who.textContent = ''; dots.forEach(d => { d.style.opacity = 1; }); };
+  if (calmly()) { who.textContent = ''; return done(); }
+  playing = true; btn.hidden = true;
+  dots.forEach(d => { d.style.opacity = 0; }); shot.setAttribute('d', ''); trail.setAttribute('d', '');
+  const last = pts.length - 2, time = pts.slice(1).map((p, i) => (i === last ? 420 : Math.min(950, 360 + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]) * 2.2)));
+  let leg = -1, began = 0;
+  const arrive = i => {
+    leg = i; began = 0; dots[i].style.opacity = 1;
+    const [x, y] = pts[i], right = x > 34 * M;
+    who.textContent = lastName(g.steps[i].who);
+    who.setAttribute('x', x + (right ? -12 : 12)); who.setAttribute('y', y + 4); who.setAttribute('text-anchor', right ? 'end' : 'start');
+  };
+  const step = now => {
+    if (!ball.isConnected) { playing = false; return; }
+    if (leg < 0) arrive(0);
+    // A touch before each pass: a ball that never stops is a line being drawn.
+    began = began || now + (leg === last ? 260 : 120);
+    const t = Math.max(0, Math.min(1, (now - began) / time[leg])), k = leg === last ? t : 1 - (1 - t) * (1 - t);
+    const [p, q] = [pts[leg], pts[leg + 1]], at = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    ball.setAttribute('cx', at[0]); ball.setAttribute('cy', at[1]);
+    if (leg < last) trail.setAttribute('d', 'M' + [...pts.slice(0, leg + 1), at].join('L')); else shot.setAttribute('d', 'M' + [p, at].join('L'));
+    if (t === 1) { if (leg === last) return setTimeout(done, 500); arrive(leg + 1); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+/** From a goal in the timeline to that goal, playing. */
+function goalFor(k) {
+  const a = (studyOf(openEvent) || {}).analysis, who = (k.players || [])[0];
+  if (!a || !a.goals || k.kind !== 'goal') return -1;
+  const min = t => String(t || '').replace(/[^\d+]/g, '');
+  return a.goals.findIndex(g => min(g.clock) === min(k.clock) && (!who || !g.who || lastName(g.who) === lastName(who)));
+}
+
+/* -- who is on top -- */
+const CW = 340;
+/** A match still being played keeps room for what is left of it. */
+const pressSpan = (e, n) => (e.state === 'in' ? Math.max(n, 90) : n);
+function pressPanel(e, a) {
+  const { bars, halves } = a.pressure, n = bars.length;
+  if (n < 8) return '';
+  const [home, away] = a.sides.map(id => sideNamed(e, id)), w = CW / pressSpan(e, n), H = 46;
+  return '<div class="panel"><h3>Who ' + (e.state === 'in' ? 'is' : 'was') + ' on top</h3>' +
+    '<p class="hint" data-say>Shots, crosses and passes near goal, minute by minute. Dots are goals.</p>' +
+    '<svg class="scrub" data-scrub="press" viewBox="0 -10 ' + CW + ' ' + (H * 2 + 34) + '" role="img" aria-label="' + esc('Pressure through the match: ' + home.name + ' above the line, ' + away.name + ' below') + '">' +
+    halves.map(h => '<path class="axis" d="M' + h * w + ' 0V' + H * 2 + '"/>').join('') +
+    bars.map((v, i) => { const h = Math.max(1, Math.abs(v) / 100 * H); return v ? '<rect class="' + (v > 0 ? 'fa' : 'fb') + '" x="' + (i * w + .5).toFixed(1) + '" y="' + (v > 0 ? H - h : H).toFixed(1) + '" width="' + Math.max(1, w - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1"/>' : ''; }).join('') +
+    '<path class="axis" d="M0 ' + H + 'H' + CW + '"/>' +
+    a.goals.map(g => '<circle class="lit ring" r="5" cx="' + ((g.at + .5) * w).toFixed(1) + '" cy="' + (g.team === a.sides[0] ? -2 : H * 2 + 2) + '"/>').join('') +
+    '<path class="cross" d="M0 0V' + H * 2 + '"/>' +
+    '<text class="tick" x="0" y="' + (H * 2 + 20) + '">Kick-off</text>' + (halves.length ? '<text class="tick" text-anchor="middle" x="' + halves[0] * w + '" y="' + (H * 2 + 20) + '">Half-time</text>' : '') +
+    (e.state === 'post' ? '<text class="tick" text-anchor="end" x="' + CW + '" y="' + (H * 2 + 20) + '">Full time</text>' : '') + '</svg>' +
+    keyLine(home.name + ', above', away.name + ', below') + '</div>';
+}
+
+/* -- the shots -- */
+function shotPanel(e, a) {
+  if (!a.shots.length) return '';
+  const count = id => a.shots.filter(s => s.team === id && !s.own).length;
+  const id = a.sides.includes(shotsOf) ? shotsOf : a.sides.slice().sort((x, y) => count(y) - count(x))[0], cls = id === a.sides[0] ? 'a' : 'b';
+  const list = a.shots.filter(s => s.team === id && !s.own).sort((x, y) => x.goal - y.goal), deep = 46 * M;
+  return '<div class="panel"><h3>Shot map</h3>' +
+    '<div class="picks" role="group" aria-label="Side" style="margin-top:8px">' + a.sides.map(x =>
+      '<button class="pick" data-shots="' + esc(x) + '" aria-pressed="' + (x === id) + '">' + esc((sideNamed(e, x).abbr || sideNamed(e, x).name) + ' ' + count(x)) + '</button>').join('') + '</div>' +
+    '<p class="hint" data-say>A bigger circle is a better chance. Filled ones went in. Tap one.</p>' +
+    '<svg data-map="' + esc(id) + '" viewBox="-6 -12 ' + (68 * M + 12) + ' ' + (deep + 14) + '" role="img" aria-label="' + esc(sideNamed(e, id).name + ': ' + list.length + ' shots, ' + list.filter(s => s.goal).length + ' scored') + '">' + pitchLines(deep) +
+    list.map(s => { const [x, y] = spot(Math.max(s.x, 58), s.y); return '<circle class="s' + cls + (s.goal ? ' f' + cls : '') + '" data-i="' + a.shots.indexOf(s) + '" cx="' + x + '" cy="' + y + '" r="' + (5 + Math.sqrt(s.xg || .03) * 16).toFixed(1) + '" stroke-width="2"' + (s.goal ? '' : ' fill="transparent"') + '/>'; }).join('') + '</svg>' +
+    (a.xg ? '<div class="odds" style="margin:12px 0 0"><div class="' + (a.xg[0] < a.xg[1] ? 'dim' : '') + '"><b>' + a.xg[0].toFixed(1) + '</b><span>' + esc(sideNamed(e, a.sides[0]).name) + '</span></div><div class="' + (a.xg[1] < a.xg[0] ? 'dim' : '') + '"><b>' + a.xg[1].toFixed(1) + '</b><span>' + esc(sideNamed(e, a.sides[1]).name) + '</span></div></div>' +
+      '<p class="hint" style="margin:8px 0 0">Expected goals: how many these shots would usually bring.</p>' : '') + '</div>';
+}
+
+/* -- the chance of winning -- */
+function chanceText(e, a, i) {
+  const [inn, over, p] = a.win.points[i], up = p >= 50, r = a.race.find(x => x.n === inn), o = r && r.overs.find(x => x[0] === over);
+  const lost = r ? r.overs.filter(x => x[0] <= over).reduce((s, x) => s + x[2], 0) : 0;
+  return '<b>' + esc((up ? sideNamed(e, a.win.team) : sideNamed(e, a.sides.find(s => s !== a.win.team))).name + ' ' + (up ? p : 100 - p) + '%') + '</b> ' +
+    esc((inn === 1 ? '' : 'chase, ') + 'over ' + over + (o ? ' · ' + sideNamed(e, r.team).abbr + ' ' + o[1] + '/' + lost : ''));
+}
+function chancePanel(e, a) {
+  if (!a.win || a.win.points.length < 2) return '';
+  const ps = a.win.points, H = 120, live = e.state === 'in', n = ps.length, x = i => i / (n - 1) * CW, y = p => H - p / 100 * H;
+  const d = 'M' + ps.map((q, i) => x(i).toFixed(1) + ' ' + y(q[2]).toFixed(1)).join('L'), split = ps.findIndex(q => q[0] !== ps[0][0]);
+  const home = sideNamed(e, a.win.team), away = sideNamed(e, a.sides.find(s => s !== a.win.team)), now = ps[n - 1][2], uid2 = 'w' + String(e.id).replace(/\W/g, '');
+  const turnRow = t => '<div class="swing"><span>' + esc(t.outs.length ? t.outs.map(lastName).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' out' : t.runs + ' runs') +
+    '<small>' + esc((t.inn === 1 ? '' : 'Chase, ') + 'over ' + t.over + (t.outs.length ? ' · ' + t.runs + ' run' + (t.runs === 1 ? '' : 's') : '')).replace(/^over/, 'Over') + '</small></span><b>+' + t.by + '% ' + esc(sideNamed(e, t.to).abbr) + '</b></div>';
+  return '<div class="panel"><h3>' + (live ? 'Chance of winning' : 'How the chances moved') + '</h3>' +
+    (live ? '<div class="odds"><div class="' + (now < 50 ? 'dim' : '') + '"><b>' + now + '%</b><span>' + esc(home.name) + '</span></div><div class="' + (now > 50 ? 'dim' : '') + '"><b>' + (100 - now) + '%</b><span>' + esc(away.name) + '</span></div></div>' : '') +
+    '<p class="hint" data-say>Slide along the line to see any over.</p>' +
+    '<svg class="scrub" data-scrub="chance" viewBox="0 -8 ' + CW + ' ' + (H + 28) + '" role="img" aria-label="' + esc('Chance of winning, over by over. ' + (live ? home.name + ' ' + now + ' percent now' : e.summary || '')) + '">' +
+    '<clipPath id="' + uid2 + 'a"><rect x="-4" y="-8" width="' + (CW + 8) + '" height="' + (H / 2 + 8) + '"/></clipPath><clipPath id="' + uid2 + 'b"><rect x="-4" y="' + H / 2 + '" width="' + (CW + 8) + '" height="' + (H / 2 + 8) + '"/></clipPath>' +
+    '<path class="axis" d="M0 ' + H / 2 + 'H' + CW + 'M0 0H' + CW + 'M0 ' + H + 'H' + CW + (split > 0 ? 'M' + x(split - .5) + ' 0V' + H : '') + '"/>' +
+    [['a', 0], ['b', 1]].map(([k]) => '<g clip-path="url(#' + uid2 + k + ')"><path class="f' + k + '" opacity=".1" d="' + d + 'L' + CW + ' ' + H / 2 + 'L0 ' + H / 2 + 'Z"/><path class="ln s' + k + '" d="' + d + '"/></g>').join('') +
+    a.win.turns.map(t => { const i = ps.findIndex(q => q[0] === t.inn && q[1] === t.over); return '<circle class="lit ring" r="5" cx="' + x(i).toFixed(1) + '" cy="' + y(ps[i][2]).toFixed(1) + '"/>'; }).join('') +
+    '<path class="cross" d="M0 0V' + H + '"/>' +
+    '<text class="tick" x="0" y="' + (H + 16) + '">1st innings</text>' + (split > 0 && x(split) < CW - 48 ? '<text class="tick" x="' + (x(split - .5) + 4) + '" y="' + (H + 16) + '">Chase</text>' : '') + '</svg>' +
+    keyLine(home.name + ', top', away.name + ', bottom') +
+    (a.win.turns.length ? '<div class="swings"><h3>Biggest swings</h3>' + a.win.turns.map(turnRow).join('') + '</div>' : '') + '</div>';
+}
+
+/* -- the race -- */
+function racePanel(e, a) {
+  const all = a.race.filter(r => r.overs.length);
+  if (!all.length) return '';
+  const most = Math.max(...all.map(r => r.overs[r.overs.length - 1][1]), 1), far = Math.max(...all.map(r => r.overs[r.overs.length - 1][0]), a.win ? a.win.overs : 1);
+  const H = 150, x = o => o / far * CW, y = v => H - v / most * H, step = most > 400 ? 200 : most > 150 ? 50 : 25;
+  const grid = []; for (let v = step; v <= most; v += step) grid.push(v);
+  const seen = {};
+  const lines = all.map(r => {
+    const k = r.team === a.sides[0] ? 'a' : 'b', again = seen[k]; seen[k] = true;
+    return '<path class="ln s' + k + '"' + (again ? ' stroke-dasharray="2 5"' : '') + ' d="M0 ' + H + r.overs.map(o => 'L' + x(o[0]).toFixed(1) + ' ' + y(o[1]).toFixed(1)).join('') + '"/>' +
+      r.overs.filter(o => o[2]).map(o => '<circle class="f' + k + ' ring" r="' + (far > 60 ? 4 : 5) + '" cx="' + x(o[0]).toFixed(1) + '" cy="' + y(o[1]).toFixed(1) + '"/>').join('');
+  });
+  const name = k => { const id = a.sides[k], r = all.filter(z => z.team === id); return r.length ? sideNamed(e, id).name + ' ' + r.map(z => z.overs[z.overs.length - 1][1]).join(' & ') : ''; };
+  const keys = [name(0), name(1)];
+  return '<div class="panel"><h3>Run race</h3><p class="hint" data-say>Runs after each over. A dot is a wicket.</p>' +
+    '<svg class="scrub" data-scrub="race" data-far="' + far + '" viewBox="0 -8 ' + CW + ' ' + (H + 28) + '" role="img" aria-label="' + esc('Runs over by over: ' + keys.filter(Boolean).join(', ')) + '">' +
+    grid.map(v => '<path class="axis" d="M0 ' + y(v).toFixed(1) + 'H' + CW + '"/><text class="tick" x="0" y="' + (y(v) - 4).toFixed(1) + '">' + v + '</text>').join('') + '<path class="axis" d="M0 ' + H + 'H' + CW + '"/>' +
+    lines.join('') + '<path class="cross" d="M0 0V' + H + '"/>' +
+    '<text class="tick" x="0" y="' + (H + 16) + '">Over 1</text><text class="tick" text-anchor="end" x="' + CW + '" y="' + (H + 16) + '">' + far + '</text></svg>' +
+    '<div class="key">' + keys.map((t, k) => (t ? '<span' + (k ? ' class="kb"' : '') + '><i></i>' + esc(t) + '</span>' : '')).join('') + (all.length > 2 ? '<span>Dotted: second time in</span>' : '') + '</div></div>';
+}
+
+/* -- how good it was -- */
+const worthWord = s => (s >= 8 ? 'Great match' : s >= 6 ? 'Good match' : 'Quiet match');
+const worthPanel = w => '<div class="panel"><div class="worth"><b>' + w.score.toFixed(1) + '</b><div><h3>' + worthWord(w.score) + '</h3><p>' +
+  esc(w.why.length ? cap(w.why.join(', ')) : 'How good it was to watch, out of 10') + '</p></div></div></div>';
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const worthKnown = {};               // match -> { score, why } | null, asked for once
+async function loadWorth(list) {
+  const want = list.filter(e => e.state === 'post' && Date.now() - Date.parse(e.date) < 3 * 86400000 && worthKnown[e.id] === undefined).slice(0, 8);
+  if (!want.length) return;
+  want.forEach(e => { worthKnown[e.id] = null; });
+  try {
+    const { worth } = await api('/sports/worth?ids=' + encodeURIComponent(want.map(e => e.league + '|' + e.id).join(',')));
+    Object.assign(worthKnown, worth || {});
+    if (Object.keys(worth || {}).length) drawBoard();
+  } catch (_) { /* a board without them is still the board */ }
+}
+/** On a row: always when the score is hidden, which is when it is useful, and otherwise only for the ones not to miss. */
+function worthChip(e) {
+  const w = e.state === 'post' && worthKnown[e.id];
+  return !w || (!spoiled(e) && w.score < 8) ? '' : '<span class="mworth">' + worthWord(w.score) + (spoiled(e) ? ' ' + w.score.toFixed(1) : '') + '</span>';
+}
+
+/* -- fingers -- */
+function scrubTo(svg, clientX) {
+  const s = studyOf(openEvent), a = s && s.analysis;
+  if (!a) return;
+  const box = svg.getBoundingClientRect(), f = Math.max(0, Math.min(1, (clientX - box.left) / box.width)), say = $('[data-say]', svg.parentNode);
+  const e = openEvent, kind = svg.dataset.scrub;
+  let at = f;
+  if (kind === 'press') {
+    const n = a.pressure.bars.length, span = pressSpan(e, n), i = Math.min(n - 1, Math.floor(f * span)), v = a.pressure.bars[i], half = a.pressure.halves.filter(h => i >= h).length, from = half ? a.pressure.halves[half - 1] : 0;
+    at = (i + .5) / span;
+    const m = [0, 45, 90, 105][half] + i - from + 1, full = [45, 90, 105, 120][half];
+    say.innerHTML = '<b>' + (m > full ? full + '+' + (m - full) : m) + '′</b> ' + esc(Math.abs(v) < 12 ? 'Even' : sideNamed(e, a.sides[v > 0 ? 0 : 1]).name + (Math.abs(v) > 60 ? ' well on top' : ' on top'));
+  } else if (kind === 'chance') {
+    const n = a.win.points.length, i = Math.round(f * (n - 1));
+    at = i / (n - 1); say.innerHTML = chanceText(e, a, i);
+  } else {
+    const far = Number(svg.dataset.far), o = Math.max(1, Math.round(f * far));
+    at = o / far;
+    say.innerHTML = '<b>Over ' + o + '</b> ' + esc(a.race.filter(r => r.overs.some(z => z[0] === o)).map(r => {
+      const lost = r.overs.filter(z => z[0] <= o).reduce((t, z) => t + z[2], 0);
+      return sideNamed(e, r.team).abbr + ' ' + r.overs.find(z => z[0] === o)[1] + '/' + lost;
+    }).join(' · '));
+  }
+  const line = $('.cross', svg);
+  line.style.opacity = 1; line.setAttribute('transform', 'translate(' + at * CW + ' 0)');
+}
+['pointerdown', 'pointermove'].forEach(kind => $('#sheetBody').addEventListener(kind, ev => {
+  const svg = ev.target.closest && ev.target.closest('.scrub');
+  if (svg) scrubTo(svg, ev.clientX);
+}));
+$('#sheetBody').addEventListener('click', ev => {
+  const at = q => ev.target.closest(q), a = (studyOf(openEvent) || {}).analysis;
+  if (at('[data-play]')) return playGoal();
+  if (at('[data-ask]')) return askMatch(at('[data-ask]').dataset.ask);
+  if (at('[data-listen]')) return listening ? hush() : listen();
+  const watch = at('[data-watch]');
+  if (watch) {
+    goalAt = Number(watch.dataset.watch); playNext = true; sheetTab = 'analysis';
+    return drawSheet(openEvent, openDetail);
+  }
+  const map = at('[data-map]');
+  if (map && a) {
+    // The nearest one: some are five units wide, and a thumb is forty.
+    const near = $$('circle[data-i]', map).map(c => { const r = c.getBoundingClientRect(); return [Math.hypot(r.left + r.width / 2 - ev.clientX, r.top + r.height / 2 - ev.clientY) - r.width / 2, c]; }).sort((p, q) => p[0] - q[0])[0];
+    if (!near || near[0] > 40) return;
+    const s = a.shots[near[1].dataset.i];
+    $$('circle[data-i]', map).forEach(c => { c.style.opacity = c === near[1] ? 1 : .35; });
+    $('[data-say]', map.parentNode).innerHTML = '<b>' + esc(s.who || 'Shot') + '</b> ' + esc([s.clock, s.goal ? 'goal' : s.on ? 'saved' : 'missed or blocked', s.xg === null ? '' : Math.max(1, Math.round(s.xg * 100)) + '% chance of scoring'].filter(Boolean).join(' · '));
+  }
+});
+$('#sheetBody').addEventListener('input', ev => { if (ev.target.id === 'askQ') askDraft = ev.target.value; });
+$('#sheetBody').addEventListener('submit', ev => { ev.preventDefault(); askMatch($('#askQ').value); });
+
+/* ------------------------------------------------------- listen live ---- */
+/* The phone reads the commentary out while the match is open. Starting needs
+   a tap, which is the browser's rule, and the screen is asked to stay on,
+   because the voice stops when it goes off. */
+let listening = '', heardTo = null, awake = null;
+const canSpeak = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance === 'function';
+const EAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6m2.8-8.8a8.2 8.2 0 0 1 0 11.6"/></svg>';
+const listenButton = e => (!canSpeak || e.state !== 'in' ? '' : '<button class="pick listen" data-listen aria-pressed="' + (listening === seriesKey(e)) + '">' + EAR + (listening === seriesKey(e) ? 'Stop' : 'Listen') + '</button>');
+function speak(text) {
+  const u = new SpeechSynthesisUtterance(String(text).replace(/(\d+)\/(\d+)/g, '$1 for $2').replace(/(\d)\s*[–-]\s*(\d)/g, '$1, $2').replace(/\s+/g, ' ').trim());
+  u.lang = 'en-GB'; u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+/** Oldest first, each with something that stays the same between two reads of it. */
+const spoken = (e, d) => (e.sport === 'cricket' ? ((d && d.balls) || []).map(b => ({ id: String(b.seq), text: b.text + (/\.6$/.test(b.over) && b.score ? '. End of the over, ' + b.score.replace(/\/10$/, ' all out') : '') }))
+  : ((d && d.commentary) || []).map(c => ({ id: (c.clock || '') + '|' + c.text, text: c.text }))).filter(x => x.text).reverse();
+const stayOn = async () => { try { awake = await navigator.wakeLock.request('screen'); } catch (_) { awake = null; } };
+function listen() {
+  const e = openEvent;
+  if (!e || !canSpeak) return;
+  speechSynthesis.cancel();
+  listening = seriesKey(e);
+  const all = spoken(e, openDetail);
+  heardTo = new Set(all.map(x => x.id));
+  const [a, b] = orderSides(e);
+  speak(e.sport === 'cricket' ? e.teams.filter(t => t.score).map(t => t.name + ' ' + String(t.score).replace(/\s*\(.*?\)/g, '')).join('. ') : a.name + ' ' + (a.score || 0) + ', ' + b.name + ' ' + (b.score || 0));
+  if (all.length) speak(all[all.length - 1].text);
+  stayOn();
+  drawSheet(openEvent, openDetail);
+}
+function hush(quietly) {
+  if (!listening) return;
+  listening = ''; heardTo = null;
+  speechSynthesis.cancel();
+  if (awake) { try { awake.release(); } catch (_) {} awake = null; }
+  if (!quietly && openEvent) drawSheet(openEvent, openDetail);
+}
+function hearNew(e, d) {
+  if (!listening) return;
+  if (listening !== seriesKey(e)) return hush(true);
+  const fresh = spoken(e, d).filter(x => !heardTo.has(x.id));
+  fresh.forEach(x => heardTo.add(x.id));
+  // After a gap, the last few. Reading out ten minutes of throw-ins is not live.
+  fresh.slice(-4).forEach(x => speak(x.text));
+  if (e.state === 'post') { speak(e.sport === 'cricket' ? e.summary || 'The match is over' : 'Full time'); listening = ''; heardTo = null; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && listening) stayOn(); });
 
 /* ------------------------------------------------- one-match alerts ---- */
 const matchFollowed = e => (prefs.matches || []).some(m => String(m.id) === String(e.id));
