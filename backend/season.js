@@ -22,6 +22,13 @@ const TRIED = new Set(['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'eng.2', 'ne
 const OLD = { own: 16, keep: .85, newAttack: .88, newDefence: 1.12 };
 const SPREAD = .08;                          // how far a side's form may drift by the end
 const HOME = 1.5, AWAY = 1.2;                // goals, before a league has shown its own
+/* Twenty overs a side. One match is close to a coin toss -- over five seasons
+   of the IPL and the Big Bash the better side by net run rate won barely more
+   than half -- so what decides these is the table and what is left to play,
+   and the ratings are kept weak on purpose. From the start, a quarter, a half
+   and three quarters of the way through those seasons: given 20%, 23% made
+   the top four; given 41%, 40%; given 79%, 86%. */
+const T20 = { leagues: new Set(['cricket/8044', 'cricket/8048']), own: 12, pull: .3, spread: .35, top: 4 };
 const FRESH_MS = 3 * 60 * 60 * 1000, PAST_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Results are [home id, away id, goals, goals]; `start` is what each side was thought to be. */
@@ -119,8 +126,12 @@ function createSeason({ keepFew, standings, getJson = fetchJson, now = Date.now 
     for (const [h, a, x, z] of results) for (const [t, f, g] of [[h, x, z], [a, z, x]]) {
       const r = sum.get(t); r.played++; r.gd += f - g; r.pts += f > g ? 3 : f === g ? 1 : 0;
     }
+    // How it got here, for the chart of the race and the home and away tables.
+    const spot = new Map(ids.map((t, i) => [t, i]));
+    const story = mine.filter(m => m.score).sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map(m => [spot.get(m.home), spot.get(m.away), ...m.score, String(m.date).slice(0, 10)]);
     const round = v => Math.round(v * 1000) / 1000;
-    return { league, season, spread: SPREAD, home: round(s.home), away: round(s.away), zones: zonesOf(rows), left,
+    return { league, season, story, spread: SPREAD, home: round(s.home), away: round(s.away), zones: zonesOf(rows), left,
       teams: rows.map((r, i) => {
         const [pts, win, draw] = [r.points, r.win, r.draw].map(Number), docked = pts - (3 * win + draw), t = sum.get(ids[i]);
         return { id: ids[i], name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, played: t.played, gd: t.gd,
@@ -128,11 +139,42 @@ function createSeason({ keepFew, standings, getJson = fetchJson, now = Date.now 
       }) };
   }
 
-  return { offers: league => TRIED.has(league), async get(league) {
-    if (!TRIED.has(league)) return null;
+  async function cricketYear(league, y) {
+    const json = await getJson(`${SITE}/${league}/scoreboard?dates=${y}&limit=400`, 30000);
+    return (json || {}).events || [];
+  }
+  async function cricket(league) {
+    const y = new Date(now()).getUTCFullYear(), all = new Map();
+    for (const e of (await Promise.all([y - 1, y, y + 1].map(x => cricketYear(league, x)))).flat()) all.set(String(e.id), e);
+    const season = Math.max(...[...all.values()].map(e => Number((e.season || {}).year)).filter(Number.isFinite));
+    if (!Number.isFinite(season)) return null;
+    const table = await standings(league), rows = ((table && table.groups) || []).length === 1 ? table.groups[0].rows : [];
+    if (rows.length < 6) return null;
+    const at = new Map(rows.map((r, i) => [String(r.id), i])), sum = rows.map(() => ({ pts: 0, played: 0 })), left = [], finals = [];
+    for (const e of all.values()) {
+      if (Number((e.season || {}).year) !== season) continue;
+      const comp = (e.competitions || [])[0] || {}, type = (comp.status || {}).type || {}, sides = comp.competitors || [];
+      const [i, j] = sides.map(c => at.get(String((c.team || {}).id)));
+      if (!/^\d+\w\w match/i.test(comp.description || e.description || '')) { finals.push(e); continue; }
+      if (i === undefined || j === undefined) continue;
+      if (type.state !== 'post') { left.push([i, j, String(e.id), e.date]); continue; }
+      const won = sides.findIndex(c => String(c.winner) === 'true');
+      [i, j].forEach((t, k) => { sum[t].played++; sum[t].pts += won < 0 ? 1 : won === k ? 2 : 0; });
+    }
+    // Who is in the finals is known once the last league match is over, and by then there is nothing to play out.
+    if (!left.length) return null;
+    left.sort((p, q) => String(p[3]).localeCompare(String(q[3])));
+    const round = v => Math.round(v * 1000) / 1000;
+    return { league, sport: 'cricket', season, spread: T20.spread, zones: { up: false, top: T20.top, second: 2, down: 0 }, left,
+      teams: rows.map((r, i) => { const n = sum[i].played, nrr = Number(r.nrr) || 0;
+        return { id: String(r.id), name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, ...sum[i], gd: nrr, rate: round(T20.pull * nrr * n / (n + T20.own)) }; }) };
+  }
+
+  return { offers: league => TRIED.has(league) || T20.leagues.has(league), async get(league) {
+    if (!TRIED.has(league) && !T20.leagues.has(league)) return null;
     const hit = kept.get(league);
     if (hit && now() - hit.at < 10 * 60 * 1000) return hit.value;
-    if (!asking.has(league)) asking.set(league, build(league).then(value => { kept.set(league, { at: now(), value }); return value; })
+    if (!asking.has(league)) asking.set(league, (T20.leagues.has(league) ? cricket : build)(league).then(value => { kept.set(league, { at: now(), value }); return value; })
       .catch(e => { if (hit) return hit.value; throw e; }).finally(() => asking.delete(league)));
     return asking.get(league);
   } };

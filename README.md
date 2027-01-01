@@ -589,6 +589,33 @@ five on average. Level sides are separated by goal difference, which is not ever
 Only those eight leagues are offered: the top divisions of England, Spain, Italy, Germany,
 France, the Netherlands and Portugal, and the Championship.
 
+The Big Bash and the IPL have one too, for the top two and the top four. One Twenty20 match is
+close to a coin toss, so there the table and the matches left do most of the work and net run
+rate only a little. Tried on eleven seasons of the two since 2021: of the sides given about 20%, 23% made
+the top four; 41%, 40%; 79%, 86%. The tab is there while there are league matches to play.
+
+### How a league got here
+
+The same eight leagues have a **Race** tab: every side's place at the end of each week, two of
+them picked out, and who has climbed and slid in the last few. It starts once the sides have
+played about three each. Their tables can also be read for home matches, away matches and the
+last six. All of it is counted on the phone from the results `/sports/season` sends.
+
+### The whole draw
+
+A cup has a **Bracket** tab. ESPN has no bracket, only matches with the name of their round, so
+`backend/cup.js` pairs up the legs, adds them up and stands each tie beside the one its winner
+went on to. It is drawn from the quarter-finals on, with the round of 16 before them; a cup that is
+drawn afresh each round has no tree before that, so it is a list. Until this season's knockout
+is drawn, last season's is shown and says so.
+
+### In the phone's own calendar
+
+**Alerts > iPhone Calendar** gives a `webcal://` link to every match of the teams you follow,
+which the phone then keeps up to date by itself, a few times a day. The address is a long random
+one of its own, and opens the calendar and nothing else. If any team's list cannot be fetched
+the answer is a 503 and not a shorter calendar, which would take matches off the phone.
+
 ### Your predictions
 
 Call a football score (3 points for the score, 1 for the result) or a cricket winner (1 point),
@@ -670,6 +697,9 @@ POST /sports/ask         {userId, league, id, question}   a question about one m
 GET  /sports/team?id=football:359          one team, its last six and next eight (backend/teams.js)
 GET  /sports/day?from=&to=   every match between two moments, a day apart
 GET  /sports/season?league=  how good each side is and what is left to play
+GET  /sports/cup?league=     a cup's rounds and ties, and who went through
+POST /sports/calendar        { userId } -> the address of that phone's calendar
+GET  /sports/calendar/:key   that calendar, as text/calendar
 GET  /sports/teams?league=soccer/eng.1   team list for picking favourites
 GET  /sports/live?leagues=a,b            current matches (cached ~20s)
 GET  /sports/match?league=&id=           one match plus its detail feed

@@ -464,7 +464,7 @@ h3:first-child{margin-top:0}
 /* A small choice inside a tab: which innings, how much of the timeline. */
 .picks{flex:0 0 auto;display:flex;gap:8px;margin-bottom:var(--gap);overflow-x:auto;scrollbar-width:none}
 .picks::-webkit-scrollbar{display:none}
-.pick{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:999px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--sep);color:var(--label-2);
+.pick{flex:0 0 auto;min-width:44px;min-height:36px;padding:6px 12px;border-radius:999px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--sep);color:var(--label-2);
   font:inherit;font-size:calc(13px * var(--ts));font-weight:600;position:relative;cursor:pointer;white-space:nowrap}
 .pick::after{content:"";position:absolute;inset:-4px 0}
 .pick[aria-pressed="true"]{background:var(--lift);color:var(--label);box-shadow:var(--shadow)}
@@ -1089,6 +1089,53 @@ textarea.code:focus{outline:none;border-color:var(--accent);background:var(--sur
 .pdone b{display:block;font-size:calc(14px * var(--ts));font-weight:600;line-height:1.3}
 .pdone small{display:block;margin-top:2px;font-size:calc(12px * var(--ts));color:var(--label-2)}
 
+/* The race: two lines worth following, and the rest for company. */
+.rsels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(130px * var(--ts))),1fr));gap:8px;margin:12px 0}
+.rsel{position:relative;display:flex;align-items:center;min-width:0;min-height:44px;border-radius:12px;background:var(--fill)}
+.rsel i{position:absolute;left:12px;width:12px;height:4px;border-radius:2px;background:var(--a);pointer-events:none} .rsel.b i{background:var(--b)}
+.rsel select{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;padding:0 24px 0 32px;border:0;border-radius:12px;background:none;color:var(--label);font:inherit;font-size:max(16px,calc(14px * var(--ts)));font-weight:600;text-overflow:ellipsis}
+.rsel::after{content:"";position:absolute;right:12px;width:6px;height:6px;border:solid var(--label-3);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+.rrest path{fill:none;stroke:var(--label-3);stroke-width:1;opacity:.28;stroke-linejoin:round}
+.rl{fill:none;stroke:var(--a);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round} .rl.b{stroke:var(--b)}
+.rd{fill:var(--a);stroke:var(--surface);stroke-width:2} .rd.b{fill:var(--b)}
+.rt{font-size:11px;fill:var(--label-3)} .rt.on{fill:var(--label);font-weight:700}
+.rsay{margin:8px 0 0;min-height:2.8em;font-size:calc(13px * var(--ts));line-height:1.4;color:var(--label-2)} .rsay b{color:var(--label)}
+.mover{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;text-align:left;border-radius:0}
+.mover + .mover{border-top:1px solid var(--sep)}
+.mover img{width:24px;height:24px;object-fit:contain;flex:0 0 24px}
+.mover span{flex:1 1 auto;min-width:0;font-size:calc(14px * var(--ts));font-weight:600;line-height:1.3}
+.mover small{display:block;margin-top:2px;font-size:calc(12px * var(--ts));font-weight:400;color:var(--label-2)}
+.mover b{font-size:calc(13px * var(--ts));font-weight:600;color:var(--label-2);font-variant-numeric:tabular-nums}
+.mover:active,.trow:active,.tie:active{opacity:.6}
+
+/* The whole draw on one page: crests and scores, the two halves meeting in the middle. */
+.tree{--h:224px;display:flex;gap:8px;height:var(--h);margin-top:16px}
+.tcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:space-around}
+.tcol.mid{position:relative;flex-grow:1.15;justify-content:center}
+.champ{position:absolute;left:50%;top:calc(50% - 76px);width:40px;height:40px;object-fit:contain;transform:translateX(-50%)}
+.tie{position:relative;display:block;width:100%;height:48px;padding:4px 2px;border-radius:8px;background:var(--fill)}
+.tie.none{background:none;box-shadow:inset 0 0 0 1px var(--sep)}
+.tie.me{box-shadow:inset 0 0 0 1.5px var(--accent)} .tie.live{box-shadow:inset 0 0 0 1.5px var(--live)}
+.tie > span{display:flex;align-items:center;justify-content:center;gap:4px;height:20px}
+.tie img{width:16px;height:16px;object-fit:contain;flex:0 1 16px;min-width:12px}
+.tie b{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.tie .out,.trow .out{opacity:.45}
+.tie.lk::before{content:"";position:absolute;top:50%;height:calc(var(--h) / var(--n) / 2);width:4px;transform:translateY(-50%);border:1px solid var(--label-3);opacity:.5}
+.l .tie.lk::before{left:-8px;border-left:0} .r .tie.lk::before{right:-8px;border-right:0}
+.tie.lk::after{content:"";position:absolute;top:50%;width:4px;height:1px;background:var(--label-3);opacity:.5}
+.l .tie.lk::after{left:-4px} .r .tie.lk::after{right:-4px}
+.mid .tie.lk::before{left:-8px;right:-8px;width:auto;height:1px;border:0;background:linear-gradient(90deg,var(--label-3) 8px,transparent 8px calc(100% - 8px),var(--label-3) calc(100% - 8px))}
+.mid .tie.lk::after{display:none}
+.trow{display:block;width:100%;padding:12px var(--pad);text-align:left;border-radius:0}
+.trow + .trow{border-top:1px solid var(--sep)}
+.trow > span{display:flex;align-items:center;gap:8px;min-height:24px;font-size:calc(15px * var(--ts))}
+.trow img{width:20px;height:20px;object-fit:contain;flex:0 0 20px}
+.trow i{flex:1 1 auto;min-width:0;font-style:normal;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow.me i{font-weight:700}
+.trow b{font-weight:700;font-variant-numeric:tabular-nums}
+.trow small{display:block;margin-top:4px;font-size:calc(12px * var(--ts));color:var(--label-2)}
+a.btn{display:block;text-align:center;text-decoration:none} a.btn[aria-disabled]{opacity:.4}
+
 /* The season played out. One hue for how likely, another only for going down. */
 .odds td{height:44px}
 .odds th{letter-spacing:0;white-space:nowrap}
@@ -1282,6 +1329,14 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <p class="sub">Dark by default. Automatic follows your phone.</p>
         <div class="seg" id="themeSeg" role="tablist" aria-label="Theme"><span class="thumb" id="themeThumb"></span></div>
         <div id="spoilRow" style="margin-top:6px"></div>
+      </div></details>
+
+      <details class="fold" id="calFold"><summary><h2>iPhone Calendar</h2><span class="at"></span></summary><div class="in">
+        <p class="sub">Every match of the teams you follow, in the Calendar app. New fixtures, changed
+          kick-offs and results arrive there by themselves.</p>
+        <a class="btn" id="calGo" role="button" aria-disabled="true">Add to Calendar</a>
+        <p class="note" id="calNote" style="margin-top:8px">Your iPhone asks once. Tap <b>Subscribe</b>, then <b>Done</b>.</p>
+        <button class="lnk" id="calCopy" style="margin-top:12px;text-align:left" hidden>Copy the link for another calendar</button>
       </div></details>
 
       <details class="fold"><summary><h2>Home Screen widget</h2><span class="at"></span></summary><div class="in">
@@ -2520,7 +2575,7 @@ function drawDay() {
 const seasons = {};                    // league -> { at, season } or { loading }
 async function loadSeason(league) {
   const had = seasons[league];
-  if (!/^soccer\//.test(league) || (had && (had.loading || Date.now() - had.at < (had.error ? 60000 : 1200000)))) return;
+  if (!/^(soccer\/|cricket\/80(44|48)$)/.test(league) || (had && (had.loading || Date.now() - had.at < (had.error ? 60000 : 1200000)))) return;
   seasons[league] = { ...had, loading: true };
   try { seasons[league] = { season: (await api('/sports/season?league=' + encodeURIComponent(league))).season, at: Date.now() }; }
   catch (_) { seasons[league] = { ...had, loading: false, error: true, at: Date.now() }; }
@@ -2532,8 +2587,18 @@ const played = new Map();              // the last few answers: the same questio
 function playOut(s, said = {}) {
   const key = s.league + seasons[s.league].at + JSON.stringify(said);
   if (played.has(key)) return played.get(key);
+  const out = (s.sport === 'cricket' ? playOvers : playGoals)(s, said);
+  played.set(key, out);
+  while (played.size > 12) played.delete(played.keys().next().value);
+  return out;
+}
+function diceBox() {
   let seed = 20270101;
-  const dice = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const bell = dice => Math.sqrt(-2 * Math.log(1 - dice())) * Math.cos(6.283185307 * dice());
+function playGoals(s, said) {
+  const dice = diceBox();
   const n = s.teams.length, left = s.left.map(([h, a, id]) => [h, a, s.home * s.teams[h].attack * s.teams[a].defence, s.away * s.teams[a].attack * s.teams[h].defence, said[id]]);
   const goals = (l, u) => { let p = Math.exp(-l), sum = p, k = 0; while (u > sum && k < 15) { k++; p *= l / k; sum += p; } return k; };
   const pts = new Float64Array(n), gd = new Float64Array(n), form = new Float64Array(n), rank = new Float64Array(n);
@@ -2541,7 +2606,7 @@ function playOut(s, said = {}) {
   for (let t = 0; t < SEASONS; t++) {
     for (let i = 0; i < n; i++) {
       pts[i] = s.teams[i].pts; gd[i] = s.teams[i].gd;
-      form[i] = Math.exp(s.spread * Math.sqrt(-2 * Math.log(1 - dice())) * Math.cos(6.283185307 * dice()));
+      form[i] = Math.exp(s.spread * bell(dice));
     }
     for (const [h, a, lh, la, want] of left) {
       const r = form[h] / form[a];
@@ -2560,23 +2625,45 @@ function playOut(s, said = {}) {
     }
   }
   out.forEach(o => { for (const k of ['win', 'top', 'down']) o[k] = 100 * o[k] / SEASONS; o.pts /= SEASONS; });
-  played.set(key, out);
-  while (played.size > 12) played.delete(played.keys().next().value);
   return out;
 }
+/** Twenty overs a side: two points or none, and net run rate to part those level. */
+function playOvers(s, said) {
+  const dice = diceBox(), n = s.teams.length, games = s.teams.map((t, i) => t.played + s.left.filter(m => m[0] === i || m[1] === i).length);
+  const out = s.teams.map(() => ({ two: 0, top: 0, pts: 0 })), pts = new Float64Array(n), run = new Float64Array(n), form = new Float64Array(n), place = s.teams.map((_, i) => i);
+  for (let t = 0; t < SEASONS; t++) {
+    for (let i = 0; i < n; i++) { pts[i] = s.teams[i].pts; run[i] = s.teams[i].gd * s.teams[i].played; form[i] = s.teams[i].rate + s.spread * bell(dice); }
+    for (const [a, b, id] of s.left) {
+      const luck = dice(), by = Math.abs(bell(dice)) * 1.6, first = said[id] ? said[id] === 'h' : luck < 1 / (1 + Math.exp(form[b] - form[a]));
+      pts[first ? a : b] += 2; run[a] += first ? by : -by; run[b] += first ? -by : by;
+    }
+    place.sort((x, y) => pts[y] - pts[x] || run[y] / games[y] - run[x] / games[x]);
+    for (let p = 0; p < n; p++) { const o = out[place[p]]; o.pts += pts[place[p]]; if (p < 2) o.two++; if (p < s.zones.top) o.top++; }
+  }
+  out.forEach(o => { o.two *= 100 / SEASONS; o.top *= 100 / SEASONS; o.pts /= SEASONS; });
+  return out;
+}
+/** What to call each side: the word it goes by, or its initials where two share the word. */
+function seasonNames(s) {
+  if (s.sport !== 'cricket') return s.teams.map(t => t.short || t.name);
+  const words = s.teams.map(t => teamWord(t, 'cricket'));
+  return words.map((w, i) => (words.indexOf(w) === words.lastIndexOf(w) ? w : s.teams[i].abbr || w));
+}
+const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const chance = v => (v <= 0 ? '\u2013' : v < 1 ? '<1%' : v >= 100 ? '100%' : v > 99 ? '>99%' : Math.round(v) + '%');
-const ZONE_SAY = s => ({ win: 'Win it', top: s.zones.up ? 'Go up' : 'Top ' + s.zones.top, down: 'Go down' });
+const ZONE_SAY = s => ({ win: 'Win it', two: 'Top 2', top: s.zones.up ? 'Go up' : 'Top ' + s.zones.top, down: 'Go down' });
 
 function tabPredictor(id) {
   const got = seasons[id] || {}, s = got.season;
   if (!s) return got.error ? note('The season could not be worked out just now. Try again in a minute.') : skel();
   const said = leagueOpen.said || (leagueOpen.said = {}), base = playOut(s), now = Object.keys(said).length ? playOut(s, said) : base;
-  const cols = ['win', s.zones.top && 'top', s.zones.down && 'down'].filter(Boolean), say = ZONE_SAY(s);
-  const order = s.teams.map((_, i) => i).sort((a, b) => now[b].pts - now[a].pts || a - b), best = [...order].sort((a, b) => now[b].win - now[a].win);
-  const mine = i => isYours({ league: id, sport: 'football' }, s.teams[i]);
-  const shown = leagueOpen.all ? order : order.filter((i, at) => at < 6 || mine(i));
-  const [a, b] = best, name = i => s.teams[i].short || s.teams[i].name;
-  const lead = now[a].win >= 100 ? name(a) + ' have won it' : now[a].win - now[b].win < 8 ? name(a) + ' or ' + name(b) + ', too close to call'
+  const overs = s.sport === 'cricket', cols = [overs ? 'two' : 'win', s.zones.top && 'top', s.zones.down && 'down'].filter(Boolean), say = ZONE_SAY(s), names = seasonNames(s);
+  const order = s.teams.map((_, i) => i).sort((a, b) => now[b].pts - now[a].pts || a - b), best = [...order].sort((a, b) => now[b][cols[0]] - now[a][cols[0]]);
+  const mine = i => isYours({ league: id, sport: sportOf(id) }, s.teams[i]);
+  const shown = leagueOpen.all || overs ? order : order.filter((i, at) => at < 6 || mine(i));
+  const [a, b] = best, name = i => names[i], sure = order.filter(i => now[i].top >= 80), safe = sure.filter(i => now[i].top >= 100);
+  const lead = overs ? (safe.length ? listed(safe.map(name)) + ' are through to the finals' : sure.length ? listed(sure.map(name)) + ' look set for the finals' : 'Nobody is safe yet')
+    : now[a].win >= 100 ? name(a) + ' have won it' : now[a].win - now[b].win < 8 ? name(a) + ' or ' + name(b) + ', too close to call'
     : name(a) + (now[a].win >= 75 ? ' are clear favourites' : ' are favourites');
   const cell = (i, k) => {
     const v = now[i][k], by = Math.round(v) - Math.round(base[i][k]);
@@ -2587,21 +2674,21 @@ function tabPredictor(id) {
   let moved = '', most = .5;
   if (now !== base) s.teams.forEach((_, i) => cols.forEach(k => {
     const by = Math.abs(now[i][k] - base[i][k]);
-    if (by > most) { most = by; moved = 'Biggest change: ' + name(i) + ' to ' + { win: 'win it', top: say.top.toLowerCase().replace('top', 'finish top'), down: 'go down' }[k] + ', ' + chance(base[i][k]).replace('\u2013', '0%') + ' to ' + chance(now[i][k]).replace('\u2013', '0%') + '.'; }
+    if (by > most) { most = by; moved = 'Biggest change: ' + name(i) + ' to ' + { win: 'win it', top: say.top.toLowerCase().replace('top', 'finish top'), down: 'go down', two: 'finish top 2' }[k] + ', ' + chance(base[i][k]).replace('\u2013', '0%') + ' to ' + chance(now[i][k]).replace('\u2013', '0%') + '.'; }
   }));
   const day = d => (d ? /^(Today|Tomorrow)$/.test(dayLabel(d)) ? dayLabel(d) : shortDay(d) : 'No date yet');
   const next = s.left.filter(m => m[2] && !(Date.parse(m[3]) < Date.now() - 2 * 3600000)), some = next.slice(0, leagueOpen.more || 4);
   return '<div class="panel"><h3>How it may finish</h3><p class="serlead">' + esc(lead) + '</p>' +
     '<table class="tbl names odds" style="margin-top:12px"><thead><tr><th>Team</th>' + cols.map(k => '<th style="text-align:center">' + say[k] + '</th>').join('') + '<th class="ex">Points</th></tr></thead><tbody>' +
-    shown.map(i => '<tr class="' + (mine(i) ? 'me' : '') + '"><td><button class="tm"' + teamAttrs('football', s.teams[i]) + '>' + crestImg(s.teams[i].logo, '') + '<span>' + esc(name(i)) + '</span></button></td>' +
+    shown.map(i => '<tr class="' + (mine(i) ? 'me' : '') + '"><td><button class="tm"' + teamAttrs(sportOf(id), s.teams[i]) + '>' + crestImg(s.teams[i].logo, '') + '<span>' + esc(name(i)) + '</span></button></td>' +
       cols.map(k => cell(i, k)).join('') + '<td class="ex">' + Math.round(now[i].pts) + '</td></tr>').join('') + '</tbody></table>' +
-    (leagueOpen.all ? '' : '<button class="cardmore" data-pred="all">All ' + order.length + ' teams</button>') + '</div>' +
+    (shown.length === order.length ? '' : '<button class="cardmore" data-pred="all">All ' + order.length + ' teams</button>') + '</div>' +
     (some.length ? '<div class="panel"><div class="panel-h"><h3>What if</h3>' + (Object.keys(said).length ? '<button class="lnk" data-pred="clear">Start again</button>' : '') + '</div>' +
       '<p class="sub" style="margin-bottom:0" aria-live="polite">' + esc(moved || 'Tap a result and watch the chances above move.') + '</p>' +
       some.map(m => '<div class="wif"><small>' + esc(day(m[3]) + (m[3] ? ', ' + kickoff(m[3]) : '')) + '</small><div class="pk-w" role="group" aria-label="' + esc(name(m[0]) + ' v ' + name(m[1])) + '">' +
-        [['h', name(m[0])], ['d', 'Draw'], ['a', name(m[1])]].map(([k, w]) => '<button data-what="' + esc(m[2]) + '" data-say="' + k + '" aria-pressed="' + (said[m[2]] === k) + '">' + esc(w) + '</button>').join('') + '</div></div>').join('') +
+        [['h', name(m[0])], !overs && ['d', 'Draw'], ['a', name(m[1])]].filter(Boolean).map(([k, w]) => '<button data-what="' + esc(m[2]) + '" data-say="' + k + '" aria-pressed="' + (said[m[2]] === k) + '">' + esc(w) + '</button>').join('') + '</div></div>').join('') +
       (next.length > some.length && some.length < 24 ? '<button class="cardmore" data-pred="more">More matches</button>' : '') + '</div>' : '') +
-    '<p class="note" style="text-align:center;padding:0 8px 8px">The matches left, played out ' + SEASONS.toLocaleString() + ' times from this season\u2019s results and last season\u2019s. Checked against past seasons.</p>';
+    '<p class="note" style="text-align:center;padding:0 8px 8px">The matches left, played out ' + SEASONS.toLocaleString() + ' times from ' + (overs ? 'the table so far. Twenty-over matches are close to a coin toss, so these move fast.' : 'this season\u2019s results and last season\u2019s. Checked against past seasons.') + '</p>';
 }
 $('#sheetBody').addEventListener('click', ev => {
   const b = leagueOpen && ev.target.closest('[data-pred],[data-what]');
@@ -2617,15 +2704,16 @@ $('#sheetBody').addEventListener('click', ev => {
 
 /** What winning or losing this one does to each side's season, where it does anything. */
 function stakePanel(e) {
-  if (e.sport !== 'football') return '';
   loadSeason(e.league);
   const s = (seasons[e.league] || {}).season, m = s && s.left.find(x => x[2] === String(e.id));
   if (!m) return '';
-  const say = { win: 'win the league', top: s.zones.up ? 'go up' : 'finish in the top ' + s.zones.top, down: 'go down' };
+  const say = { win: 'win the league', top: s.zones.up ? 'go up' : s.sport === 'cricket' ? 'reach the finals' : 'finish in the top ' + s.zones.top, down: 'go down', two: 'finish in the top 2' }, names = seasonNames(s);
   const as = k => playOut(s, { [m[2]]: k }), home = as('h'), away = as('a');
   const rows = [[m[0], home, away], [m[1], away, home]].map(([i, won, lost]) => {
-    const k = ['win', 'top', 'down'].sort((x, y) => Math.abs(won[i][y] - lost[i][y]) - Math.abs(won[i][x] - lost[i][x]))[0];
-    return Math.abs(won[i][k] - lost[i][k]) < 2 ? '' : '<div class="stake">' + crestImg(s.teams[i].logo, 'fcrest') + '<span>' + esc(s.teams[i].short || s.teams[i].name) + '<small>Chance to ' + say[k] + '</small></span>' +
+    const by = x => Math.abs(won[i][x] - lost[i][x]);
+    // In a Twenty20 league the finals are what it is all for; second place only once they are safe.
+    const k = s.sport === 'cricket' ? (by('top') < 2 ? 'two' : 'top') : ['win', 'top', 'down'].sort((x, y) => by(y) - by(x))[0];
+    return Math.abs(won[i][k] - lost[i][k]) < 2 ? '' : '<div class="stake">' + crestImg(s.teams[i].logo, 'fcrest') + '<span>' + esc(names[i]) + '<small>Chance to ' + say[k] + '</small></span>' +
       [['Win', won], ['Lose', lost]].map(([w, x]) => '<span class="if">' + chance(x[i][k]) + '<small>' + w + '</small></span>').join('') + '</div>';
   }).join('');
   return rows && '<div class="panel"><h3>What is at stake</h3>' + rows + '</div>';
@@ -3402,6 +3490,10 @@ $('#sheetBody').addEventListener('scroll', () => {
 $('#sheetBody').addEventListener('click', ev => {
   const b = ev.target.closest('.pick');
   if (!b || b.dataset.listen !== undefined || b.dataset.ask) return;
+  if (leagueOpen) {
+    if (b.dataset.cut !== undefined) leagueOpen.cut = b.dataset.cut; else leagueOpen.round = b.dataset.pick;
+    return drawLeague();
+  }
   if (sheetTab === 'analysis') {
     if (b.dataset.goal) { goalAt = Number(b.dataset.goal); playing = false; } else shotsOf = b.dataset.shots;
     return drawSheet(openEvent, openDetail);
@@ -3424,7 +3516,7 @@ function openLeague(id, label) {
   $('#sheetHero').innerHTML = ''; heroShown = '';
   $('#sheetBell').hidden = $('#sheetShare').hidden = true;
   $('#sheetTitle').textContent = label;
-  loadTable(id); loadSeason(id);
+  loadTable(id); loadSeason(id); loadCup(id);
   drawLeague();
   $('#sheetBody').scrollTop = 0;
   showSheet(true);
@@ -3436,12 +3528,15 @@ function drawLeague() {
   const has = !waiting && t.table && (t.table.groups || []).length;
   // A tour or a cup has no table, so it is not offered one.
   const due = seasons[id] || {};
-  const tabs = [(waiting || has) && 'table', (due.season || due.loading || due.error) && /^soccer\/(eng|esp|ita|ger|fra|ned|por)\.[12]$/.test(id) && 'predictor', rows.length && 'matches'].filter(Boolean);
-  if (!tabs.includes(leagueOpen.tab)) leagueOpen.tab = tabs[0] || '';
+  const cup = (cups[id] || {}).cup, told = due.season && (due.season.story || []).length > 20;
+  const tabs = [cup && !cup.old && 'bracket', (waiting || has) && 'table', cup && cup.old && 'bracket', told && 'race', (due.season || ((due.loading || due.error) && /^soccer\/(eng|esp|ita|ger|fra|ned|por)\.[12]$/.test(id))) && 'predictor', rows.length && 'matches'].filter(Boolean);
+  // A tab that arrives late does not move somebody who has settled on another.
+  if (!tabs.includes(leagueOpen.tab)) { leagueOpen.tab = tabs[0] || ''; leagueOpen.by = ''; }
+  if (!leagueOpen.by && cup && !cup.old) leagueOpen.tab = 'bracket';
   const seg = $('#sheetSeg');
   seg.hidden = tabs.length < 2;
-  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), tabs.map(k => [k, { table: 'Table', predictor: 'Predictor', matches: 'Matches' }[k]]), leagueOpen.tab, k => {
-    leagueOpen.tab = k; drawLeague(); body.scrollTop = 0;
+  if (!seg.hidden) buildSeg(seg, $('#sheetThumb'), tabs.map(k => [k, { table: 'Table', race: 'Race', bracket: 'Bracket', predictor: 'Predictor', matches: 'Matches' }[k]]), leagueOpen.tab, k => {
+    leagueOpen.tab = k; leagueOpen.by = 'you'; drawLeague(); body.scrollTop = 0;
   });
   const keep = body.scrollTop;
   body.innerHTML = '';
@@ -3449,7 +3544,11 @@ function drawLeague() {
   if (leagueOpen.tab === 'table') {
     const mine = new Set((t && t.table ? t.table.groups.flatMap(g => g.rows || []) : [])
       .filter(r => isYours({ league: id, sport: sportOf(id) }, r)).map(r => String(r.id)));
-    body.innerHTML = waiting ? skel() : tableGroups(t.table, mine, sportOf(id));
+    body.innerHTML = waiting ? skel() : told ? cutTables(id, t.table, mine) : tableGroups(t.table, mine, sportOf(id));
+  } else if (leagueOpen.tab === 'race') {
+    body.innerHTML = tabRace(id);
+  } else if (leagueOpen.tab === 'bracket') {
+    body.innerHTML = tabBracket(cup);
   } else if (leagueOpen.tab === 'predictor') {
     body.innerHTML = tabPredictor(id);
   } else {
@@ -3471,8 +3570,156 @@ function drawLeague() {
       body.appendChild(sec);
     });
   }
+  const on = $('.picks [aria-pressed="true"]', body);
+  if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 48;
   body.scrollTop = keep;
 }
+
+/* ------------------------------------------- how the league got here ----
+   Every result of the season, oldest first, as [home, away, goals, goals,
+   day]: enough to draw the table as it stood on any Sunday, and the tables
+   nobody prints, at home, away and lately. */
+function tally(s, games, sides = 'ha') {
+  const t = s.teams.map(() => ({ played: 0, win: 0, draw: 0, loss: 0, gf: 0, diff: 0, points: 0 }));
+  const add = (i, x, y) => { const r = t[i]; r.played++; r.gf += x; r.diff += x - y; if (x > y) { r.win++; r.points += 3; } else if (x < y) r.loss++; else { r.draw++; r.points++; } };
+  games.forEach(([h, a, x, y]) => { if (sides.includes('h')) add(h, x, y); if (sides.includes('a')) add(a, y, x); });
+  return t;
+}
+const rankOf = t => t.map((_, i) => i).sort((a, b) => t[b].points - t[a].points || t[b].diff - t[a].diff || t[b].gf - t[a].gf || a - b);
+function cutTables(id, table, mine) {
+  const cut = leagueOpen.cut || '', s = seasons[id].season;
+  const pills = '<div class="picks" role="group" aria-label="Which matches count">' + [['', 'All'], ['h', 'Home'], ['a', 'Away'], ['6', 'Last 6']].map(([k, w]) =>
+    '<button class="pick" data-cut="' + k + '" aria-pressed="' + (k === cut) + '">' + w + '</button>').join('') + '</div>';
+  if (!cut) return pills + tableGroups(table, mine, 'football');
+  const full = new Map(table.groups.flatMap(g => g.rows || []).map(r => [String(r.id), r]));
+  let t;
+  if (cut === '6') {
+    t = s.teams.map((_, i) => { const six = s.story.filter(m => m[0] === i || m[1] === i).slice(-6), h = tally(s, six.filter(m => m[0] === i), 'h')[i], a = tally(s, six.filter(m => m[1] === i), 'a')[i];
+      return Object.fromEntries(Object.keys(h).map(k => [k, h[k] + a[k]])); });
+  } else t = tally(s, s.story, cut);
+  const rows = rankOf(t).map((i, at) => ({ ...s.teams[i], name: (full.get(s.teams[i].id) || s.teams[i]).name, ...t[i], rank: at + 1, diff: (t[i].diff > 0 ? '+' : '') + t[i].diff }));
+  return pills + '<div class="panel">' + tableHtml({ rows }, mine, 'Team', 'football') + '</div>';
+}
+const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/** Where everybody stood at the end of each week that had a match in it. */
+const walked = new Map();
+function weeksOf(s) {
+  const key = s.league + s.story.length + seasons[s.league].at, early = s.teams.length * 1.5;
+  if (walked.has(key)) return walked.get(key);
+  const weeks = [], week = d => Math.floor((Date.parse(d) / 864e5 + 3) / 7);
+  s.story.forEach((m, i) => { const w = week(m[4]); if (!weeks.length || weeks[weeks.length - 1].w !== w) weeks.push({ w }); Object.assign(weeks[weeks.length - 1], { upto: i + 1, day: m[4] }); });
+  // Places after a match or two are noise.
+  while (weeks.length > 2 && weeks[0].upto < early) weeks.shift();
+  weeks.forEach((w, at) => {
+    const t = tally(s, s.story.slice(0, w.upto)), last = at === weeks.length - 1;
+    // The last one is the table itself, which knows of points taken away.
+    w.pts = last ? s.teams.map(x => x.pts) : t.map(x => x.points);
+    w.place = []; (last ? s.teams.map((_, i) => i) : rankOf(t)).forEach((i, p) => { w.place[i] = p + 1; });
+  });
+  walked.clear(); walked.set(key, weeks);
+  return weeks;
+}
+const dayWord = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+function raceSay(s, weeks, at, pair) {
+  const w = weeks[at];
+  return '<b>' + esc(at === weeks.length - 1 ? 'Now' : dayWord(w.day)) + '</b> ' + pair.map(i => esc(s.teams[i].short || s.teams[i].name) + ' ' + nth(w.place[i]) + ', ' + w.pts[i] + (w.pts[i] === 1 ? ' point' : ' points')).join(' \u00b7 ');
+}
+function racePair(s, id) {
+  const yoursIn = s.teams.map((_, i) => i).filter(i => isYours({ league: id, sport: 'football' }, s.teams[i]));
+  const want = leagueOpen.pair || [], a = want[0] ?? yoursIn[0] ?? 0, b = want[1] ?? yoursIn.find(i => i !== a) ?? (a ? 0 : 1);
+  return [a, b];
+}
+const RH = 18, RW = 340, REND = 46;
+function tabRace(id) {
+  const s = seasons[id].season, weeks = weeksOf(s), n = s.teams.length, far = weeks.length - 1, pair = racePair(s, id), short = i => s.teams[i].short || s.teams[i].name;
+  const x = k => (RW - REND) * k / Math.max(1, far), y = p => (p - .5) * RH, H = n * RH;
+  const now = weeks[far], top = now.place.indexOf(1), second = now.place.indexOf(2), gap = now.pts[top] - now.pts[second];
+  let since = far;
+  while (since > 0 && weeks[since - 1].place[top] === 1) since--;
+  const lead = gap ? short(top) + ' lead by ' + gap + (gap === 1 ? ' point' : ' points') : short(top) + ' and ' + short(second) + ' are level on points';
+  const path = i => weeks.map((w, k) => (k ? 'L' : 'M') + x(k).toFixed(1) + ' ' + y(w.place[i])).join('');
+  // Months along the foot, where one begins.
+  const months = weeks.map((w, k) => [k, w.day.slice(0, 7)]).filter(([k, m]) => !k || weeks[k - 1].day.slice(0, 7) !== m).filter(([k], at, all) => !at || x(k) - x(all[at - 1][0]) > 24);
+  const choose = (who, at) => '<label class="rsel ' + 'ab'[at] + '"><i></i><select data-race="' + at + '" aria-label="' + (at ? 'Compare with' : 'Team') + '">' + s.teams.map((_, i) => i).sort((p, q) => short(p).localeCompare(short(q))).map(i =>
+    '<option value="' + i + '"' + (i === who ? ' selected' : '') + (i === pair[1 - at] ? ' disabled' : '') + '>' + esc(short(i)) + '</option>').join('') + '</select></label>';
+  const back = Math.max(0, far - 5), moved = s.teams.map((_, i) => [i, weeks[back].place[i] - now.place[i]]).filter(m => Math.abs(m[1]) > 1).sort((p, q) => q[1] - p[1]);
+  const climb = moved.filter(m => m[1] > 0).slice(0, 3), slide = moved.filter(m => m[1] < 0).slice(-3).reverse();
+  const row = ([i, by]) => '<button class="mover"' + teamAttrs('football', s.teams[i]) + '>' + crestImg(s.teams[i].logo, '') + '<span>' + esc(short(i)) + '<small>' + nth(weeks[back].place[i]) + ' to ' + nth(now.place[i]) + '</small></span><b>' + (by > 0 ? '\u25b2' : '\u25bc') + ' ' + Math.abs(by) + '</b></button>';
+  return '<div class="panel an"><h3>Place, week by week</h3><p class="serlead">' + esc(lead) + '</p>' + (since && far - since > 0 ? '<p class="sub" style="margin:4px 0 0">' + esc('Top since ' + dayWord(weeks[since].day)) + '</p>' : '') +
+    '<div class="rsels">' + choose(pair[0], 0) + choose(pair[1], 1) + '</div>' +
+    '<svg class="scrub" data-scrub="weeks" viewBox="0 0 ' + RW + ' ' + (H + 20) + '" role="img" aria-label="' + esc('League place by week. ' + pair.map(i => short(i) + ' ' + nth(now.place[i])).join(', ') + ' now') + '">' +
+      '<g class="rrest">' + s.teams.map((_, i) => (pair.includes(i) ? '' : '<path d="' + path(i) + '"/>')).join('') + '</g>' +
+      pair.slice().reverse().map(i => { const c = 'ab'[pair.indexOf(i)]; return '<path class="rl ' + c + '" d="' + path(i) + '"/><circle class="rd ' + c + '" cx="' + x(far) + '" cy="' + y(now.place[i]) + '" r="4"/>'; }).join('') +
+      s.teams.map((t, i) => '<text class="rt' + (pair.includes(i) ? ' on' : '') + '" x="' + (RW - REND + 10) + '" y="' + (y(now.place[i]) + 4) + '">' + esc(t.abbr || short(i).slice(0, 3).toUpperCase()) + '</text>').join('') +
+      months.map(([k, m]) => '<text class="rt" x="' + x(k) + '" y="' + (H + 16) + '">' + esc(new Date(m + '-15').toLocaleDateString(undefined, { month: 'short' })) + '</text>').join('') +
+      '<path class="cross" d="M0 0V' + H + '"/></svg>' +
+    '<p class="rsay" data-say aria-live="polite">' + raceSay(s, weeks, far, pair) + '</p></div>' +
+    (climb.length || slide.length ? '<div class="panel"><h3>Since ' + esc(dayWord(weeks[back].day)) + '</h3>' + [...climb, ...slide].map(row).join('') + '</div>' : '');
+}
+function scrubWeeks(svg, clientX) {
+  const s = (seasons[leagueOpen.id] || {}).season, weeks = weeksOf(s), far = weeks.length - 1, box = svg.getBoundingClientRect();
+  const at = Math.round(Math.max(0, Math.min(1, (clientX - box.left) / (box.width * (RW - REND) / RW))) * far), line = $('.cross', svg);
+  $('[data-say]', svg.parentNode).innerHTML = raceSay(s, weeks, at, racePair(s, leagueOpen.id));
+  line.style.opacity = 1; line.setAttribute('transform', 'translate(' + (RW - REND) * at / Math.max(1, far) + ' 0)');
+}
+$('#sheetBody').addEventListener('change', ev => {
+  const pick = leagueOpen && ev.target.closest('[data-race]');
+  if (!pick) return;
+  const pair = racePair(seasons[leagueOpen.id].season, leagueOpen.id);
+  pair[Number(pick.dataset.race)] = Number(pick.value);
+  leagueOpen.pair = pair;
+  drawLeague();
+});
+
+/* ---------------------------------------------------- the whole draw ---- */
+const cups = {};                       // league -> { at, cup } or { loading }
+async function loadCup(league) {
+  const had = cups[league];
+  if (!/^soccer\//.test(league) || /^soccer\/(eng|esp|ita|ger|fra|ned|por)\.[12]$/.test(league) || (had && (had.loading || Date.now() - had.at < (had.error ? 60000 : 240000)))) return;
+  cups[league] = { ...had, loading: true };
+  try { cups[league] = { cup: (await api('/sports/cup?league=' + encodeURIComponent(league))).cup, at: Date.now() }; }
+  catch (_) { cups[league] = { ...had, loading: false, error: true, at: Date.now() }; }
+  if (leagueOpen && leagueOpen.id === league) drawLeague();
+}
+const hidden = t => !!prefs.hideScores && t.state !== 'pre';
+/** "Arsenal 3, PSG 2, Arsenal through" for anybody who cannot see the picture. */
+function tieSaid(t) {
+  const [a, b] = t.teams, won = t.teams.find(x => x.id === t.winner), name = x => x.name || 'To be decided';
+  if (t.state === 'pre' || hidden(t) || a.score === null) return name(a) + ' v ' + name(b) + (t.state === 'pre' && t.date ? ', ' + whenLong(t.date) : '');
+  return name(a) + ' ' + a.score + ', ' + name(b) + ' ' + b.score + (won ? ', ' + won.name + (a.pens !== null ? ' through on penalties' : ' through') : '');
+}
+function tabBracket(cup) {
+  const tree = cup.rounds.filter(r => !/^3rd/.test(r.slug)), size = [8, 4, 2, 1], us = t => t.teams.some(x => isYours({ league: cup.league, sport: 'football' }, x));
+  const at = size.map(n => tree.find(r => r.ties.length === n && (n > 2 || /final/.test(r.slug)))), champ = cup.winner && tree[tree.length - 1].ties[0].teams.find(x => x.id === cup.winner);
+  const openTie = t => ' data-tie="' + esc(t.id) + '" aria-label="' + esc(tieSaid(t)) + '"';
+  let h = '';
+  // A cup that is drawn again every round has no shape until the quarter-finals say who met whom.
+  if (at[1]) {
+    const box = (t, lk) => (!t ? '<span class="tie none"></span>' : '<button class="tie' + (lk ? ' lk' : '') + (us(t) ? ' me' : '') + (t.state === 'in' ? ' live' : '') + '"' + openTie(t) + '>' + t.teams.map(x =>
+      '<span class="' + (t.winner && t.winner !== x.id && !hidden(t) ? 'out' : '') + '">' + crestImg(x.logo, '') + '<b>' + (hidden(t) || x.score === null ? '' : x.score) + '</b></span>').join('') + '</button>');
+    const first = at[0] ? 0 : 1, col = (k, half) => { const n = size[k] / 2, ties = at[k] ? at[k].ties.slice(half * n, half * n + n) : [];
+      return '<div class="tcol ' + 'lr'[half] + '" style="--n:' + n + '">' + Array.from({ length: n }, (_, i) => box(ties[i], k > first)).join('') + '</div>'; };
+    const ks = [0, 1, 2].filter(k => k >= first), crown = champ && !prefs.hideScores;
+    h += '<div class="panel"><h3>' + esc(cup.season + (cup.rounds.some(r => r.ties.some(t => t.date && new Date(t.date).getFullYear() > cup.season)) ? '\u2013' + String(cup.season + 1).slice(2) : '')) + '</h3><p class="serlead">' +
+      esc(crown ? (champ.short || champ.name) + ' won it' : 'The road to the final') + '</p>' + (cup.old ? '<p class="sub" style="margin:4px 0 0">This season\u2019s knockout is not drawn yet. It appears here when it is.</p>' : '') +
+      '<div class="tree">' + ks.map(k => col(k, 0)).join('') + '<div class="tcol mid">' + (crown ? crestImg(champ.logo, 'champ') : '') + box(at[3] && at[3].ties[0], true) + '</div>' + ks.slice().reverse().map(k => col(k, 1)).join('') + '</div></div>';
+  }
+  const rounds = cup.rounds.slice().reverse(), going = cup.rounds.find(r => r.ties.some(t => t.state !== 'post')) || rounds[0];
+  const now = rounds.find(r => r.slug === leagueOpen.round) || going, ties = now.ties.slice().sort((a, b) => us(b) - us(a) || (at.includes(now) ? 0 : String(a.date).localeCompare(String(b.date))));
+  h += '<div class="picks" role="group" aria-label="Round">' + rounds.map(r => '<button class="pick" data-pick="' + esc(r.slug) + '" aria-pressed="' + (r === now) + '">' + esc(r.name) + '</button>').join('') + '</div>';
+  return h + '<div class="card">' + ties.map(t => {
+    const hide = hidden(t), two = t.legs.length > 1, [a, b] = t.teams, won = !hide && t.teams.find(x => x.id === t.winner);
+    const told = [t.state === 'in' ? 'Live now' : t.state === 'mid' ? 'Second leg ' + whenLong(t.date) : t.state === 'pre' ? whenLong(t.date) : '',
+      two && !hide && t.state !== 'pre' ? a.legs.map((x, i) => (x === null ? '' : x + '\u2013' + b.legs[i])).filter(Boolean).join(', ') : two && t.state === 'pre' ? 'two legs' : '',
+      won && won.pens !== null ? (won.short || won.name) + ' won ' + Math.max(a.pens, b.pens) + '\u2013' + Math.min(a.pens, b.pens) + ' on penalties' : ''].filter(Boolean).join(' \u00b7 ');
+    return '<button class="trow' + (us(t) ? ' me' : '') + (t.state === 'in' ? ' live' : '') + '"' + openTie(t) + '>' + t.teams.map(x =>
+      '<span class="' + (won && won !== x ? 'out' : '') + '">' + crestImg(x.logo, '') + '<i>' + esc(x.name || 'To be decided') + '</i><b>' + (hide || x.score === null ? '' : x.score) + '</b></span>').join('') + (told ? '<small>' + esc(told) + '</small>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+$('#sheetBody').addEventListener('click', async ev => {
+  const b = leagueOpen && ev.target.closest('[data-tie]');
+  if (b && !await openById(b.dataset.tie, '', leagueOpen.id)) toast('That match could not be opened.');
+});
 
 /* --------------------------------------------------------- your teams ---- */
 const RAIL_KEY = 'sportsTeamInfo', RAIL_MS = 600000;
@@ -4046,13 +4293,13 @@ function scorerPanel(d) {
 }
 function tabPreview(e, d) {
   if (!d) return skel();
-  const h = oddsPanel(e, d) + (e.sport === 'football' ? pickPanel(e, d) : '') + stakePanel(e) + standPanel(e) + scorerPanel(d) + meetingsPanel(e, d) + formPanel(d);
-  if (h) return h + (e.sport === 'football' && !(d.lineups || []).length
+  const h = oddsPanel(e, d) + pickPanel(e, d) + stakePanel(e) + standPanel(e) + scorerPanel(d) + meetingsPanel(e, d) + formPanel(d);
+  if (h && e.sport === 'football') return h + (!(d.lineups || []).length
     ? '<p class="note" style="text-align:center">Line-ups come out about an hour before kick-off.</p>' : '');
   const rest = e.sport === 'cricket' ? latelyPanel(e) + (seriesOf(e, d) ? tabSeries(e, d) : '') : '';
-  if (rest) return pickPanel(e, d) + rest;
+  if (rest || standPanel(e)) return h + rest;
   if (e.sport === 'cricket') {
-    return pickPanel(e, d) + note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
+    return h + note('Starts ' + kickoff(e.date) + ' · ' + dayLabel(e.date) + (e.title ? ' · ' + e.title : '') +
       '. The scorecard opens with the first ball.');
   }
   return note('Nothing to preview yet. Team news usually lands about an hour before kick-off.');
@@ -4782,7 +5029,7 @@ function scrubTo(svg, clientX) {
 }
 ['pointerdown', 'pointermove'].forEach(kind => $('#sheetBody').addEventListener(kind, ev => {
   const svg = ev.target.closest && ev.target.closest('.scrub');
-  if (svg) scrubTo(svg, ev.clientX);
+  if (svg) (svg.dataset.scrub === 'weeks' ? scrubWeeks : scrubTo)(svg, ev.clientX);
 }));
 $('#sheetBody').addEventListener('click', ev => {
   const at = q => ev.target.closest(q), a = (studyOf(openEvent) || {}).analysis;
@@ -5099,6 +5346,10 @@ function filterPanel(league) {
   wrap.appendChild(el('p', 'note', some
     ? 'Only these teams will alert you. Every other ' + compLabel(league) + ' match still shows on your board, quietly.'
     : 'Every ' + compLabel(league) + ' match alerts you. Pick teams below to narrow it down.'));
+  const go = el('button', 'btn sec', 'Table and matches');
+  go.style.marginTop = '12px';
+  go.onclick = () => openLeague(league, compLabel(league));
+  wrap.appendChild(go);
 
   const list = el('div', 'tpick');
   const teams = leagueTeams.get(league);
@@ -5749,6 +6000,27 @@ $('#copySetup').onclick = async () => {
     $('#setupCode').focus(); $('#setupCode').select();
     $('#setupNote').innerHTML = '<span class="note">Could not reach the clipboard. The code is selected — copy it by hand.</span>';
   }
+};
+
+/* ------------------------------------------------------- the calendar ---- */
+// A real link, made before it is tapped: a phone will not follow one that
+// turns up after the tap is over.
+$('#calFold').addEventListener('toggle', async () => {
+  const go = $('#calGo');
+  if (!$('#calFold').open || go.href) return;
+  if (!teamKeys().length && !(prefs.matches || []).length) { $('#calNote').textContent = 'Follow a team first. Its matches are what goes in.'; return; }
+  try {
+    const { path } = await api('/sports/calendar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid }) });
+    go.href = 'webcal://' + location.host + path;
+    go.removeAttribute('aria-disabled');
+    $('#calCopy').hidden = false;
+    $('#calNote').innerHTML = 'Your iPhone asks once. Tap <b>Subscribe</b>, then <b>Done</b>.';
+  } catch (_) { $('#calNote').textContent = 'Turn on live updates above first, then open this again.'; }
+});
+$('#calCopy').onclick = async () => {
+  const link = $('#calGo').href.replace(/^webcal/, 'https');
+  try { await navigator.clipboard.writeText(link); toast('Link copied.'); }
+  catch (_) { $('#calNote').textContent = link; }
 };
 
 /* ------------------------------------------------- the Home Screen widget -- */

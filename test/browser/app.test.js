@@ -3179,4 +3179,138 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+
+  /* -- how the league got here, the whole draw, and the calendar -- */
+  const LEAGUE = { table: { groups: [{ name: '', rows: Array.from({ length: 4 }, (_, i) => ({ rank: i + 1, id: i ? String(500 + i) : '359', name: i ? 'Club ' + i : 'Arsenal', played: 12, win: 1, draw: 1, loss: 1, diff: 0, points: 20 - i })) }] } };
+  /** Four sides, each meeting the others home and away twice: the lower number wins at home, and away games are drawn. */
+  const STORY = () => {
+    const s = SEASON(), story = [];
+    s.season.teams = s.season.teams.slice(0, 4);
+    for (let w = 0; w < 2; w++) for (let h = 0; h < 4; h++) for (let a = 0; a < 4; a++) if (h !== a) story.push([h, a, h < a ? 2 : 1, h < a ? 0 : 1, new Date(Date.UTC(2026, 8, 6 + story.length * 4)).toISOString().slice(0, 10)]);
+    return { season: { ...s.season, story, left: [[1, 0, '401', new Date(Date.now() + 2 * H).toISOString()]], zones: { up: false, top: 1, down: 1 } } };
+  };
+  const leaguePage = async (prefs, id, label, routes) => {
+    const o = await open();
+    await seed(o.page, prefs);
+    for (const [at, body] of Object.entries(routes)) await o.page.route('**' + at + '*', json(body));
+    await o.page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await o.page.waitForSelector('.mrow');
+    await o.page.evaluate(([i, l]) => openLeague(i, l), [id, label]);
+    return o;
+  };
+
+  test('a table can be read at home, away and lately, and the race is drawn week by week', async () => {
+    const { ctx, page, errors } = await leaguePage({ follow: { football: ['502'], cricket: [] } }, 'soccer/eng.1', 'Premier League', { '/sports/standings?': LEAGUE, '/sports/season?': STORY() });
+    await page.waitForSelector('[data-cut="h"]');
+    await page.tap('[data-cut="h"]');
+    assert.match(await norm(page.locator('.tbl tbody tr').first()), /^1 Arsenal 6 .*18$/, 'six at home, all won');
+    await page.tap('[data-cut="a"]');
+    assert.match(await norm(page.locator('.tbl tbody tr').first()), /^1 Arsenal 6 .*6$/, 'and six away, all drawn');
+    await page.tap('[data-cut="6"]');
+    assert.equal(await page.locator('.tbl tbody tr').count(), 4);
+    assert.match(await norm(page.locator('.tbl tbody tr').first()), /^1 \S.* 6 /);
+    await page.click('#sheetSeg button:has-text("Race")');
+    await page.waitForSelector('.rsels');
+    assert.equal(await page.locator('.rl').count(), 2, 'yours and the leaders');
+    assert.equal(await page.locator('.rrest path').count(), 2);
+    assert.match(await norm(page.locator('[data-say]')), /^Now Club 2 3rd, 30 points · Arsenal 1st, 36 points$/);
+    const box = await page.locator('.scrub').boundingBox();
+    await page.mouse.move(box.x + 2, box.y + 20);
+    assert.match(await norm(page.locator('[data-say]')), /^(?!Now).*\d Club 2 \d/, 'a finger on the chart says where they were');
+    await page.selectOption('[data-race="1"]', '3');
+    assert.match(await norm(page.locator('[data-say]')), /Club 3/);
+    assert.equal(await page.locator('[data-race="0"] option[value="3"]').getAttribute('disabled'), '', 'not itself against itself');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  const side = (id, name, score = null, over = {}) => ({ id, name, short: name, abbr: name.slice(0, 3).toUpperCase(), logo: '', legs: [score], score, pens: null, ...over });
+  const tie = (id, a, b, winner = '', over = {}) => ({ id, date: new Date(Date.now() + 48 * H).toISOString(), state: winner ? 'post' : 'pre', legs: [id], teams: [a, b], winner, ...over });
+  const CUP = () => {
+    const q = [0, 1, 2, 3].map(i => tie('q' + i, side('1' + i, 'Home ' + i, 2), side('2' + i, 'Away ' + i, 0), '1' + i));
+    q[0].teams[0] = side('359', 'Arsenal', 3, { legs: [1, 2], pens: 4 }); q[0].teams[1] = side('20', 'Away 0', 3, { legs: [2, 1], pens: 2 }); q[0].winner = '359'; q[0].legs = ['q0', 'q0b'];
+    return { cup: { league: 'soccer/eng.league_cup', season: 2026, old: false, over: false, winner: '', rounds: [
+      { slug: 'quarterfinals', name: 'Quarter-finals', ties: q },
+      { slug: 'semifinals', name: 'Semi-finals', ties: [tie('401', side('359', 'Arsenal'), side('11', 'Home 1')), tie('s1', side('12', 'Home 2'), side('13', 'Home 3'))] }] } };
+  };
+
+  test('a cup shows its whole draw, says who went through, and opens a tie', async () => {
+    const { ctx, page, errors } = await leaguePage({ follow: { football: ['359'], cricket: [] } }, 'soccer/eng.league_cup', 'League Cup', { '/sports/standings?': { table: null }, '/sports/cup?': CUP() });
+    await page.waitForSelector('.tree');
+    assert.equal(await page.locator('.tree .tie').count(), 7, 'four, two and the final');
+    assert.equal(await page.locator('.tree .tie.none').count(), 1, 'the final has nobody in it yet');
+    assert.equal(await page.locator('.tree .tie.me').count(), 2);
+    assert.equal(await page.locator('[data-tie="q0"]').getAttribute('aria-label'), 'Arsenal 3, Away 0 3, Arsenal through on penalties');
+    assert.equal(await page.locator('.trow').count(), 2, 'the round being played is the one listed');
+    await page.click('.pick:has-text("Quarter-finals")');
+    assert.match(await norm(page.locator('.trow').first()), /Arsenal 3 Away 0 3 1–2, 2–1 · Arsenal won 4–2 on penalties/);
+    await page.click('.pick:has-text("Semi-finals")');
+    await page.tap('.trow[data-tie="401"]');
+    await page.waitForFunction(() => openEvent && String(openEvent.id) === '401');
+    await page.click('#sheetBack');
+    assert.equal(await page.locator('.tree').count(), 1);
+    await page.evaluate(() => { prefs.hideScores = true; drawLeague(); });
+    assert.equal(await norm(page.locator('.tree')), '', 'no score is shown to somebody hiding them');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a cup that has not got to its quarter-finals is a list of ties and not a tree', async () => {
+    const cup = CUP();
+    cup.cup.rounds = [{ slug: 'third-round', name: 'Third round', ties: Array.from({ length: 32 }, (_, i) => tie('t' + i, side('6' + i, 'Home ' + i), side('7' + i, 'Away ' + i))) }];
+    cup.cup.rounds[0].ties[20].teams[1] = side('359', 'Arsenal');
+    const { ctx, page } = await leaguePage({ follow: { football: ['359'], cricket: [] } }, 'soccer/eng.fa', 'FA Cup', { '/sports/standings?': { table: null }, '/sports/cup?': cup });
+    await page.waitForSelector('.trow');
+    assert.equal(await page.locator('.tree').count(), 0);
+    assert.match(await norm(page.locator('.trow').first()), /Home 20 Arsenal/, 'yours first');
+    await ctx.close();
+  });
+
+  const BASH = () => ({ season: { league: 'cricket/8044', sport: 'cricket', season: 2026, spread: .35, zones: { up: false, top: 4, second: 2, down: 0 },
+    teams: ['Sydney Sixers', 'Perth Scorchers', 'Brisbane Heat', 'Sydney Thunder', 'Melbourne Stars', 'Hobart Kings', 'Adelaide Kings'].map((name, i) => ({ id: String(900 + i), name, short: 'T' + i, abbr: 'T' + i, logo: '', pts: 12 - 2 * i, played: 6, gd: .6 - .2 * i, rate: .05 - .02 * i })),
+    left: [[3, 4, '1529', new Date(Date.now() + 3 * H).toISOString()], [0, 6, '1530', new Date(Date.now() + 30 * H).toISOString()]] } });
+
+  test('a Twenty20 league is played out too, without draws, and its matches can be called', async () => {
+    const { ctx, page, errors } = await leaguePage({ follow: { football: [], cricket: ['903'] } }, 'cricket/8044', 'Big Bash League', { '/sports/standings?': { table: null }, '/sports/season?': BASH() });
+    await page.waitForSelector('.odds');
+    assert.match(await norm(page.locator('.odds thead')), /TEAM TOP 2 TOP 4 POINTS/i);
+    assert.match(await norm(page.locator('.odds tbody')), /Sixers.*T5.*T6/, 'two sides called Kings are told apart');
+    assert.equal(await page.locator('.wif').first().locator('button').count(), 2);
+    const sums = await page.evaluate(() => { const r = playOut(seasons['cricket/8044'].season); return ['two', 'top'].map(k => Math.round(r.reduce((t, x) => t + x[k], 0))); });
+    assert.deepEqual(sums, [200, 400]);
+    await page.tap('[data-what="1529"][data-say="a"]');
+    assert.match(await norm(page.locator('#sheetBody')), /Biggest change: .* to finish top 4, .*%/);
+    await page.evaluate(row => {
+      const e = { ...row, teams: [{ id: '903', name: 'Sydney Thunder', abbr: 'T3' }, { id: '904', name: 'Melbourne Stars', abbr: 'T4' }] };
+      tables['cricket/8044'] = { table: { groups: [{ name: '', rows: [{ rank: 4, id: '903', name: 'Sydney Thunder', points: 6, played: 6 }, { rank: 5, id: '904', name: 'Melbourne Stars', points: 4, played: 6 }] }] }, at: Date.now() };
+      openMatch(e, { event: e });
+    }, { id: '1529', sport: 'cricket', league: 'cricket/8044', leagueLabel: 'Big Bash League', state: 'pre', date: new Date(Date.now() + 3 * H).toISOString(), title: '27th Match', summary: '', detail: '' });
+    const body = page.locator('#sheetBody');
+    await page.waitForFunction(() => /reach the finals/.test(document.querySelector('#sheetBody').textContent));
+    assert.match(await norm(body), /Your prediction .*What is at stake .*Chance to reach the finals/, 'a league with a table used to hide the first');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('the calendar is a real link by the time it can be tapped, and asks for a team first', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { follow: { football: [], cricket: [] } });
+    const sent = [];
+    await page.route('**/sports/calendar', async r => { sent.push(r.request().postDataJSON()); await r.fulfill({ status: 200, contentType: 'application/json', body: '{"path":"/sports/calendar/abc.ics"}' }); });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.evaluate(() => setView('alerts'));
+    await page.click('#calFold summary');
+    await page.waitForFunction(() => /Follow a team first/.test(document.querySelector('#calNote').textContent));
+    assert.equal(sent.length, 0);
+    await page.evaluate(() => { prefs.follow.football = ['359']; document.querySelector('#calFold').open = false; });
+    await page.waitForTimeout(100);
+    await page.click('#calFold summary');
+    await page.waitForFunction(() => document.querySelector('#calGo').href);
+    assert.equal(await page.locator('#calGo').getAttribute('href'), site.base.replace(/^http/, 'webcal') + '/sports/calendar/abc.ics');
+    assert.equal(await page.locator('#calGo').getAttribute('aria-disabled'), null);
+    assert.match(await page.locator('#calNote').textContent(), /Subscribe/);
+    assert.ok(sent[0].userId);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
 });

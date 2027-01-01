@@ -16,12 +16,15 @@
  * to every 3 minutes when nothing is on.
  */
 
+const crypto = require('node:crypto');
 const webpush = require('web-push');
 const detail = require('./sportsDetail');
 const { createDiscovery, readDay } = require('./discover');
 const { createTeams } = require('./teams.js');
 const { createSeason } = require('./season.js');
 const { cleanPicks, pickLine } = require('./picks.js');
+const { createCup } = require('./cup.js');
+const { calendar } = require('./calendar.js');
 const { createAnalysis } = require('./analysis.js');
 const { createAi } = require('./ai.js');
 const { createCricketSeries, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
@@ -1172,6 +1175,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                                analysisOf: suppliedAnalysis = null,
                                ai: suppliedAi = null,
                                season: suppliedSeason = null,
+                               cup: suppliedCup = null,
                                dayFeed = readDay,
                                leagueEvents: suppliedLeagueEvents = null }) {
   // Every route reads the scoreboard through this, so a test can put known
@@ -1202,6 +1206,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
   });
   const ai = suppliedAi || createAi({ keepFew });
   const season = suppliedSeason || createSeason({ keepFew, standings: detail.standings });
+  const cups = suppliedCup || createCup({ keepFew });
   const cricketSeries = suppliedSeries || createCricketSeries({ keepFew });
   const teamKey = s => {
     const m = /^(football|cricket):(\d{1,10})$/.exec(s);
@@ -2692,6 +2697,46 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       if (!season.offers(league)) return res.json({ season: null });
       try { res.json({ season: await season.get(league) }); }
       catch { res.status(502).json({ error: 'the season could not be fetched' }); }
+    });
+
+    /* A cup's rounds, ties and who is through. null for what has none. */
+    app.get('/sports/cup', async (req, res) => {
+      const league = String(req.query.league || '');
+      if (season.offers(league)) return res.json({ cup: null });
+      try { res.json({ cup: await cups.get(league) }); }
+      catch { res.status(502).json({ error: 'the draw could not be fetched' }); }
+    });
+
+    /* Your matches, for the calendar on the phone to subscribe to. A calendar
+       cannot sign in, so the address is the secret, and it is one that opens
+       the calendar and nothing else: not the phone's own id, which changes
+       what it follows. */
+    app.post('/sports/calendar', (req, res) => {
+      const rec = store.sportsSubs[String((req.body || {}).userId || '')];
+      if (!rec) return res.status(404).json({ error: 'not subscribed' });
+      if (!rec.calendar) { rec.calendar = crypto.randomBytes(18).toString('base64url'); persist(); }
+      res.json({ path: '/sports/calendar/' + rec.calendar + '.ics' });
+    });
+    const calendars = keepFew(20);
+    app.get('/sports/calendar/:key', async (req, res) => {
+      const key = String(req.params.key || '').replace(/\.ics$/, '');
+      const [userId, rec] = Object.entries(store.sportsSubs).find(([, r]) => key.length > 20 && r.calendar === key) || [];
+      if (!rec) return res.status(404).type('text/plain').send('No such calendar');
+      const hit = calendars.get(key);
+      const send = text => { res.set('Cache-Control', 'private, max-age=1800'); res.type('text/calendar; charset=utf-8').send(text); };
+      if (hit && Date.now() - hit.at < 20 * 60000) return send(hit.text);
+      const prefs = migratePrefs(rec.prefs || {}), found = new Map();
+      const ids = ['football', 'cricket'].flatMap(s => prefs.follow[s].map(id => [s, id])).slice(0, 30);
+      const got = await Promise.allSettled([...ids.map(([s, id]) => teams.get(s, id, { all: true }).then(t => t.events)),
+        buildBoard(userId).then(b => b.mine.filter(ev => prefs.matches.some(m => m.id === String(ev.id)) || ev.teams.some(t => (prefs.follow[ev.sport] || []).includes(String(t.id)))))]);
+      // Half a calendar would take the other half off the phone.
+      if (got.some(g => g.status === 'rejected')) return hit ? send(hit.text) : res.status(503).type('text/plain').send('Try again shortly');
+      // The board's copy comes last and knows more.
+      for (const g of got) for (const ev of g.value) if (Date.parse(ev.date) > Date.now() - 30 * 86400000) found.set(String(ev.id), { ...found.get(String(ev.id)), ...ev });
+      const list = (await dressTeams([...found.values()])).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const text = calendar(list, { origin: process.env.RENDER_EXTERNAL_URL || '', linkTo: ev => matchUrl(ev, '') });
+      calendars.set(key, { at: Date.now(), text });
+      send(text);
     });
 
     /* Every match between two moments, which are somebody's midnight and the

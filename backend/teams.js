@@ -73,6 +73,8 @@ function createTeams({ normalize, keepFew, fixtures, learn = () => {}, labelFor 
           score: c.score && typeof c.score === 'object' ? c.score.displayValue : c.score })) }] });
       if (ev.teams.length < 2) return null;
       if (ev.state === 'post') ev.res = footballResult(comp, id);
+      // The day is settled and the kick-off is not: what it carries is a guess.
+      if ((raw.timeValid ?? comp.timeValid) === false) ev.noTime = true;
       return ev;
     };
     const seen = new Set(), events = [];
@@ -135,24 +137,26 @@ function createTeams({ normalize, keepFew, fixtures, learn = () => {}, labelFor 
       logo: t.logo || '', colour: '', league: '', standing: '' }, events };
   }
 
-  /** { team, last: newest first, next: soonest first } */
-  async function get(sport, id) {
+  /** { team, last: newest first, next: soonest first }, or with `all`, { team, events } and nothing left off. */
+  async function get(sport, id, { all = false } = {}) {
     const key = sport + ':' + id, hit = kept.get(key);
-    if (hit && now() - hit.at < TEAM_MS) return hit.value;
+    if (hit && now() - hit.at < TEAM_MS) return all ? hit.every : hit.value;
     if (!asking.has(key)) asking.set(key, (async () => {
       try {
         const { team, events } = await (sport === 'cricket' ? cricket : football)(id);
         const value = { team,
           last: events.filter(e => e.state === 'post').sort(byDate).reverse().slice(0, PAST),
           next: events.filter(e => e.state !== 'post').sort(byDate).slice(0, NEXT) };
-        kept.set(key, { at: now(), value });
-        return value;
+        const every = { team, events: events.slice().sort(byDate) };
+        kept.set(key, { at: now(), value, every });
+        return { value, every };
       } catch (e) {
-        if (hit) return hit.value;              // yesterday's list beats none
+        if (hit) return hit;                    // yesterday's list beats none
         throw e;
       } finally { asking.delete(key); }
     })());
-    return asking.get(key);
+    const got = await asking.get(key);
+    return all ? got.every : got.value;
   }
   return { get };
 }
