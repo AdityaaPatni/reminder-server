@@ -1,0 +1,149 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const { parse, text, aboutPage } = require('../backend/news/feeds');
+const { stories, pick } = require('../backend/news/rank');
+const { createWriter, holdsUp, shortFor } = require('../backend/news/lines');
+const alerts = require('../backend/news/alerts');
+const { createNewsService, cleanPrefs, goodSubscription } = require('../backend/news');
+
+const H = 3600e3, NOW = Date.parse('2027-01-01T12:00:00+05:30');
+const it = (outlet, title, about = '', o = {}) => ({ topic: 'india', outlet, title, about, url: `https://x.test/${outlet}/${title}`.replace(/\s/g, '-'), at: NOW - H, pos: 3, ...o });
+const QUAKE = [
+  it('A', 'Earthquake in Nepal kills 30 people near Pokhara', 'A 6.1 magnitude earthquake struck near Pokhara at dawn, and rescue teams are still searching the hills.'),
+  it('B', 'Nepal earthquake: 30 dead as Pokhara homes collapse', 'Rescue teams reached Pokhara.'),
+  it('C', 'Pokhara earthquake leaves 30 dead in Nepal', ''), it('D', 'Strong earthquake hits Pokhara, Nepal, 30 killed', ''), it('E', 'Nepal: Pokhara earthquake death toll at 30', ''),
+];
+
+test('a feed is read: CDATA, doubled entities, markup, and no script links', () => {
+  const x = `<rss><item><title><![CDATA[Budget &amp;#8217;s out]]></title><link>https://a.test/1</link><description>&lt;p&gt;One &amp;amp; two&lt;/p&gt;</description><pubDate>Fri, 01 Jan 2027 05:00:00 GMT</pubDate></item>
+    <item><title>Bad</title><link>javascript:alert(1)</link><pubDate>Fri, 01 Jan 2027 05:00:00 GMT</pubDate></item><item><title>No date</title><link>https://a.test/2</link></item></rss>`;
+  const got = parse(x, { topic: 'india', outlet: 'A' }, NOW);
+  assert.equal(got.length, 1); assert.equal(got[0].title, 'Budget ’s out'); assert.equal(got[0].about, 'One & two');
+  assert.equal(text('a<script>x()</script>b'), 'a b');
+});
+
+test('a page summary is only read from a paper on the list', async () => {
+  let asked = 0; const fetcher = async () => { asked++; return new Response('<meta property="og:description" content="It&#039;s what happened today.">'); };
+  assert.equal(await aboutPage('http://169.254.169.254/x', { fetcher }), ''); assert.equal(await aboutPage('https://evilthehindu.com/x', { fetcher }), ''); assert.equal(asked, 0);
+  assert.equal(await aboutPage('https://www.thehindu.com/x', { fetcher }), 'It\'s what happened today.');
+});
+
+test('five papers on one event are one story, and another event is not in it', () => {
+  const s = stories([...QUAKE, it('A', 'Parliament passes telecom bill after long debate')], NOW);
+  assert.equal(s.length, 2); assert.equal(s[0].outlets.length, 5);
+});
+
+test('a story keeps its id as papers join it', () => {
+  const one = stories(QUAKE.slice(1, 3), NOW), was = new Map(one[0].items.map(i => [i.url, one[0].id]));
+  const more = stories([{ ...QUAKE[0], at: NOW - 3 * H }, ...QUAKE.slice(1)], NOW, was);
+  assert.equal(more[0].id, one[0].id);
+});
+
+test('sport, horoscopes and price lists are not news', () => {
+  const s = stories([it('A', 'India win second Test match against Australia'), it('A', 'Horoscope today for Leo and Virgo signs'), it('A', 'Gold rate today in Indore and Bhopal'), it('A', 'Best Portable Blenders of 2027 tested')], NOW);
+  assert.deepEqual(s, []);
+});
+
+test('five stories, two to a topic, and Indore has a seat', () => {
+  const mk = (topic, score) => ({ id: topic + score, topic, score });
+  const list = [9, 8, 7, 6].map(n => mk('world', n)).concat(mk('india', 5), mk('tech', 3), mk('indore', 0.5)).sort((a, b) => b.score - a.score);
+  const five = pick(list, ['indore', 'india', 'world', 'business', 'tech']).map(s => s.id);
+  assert.deepEqual(five, ['world9', 'world8', 'india5', 'tech3', 'indore0.5']);
+  assert.equal(pick(list, ['world']).length, 4, 'one topic alone may fill the page');
+});
+
+test('the line adds something, and the longer telling agrees with the headline', () => {
+  const g = [it('Old', 'Avalanche kills 65 people in Gurez village Kashmir', 'At least 65 people have died in the avalanche, officials say. Rescue work in the village goes on through the night with more teams coming.', { at: NOW - 9 * H }),
+    it('New', 'Avalanche death toll in Gurez village Kashmir at 42', 'Rescuers pulled nine more bodies from the snow on Friday morning.', { at: NOW - H })];
+  const w = createWriter({ key: '' }).say(stories(g, NOW)[0]);
+  assert.match(w.title, /42/); assert.match(w.line, /nine more bodies/); assert.doesNotMatch(w.more, /65/);
+});
+
+test('a short headline is cut where a thought ends, or not at all', () => {
+  assert.equal(shortFor('Trump raises US auto tariffs on Canada as trade war grows worse'), 'Trump raises US auto tariffs on Canada');
+  const t = 'Murder accused hacked to death in front of police in Nanded'; assert.equal(shortFor(t), t);
+});
+
+test('the model is not believed about numbers or names nobody reported', async () => {
+  assert.equal(holdsUp('30 dead in Nepal', 'Nepal earthquake kills 30'), true);
+  assert.equal(holdsUp('35 dead in Nepal', 'Nepal earthquake kills 30'), false);
+  assert.equal(holdsUp('Quake hits near Kathmandu', 'Quake hits Pokhara'), false);
+  const reply = (title) => async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ stories: [{ n: 1, title, line: 'Rescue teams are still searching the hills near Pokhara after the quake.', short: 'Nepal earthquake kills 30' }] }) } }] }));
+  const s = stories(QUAKE, NOW)[0];
+  const good = createWriter({ key: 'k', fetcher: reply('Nepal earthquake kills 30') }); await good.write([s]); assert.equal(good.say(s).by, 'ai');
+  const bad = createWriter({ key: 'k', fetcher: reply('Nepal earthquake kills 99') }); await bad.write([s]); assert.equal(bad.say(s).by, 'papers');
+  const down = createWriter({ key: 'k', fetcher: async () => { throw new Error('down'); } }); await down.write([s]); assert.ok(down.say(s).line);
+});
+
+/* ------------------------------------------------------------- alerts ---- */
+const RSS = its => `<rss>${its.map(i => `<item><title>${i.title}</title><link>${i.url}</link><description>${i.about}</description><pubDate>${new Date(i.at).toUTCString()}</pubDate></item>`).join('')}</rss>`;
+const SUB = { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'p', auth: 'a' } };
+const ID = 'phone-0123456789abcdef';
+function rig(items, start) {
+  const sent = [], store = {}, r = { now: start, sent, store, items, fail: null };
+  const names = ['A', 'B', 'C', 'D', 'E'];
+  r.news = createNewsService({ store, clock: () => r.now, writer: createWriter({ key: '' }), feeds: names.map(n => ({ topic: 'india', outlet: n, url: 'https://f.test/' + n })),
+    fetcher: async u => { const n = String(u).split('/').pop(); return new Response(RSS(r.items.filter(i => i.outlet === n))); },
+    send: async (s, body, opts) => { if (r.fail) throw r.fail; sent.push({ ...JSON.parse(body), opts }); } });
+  store.briefSubs[ID] = { subscription: SUB, prefs: cleanPrefs({ tz: 'Asia/Kolkata' }) };
+  return r;
+}
+const at = s => Date.parse(`2027-01-01T${s}:00+05:30`);
+const fresh = t => QUAKE.map(i => ({ ...i, at: at(t) }));
+
+test('the morning summary goes once, at the hour on the phone, with the news in it', async () => {
+  const r = rig([...fresh('06:30'), it('A', 'Parliament passes telecom bill after long debate', 'The bill was passed by 300 votes to 120 late on Thursday.', { at: at('06:00') })], at('07:40'));
+  await r.news.build(); await r.news.ring(); assert.equal(r.sent.length, 0, 'held for the summary twenty minutes away');
+  r.now = at('08:01'); await r.news.ring(); await r.news.ring(); r.now = at('09:00'); await r.news.ring();
+  assert.equal(r.sent.length, 1); assert.match(r.sent[0].title, /earthquake/i); assert.match(r.sent[0].body, /^• Parliament/); assert.equal(r.sent[0].url, '/news/');
+});
+
+test('a big new story rings once, and a small or old one never', async () => {
+  const r = rig(fresh('12:30'), at('13:00'));
+  await r.news.build(); await r.news.ring(); r.now += 3 * 60e3; await r.news.ring();
+  assert.equal(r.sent.length, 1); assert.ok(r.sent[0].body.length > 30); assert.match(r.sent[0].url, /^\/news\/#\w{12}$/);
+  const small = rig(fresh('12:30').slice(0, 3), at('13:00')); await small.news.build(); await small.news.ring(); assert.equal(small.sent.length, 0);
+  const old = rig(fresh('06:00'), at('13:00')); await old.news.build(); await old.news.ring(); assert.equal(old.sent.length, 0);
+});
+
+test('nothing at night, no more than three a day, and two hours between', () => {
+  const s = n => ({ id: 's' + n, topic: 'india', title: `Subject${n} thing${n} place${n}`, line: 'x', outlets: [1, 2, 3, 4, 5], first: 0 });
+  const rec = { prefs: cleanPrefs({}) }, ask = (t, n) => alerts.urgent(rec, [{ ...s(n), first: at(t) - H }], at(t));
+  assert.equal(ask('23:10', 1), null); assert.equal(ask('05:00', 1), null); assert.ok(ask('13:00', 1));
+  rec.breaks = { day: '2027-01-01', n: 1, at: at('12:00') }; assert.equal(ask('13:00', 2), null); assert.ok(ask('14:30', 2));
+  rec.breaks.n = 3; assert.equal(ask('16:30', 3), null);
+});
+
+test('a failed send is tried again, and a dead phone is forgotten', async () => {
+  const r = rig(fresh('06:30'), at('08:05')); await r.news.build();
+  r.fail = Object.assign(new Error('x'), { statusCode: 500 }); await r.news.ring(); r.fail = null; await r.news.ring(); assert.equal(r.sent.length, 1);
+  const d = rig(fresh('06:30'), at('08:05')); await d.news.build(); d.fail = Object.assign(new Error('x'), { statusCode: 410 }); await d.news.ring(); assert.deepEqual(d.store.briefSubs, {});
+});
+
+test('papers going down leaves the last news up', async () => {
+  const r = rig(fresh('06:30'), at('08:05')); await r.news.build(); r.items = []; await r.news.build();
+  assert.equal(r.news.today(['india']).stories.length, 1);
+});
+
+test('only a real push service can be signed up', () => {
+  assert.ok(goodSubscription(SUB)); assert.ok(!goodSubscription({ ...SUB, endpoint: 'http://127.0.0.1/x' })); assert.ok(!goodSubscription({ ...SUB, endpoint: 'https://push.apple.com.evil.test/x' }));
+  assert.equal(cleanPrefs({ morning: 99 }).morning, 8); assert.equal(cleanPrefs({ morning: null }).morning, null); assert.deepEqual(cleanPrefs({ topics: ['x'] }).topics.length, 5);
+});
+
+test('over the wire: sign up, change, try one, sign off', async () => {
+  const express = require('../backend/node_modules/express'), r = rig(fresh('12:30'), at('13:00')), app = express(); app.use(express.json()); r.news.register(app);
+  const srv = app.listen(0, '127.0.0.1'); await new Promise(ok => srv.once('listening', ok));
+  const url = `http://127.0.0.1:${srv.address().port}/news/api/`;
+  const post = async (p, b) => (await fetch(url + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })).status;
+  try {
+    const userId = 'another-phone-000001';
+    assert.equal(await post('subscribe', { userId, subscription: SUB }), 200, 'with no settings of its own');
+    assert.equal(r.store.briefSubs[userId].prefs.morning, 8);
+    assert.equal(await post('prefs', { userId, prefs: { morning: 7, topics: ['india'] } }), 200); assert.equal(r.store.briefSubs[userId].prefs.morning, 7);
+    assert.equal(await post('subscribe', { userId, subscription: SUB }), 200); assert.equal(r.store.briefSubs[userId].prefs.morning, 7, 'signing up again keeps the settings');
+    assert.equal(await post('try', { userId }), 200); assert.equal(r.sent.length, 1); assert.equal(await post('try', { userId }), 429);
+    assert.equal(await post('prefs', { userId: '__proto__', prefs: {} }), 404); assert.equal(await post('subscribe', { userId: 'x', subscription: SUB }), 400);
+    const d = await (await fetch(url + 'today?topics=india,nonsense')).json(); assert.equal(d.stories.length, 1); assert.equal(d.topics.length, 1);
+    assert.equal(await post('unsubscribe', { userId }), 200); assert.equal(r.store.briefSubs[userId], undefined);
+  } finally { srv.close(); }
+});

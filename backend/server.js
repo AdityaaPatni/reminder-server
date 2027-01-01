@@ -3,6 +3,7 @@ const cors = require('cors');
 const webpush = require('web-push');
 const cron = require('node-cron');
 const { createSportsService } = require('./sports');
+const { createNewsService } = require('./news');
 const remote = require('./remoteStore');
 const fs = require('fs');
 const path = require('path');
@@ -223,6 +224,10 @@ const sports = createSportsService({
 });
 sports.register(app);
 
+// News, at /news/: its own app and its own sign-ups, on this server's keys.
+const news = createNewsService({ store, persist, send: (...a) => webpush.sendNotification(...a) });
+news.register(app);
+
 const PORT = process.env.PORT || 3000;
 
 // Nothing is served until the off-box store has been read back, because a phone
@@ -242,6 +247,7 @@ const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
     console.log(`Reminder + live sports push server on port ${PORT}`);
     sports.start();
+    news.start();
     const selfUrl = process.env.RENDER_EXTERNAL_URL;
     if (selfUrl) {
       setInterval(() => fetch(selfUrl + '/health').catch(() => {}), 10 * 60 * 1000);

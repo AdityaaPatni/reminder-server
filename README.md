@@ -3,11 +3,12 @@
 A tiny Node server that sends **Web Push** notifications, so updates arrive on your phone
 even when the page is closed or swiped away. Nothing is installed from an app store.
 
-It now does two things:
+It now does three things:
 
 | Path | What it is |
 |---|---|
 | `/sports.html` | **Live Scores**, real-time cricket & football updates as notifications |
+| `/news/` | **News**, the day's five biggest stories, and alerts that carry them |
 | `/` | Penalty Kings (the game) |
 | `/health` | status check |
 

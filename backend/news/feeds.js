@@ -1,0 +1,161 @@
+'use strict';
+/** Where the news comes from, and how a feed becomes plain items. */
+
+const TOPICS = { indore: 'Indore', india: 'India', world: 'World', business: 'Business', tech: 'Tech & AI' };
+
+const toi = id => `https://timesofindia.indiatimes.com/rssfeeds/${id}.cms`;
+const bbc = p => `https://feeds.bbci.co.uk/news/${p}/rss.xml`;
+const nyt = p => `https://rss.nytimes.com/services/xml/rss/nyt/${p}.xml`;
+const ie = p => `https://indianexpress.com/section/${p}/feed/`;
+const hindu = p => `https://www.thehindu.com/${p}/feeder/default.rss`;
+const ndtv = p => `https://feeds.feedburner.com/ndtvnews-${p}`;
+
+const FEEDS = [
+  ['indore', 'Times of India', toi('9644624')],
+  ['indore', 'Free Press Journal', 'https://www.freepressjournal.in/stories.rss?section=indore'],
+  ['indore', '', 'https://news.google.com/rss/search?q=Indore+when:1d&hl=en-IN&gl=IN&ceid=IN:en'],
+  ['indore', 'Bhaskar English', 'https://www.bhaskarenglish.in/rss-v1--category-16361.xml'],
+  ['india', 'The Hindu', hindu('news/national')],
+  ['india', 'Indian Express', ie('india')],
+  ['india', 'NDTV', ndtv('india-news')],
+  ['india', 'Times of India', toi('-2128936835')],
+  ['india', 'Hindustan Times', 'https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml'],
+  ['india', 'BBC', bbc('world/asia/india')],
+  ['world', 'BBC', bbc('world')],
+  ['world', 'Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml'],
+  ['world', 'New York Times', nyt('World')],
+  ['world', 'Sky News', 'https://feeds.skynews.com/feeds/rss/world.xml'],
+  ['world', 'France 24', 'https://www.france24.com/en/rss'],
+  ['world', 'DW', 'https://rss.dw.com/rdf/rss-en-world'],
+  ['world', 'Times of India', toi('296589292')],
+  ['world', 'The Hindu', hindu('news/international')],
+  ['world', 'Indian Express', ie('world')],
+  ['world', 'NDTV', ndtv('world-news')],
+  ['business', 'Mint', 'https://www.livemint.com/rss/companies'],
+  ['business', 'Mint', 'https://www.livemint.com/rss/markets'],
+  ['business', 'Economic Times', 'https://economictimes.indiatimes.com/rssfeedstopstories.cms'],
+  ['business', 'The Hindu', hindu('business')],
+  ['business', 'BBC', bbc('business')],
+  ['business', 'CNBC', 'https://www.cnbc.com/id/100003114/device/rss/rss.html'],
+  ['business', 'New York Times', nyt('Business')],
+  ['business', 'Indian Express', ie('business')],
+  ['tech', 'The Verge', 'https://www.theverge.com/rss/index.xml'],
+  ['tech', 'Ars Technica', 'https://feeds.arstechnica.com/arstechnica/index'],
+  ['tech', 'TechCrunch', 'https://techcrunch.com/feed/'],
+  ['tech', 'BBC', bbc('technology')],
+  ['tech', 'Wired', 'https://www.wired.com/feed/rss'],
+  ['tech', 'New York Times', nyt('Technology')],
+  ['tech', 'Mint', 'https://www.livemint.com/rss/technology'],
+  ['tech', 'Indian Express', ie('technology')],
+].map(([topic, outlet, url]) => ({ topic, outlet, url }));
+
+const PER_FEED = 40;
+const MAX_BYTES = 3e6;
+
+// A slice of a large string keeps the whole string in memory. A feed is a
+// quarter of a megabyte and there are thirty-five of them every ten minutes.
+const own = s => Buffer.from(s, 'utf8').toString('utf8');
+
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', hellip: '…', pound: '£', euro: '€' };
+const point = n => { try { return String.fromCodePoint(n); } catch { return ''; } };
+const decode = s => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => point(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => point(Number(d)))
+  .replace(/&([a-z]+);/gi, (m, n) => NAMED[n.toLowerCase()] ?? m);
+
+/** Markup to words. Decoded twice: feeds often escape HTML that holds entities. */
+function text(raw) {
+  let s = String(raw || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  s = decode(s).replace(/<(script|style|figure)[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '');
+  return decode(s).replace(/\s+/g, ' ').trim();
+}
+
+const tag = (x, name) => (x.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i')) || [])[1] || '';
+
+function webUrl(s) {
+  try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; }
+}
+
+/* Some papers file everything under one feed; the address says what it is. */
+function topicFor(feed, url) {
+  if (feed.topic === 'business' && /economictimes/.test(url)) {
+    if (/\/news\/(india|defence|politics|elections|science)/.test(url)) return 'india';
+    if (/\/news\/international/.test(url)) return 'world';
+    if (/\/tech\//.test(url)) return 'tech';
+  }
+  return feed.topic;
+}
+
+function parse(xml, feed, now = Date.now()) {
+  const out = [];
+  for (const m of xml.matchAll(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi)) {
+    if (out.length >= PER_FEED) break;
+    const x = m[0];
+    let title = text(tag(x, 'title')), outlet = feed.outlet, about = text(tag(x, 'description') || tag(x, 'summary'));
+    const href = text(tag(x, 'link')) || decode((x.match(/<link[^>]*rel="alternate"[^>]*href="([^"]+)"/i) || x.match(/<link[^>]*href="([^"]+)"/i) || [])[1] || '');
+    const url = webUrl(href);
+    if (!outlet) {                       // Google News says whose story it is, and nothing else
+      outlet = text(tag(x, 'source')) || 'Google News';
+      if (title.endsWith(' - ' + outlet)) title = title.slice(0, -outlet.length - 3);
+      about = '';
+    }
+    const at = Date.parse(text(tag(x, 'pubDate') || tag(x, 'published') || tag(x, 'dc:date') || tag(x, 'updated')));
+    // Bhaskar runs the headline and the line under it together with a colon.
+    if (/bhaskar/i.test(outlet)) {
+      const cut = title.search(/:(?!\d)/);
+      if (cut > 24) { if (about.length < 40 && !/(…|\.\.\.)$/.test(title)) about = title.slice(cut + 1).trim(); title = title.slice(0, cut); }
+    }
+    if (!title || !url || !Number.isFinite(at) || at > now + 3600e3) continue;
+    out.push({ topic: topicFor(feed, url), outlet: own(outlet), title: own(title), about: own(about.slice(0, 700)), url: own(url), at: Math.min(at, now), pos: out.length });
+  }
+  return out;
+}
+
+async function fetchFeed(feed, { fetcher = fetch, now = Date.now(), wait = 12000 } = {}) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), wait);
+  try {
+    const r = await fetcher(feed.url, { signal: ctl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NewsReader/1.0)', Accept: 'application/rss+xml, application/xml, text/xml, */*' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const xml = await r.text();
+    if (xml.length > MAX_BYTES) throw new Error('too large');
+    const items = parse(xml, feed, now);
+    if (!items.length) throw new Error('no stories in it');
+    return items;
+  } finally { clearTimeout(timer); }
+}
+
+/** What a page says it is about, for papers whose feed is headlines only. */
+async function aboutPage(url, { fetcher = fetch, wait = 8000 } = {}) {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  if (!PAGES.some(h => host === h || host.endsWith('.' + h))) return '';
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), wait);
+  try {
+    const r = await fetcher(url, { signal: ctl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NewsReader/1.0)', Accept: 'text/html' } });
+    if (!r.ok || !r.body) return '';
+    // It is in the first few kilobytes; the rest of the page is not wanted.
+    let html = ''; const dec = new TextDecoder();
+    for await (const part of r.body) {
+      html += dec.decode(part, { stream: true });
+      if (html.length > 120e3) break;
+      if (/<meta[^>]*(og:description|name=["']description)[^>]*>/i.test(html)) break;
+    }
+    const m = html.match(/<meta[^>]*(?:og:description|name=["']description)[^>]*>/i);
+    const c = m && m[0].match(/content=(["'])([\s\S]*?)\1/i);
+    return c ? own(text(c[2]).slice(0, 700)) : '';
+  } catch { return ''; } finally { clearTimeout(timer); ctl.abort(); }
+}
+const PAGES = ['freepressjournal.in', 'thehindu.com', 'indianexpress.com', 'indiatimes.com', 'bhaskarenglish.in', 'hindustantimes.com', 'livemint.com', 'bbc.co.uk', 'bbc.com', 'aljazeera.com', 'theverge.com', 'techcrunch.com'];
+
+/** Every feed, six at a time. One that fails keeps what it last gave. */
+async function fetchAll(feeds, last, opts = {}) {
+  const queue = [...feeds], failed = [];
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let f; (f = queue.shift());) {
+      try { last.set(f.url, await fetchFeed(f, opts)); }
+      catch (e) { failed.push({ feed: (f.outlet || 'Google News') + ' ' + f.topic, error: e.name === 'AbortError' ? 'too slow' : e.message }); }
+    }
+  }));
+  return { items: feeds.flatMap(f => last.get(f.url) || []), failed };
+}
+
+module.exports = { TOPICS, FEEDS, parse, text, fetchAll, aboutPage };

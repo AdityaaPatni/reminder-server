@@ -28,8 +28,9 @@ test('only durable things are carried, not caches', () => {
   //
   // sportsCalendars is the address a phone's calendar asks. Lost, the calendar
   // on that phone never updates again and nothing says why.
+  // briefSubs is the phones News rings, and what each has been told.
   assert.deepEqual([...remote.DURABLE].sort(),
-    ['reminders', 'sportsCalendars', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
+    ['briefSubs', 'reminders', 'sportsCalendars', 'sportsDiag', 'sportsLabels', 'sportsSubs', 'sportsWatch', 'subs']);
 });
 
 test('a copy from off-box is merged into the live store in place', () => {

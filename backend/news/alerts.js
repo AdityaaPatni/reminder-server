@@ -1,0 +1,59 @@
+'use strict';
+/**
+ * When the phone rings, and what it says.
+ *
+ * A summary in the morning and one in the evening, each holding the news and
+ * not an invitation to come and read it. Between them, at most three stories a
+ * day that many papers ran at once. Nothing at night.
+ */
+const { overlap, HOUR } = require('./rank');
+
+const PER_DAY = 3, GAP = 2 * HOUR, QUIET_FROM = 22, QUIET_TO = 7, FRESH = 5 * HOUR;
+const MANY = 5, MANY_INDORE = 3;      // papers it takes to interrupt somebody
+
+/** The hour and the day where the phone is. */
+function clock(tz, now) {
+  const f = z => new Intl.DateTimeFormat('en-CA', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(now);
+  let p; try { p = f(tz); } catch { p = f('Asia/Kolkata'); }
+  const g = t => p.find(x => x.type === t).value;
+  return { day: `${g('year')}-${g('month')}-${g('day')}`, hour: Number(g('hour')), minute: Number(g('minute')) };
+}
+
+/** Which summary is due. Up to two hours late, for a server that was asleep. */
+function due(rec, now) {
+  const c = clock(rec.prefs.tz, now);
+  for (const kind of ['evening', 'morning']) {
+    const at = rec.prefs[kind];
+    if (at === null || (rec.sentOn || {})[kind] === c.day) continue;
+    if (c.hour >= at && c.hour < at + 2) return { kind, day: c.day };
+  }
+  return null;
+}
+
+/** The lead is the bold line; the other four are a line each. */
+const summary = (five, kind) => ({
+  title: five[0].short,
+  body: five.slice(1).map(s => '• ' + s.short).join('\n'),
+  tag: 'news:' + kind, url: '/news/',
+});
+
+const breaking = s => ({ title: s.short, body: s.line || s.title, tag: 'news:' + s.id, url: '/news/#' + s.id });
+
+const told = (rec, s) => (rec.told || []).some(t => t.id === s.id || overlap(t.title, s.title) >= 0.6);
+
+function urgent(rec, list, now) {
+  const c = clock(rec.prefs.tz, now), b = rec.breaks || {};
+  if (!rec.prefs.breaking || c.hour >= QUIET_FROM || c.hour < QUIET_TO) return null;
+  if (b.day === c.day && b.n >= PER_DAY) return null;
+  if (now - (b.at || 0) < GAP) return null;
+  // Half an hour before a summary, it can wait for the summary.
+  if (['morning', 'evening'].some(k => rec.prefs[k] !== null && c.hour === rec.prefs[k] - 1 && c.minute >= 30)) return null;
+  return list.find(s => rec.prefs.topics.includes(s.topic) && s.line && s.outlets.length >= (s.topic === 'indore' ? MANY_INDORE : MANY)
+    && now - s.first < FRESH && !told(rec, s)) || null;
+}
+
+function remember(rec, stories, now) {
+  rec.told = [...(rec.told || []).filter(t => now - t.at < 48 * HOUR), ...stories.map(s => ({ id: s.id, title: s.title, at: now }))].slice(-40);
+}
+
+module.exports = { clock, due, summary, breaking, urgent, remember, told };

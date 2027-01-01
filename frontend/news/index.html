@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>News</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="News">
+<meta name="theme-color" content="#07090c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f1f2f4" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="/news/manifest.json">
+<link rel="apple-touch-icon" href="/news/icon-180.png">
+<link rel="icon" href="/news/icon-192.png">
+<link rel="preload" href="/news/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Archivo;font-weight:100 900;font-display:swap;src:url(/news/fonts/archivo-var.woff2) format('woff2')}
+:root{color-scheme:light dark;--k:1;
+  --bg:#f1f2f4;--surface:#fff;--label:#0b0e12;--label-2:#454e5b;--label-3:#5f6977;--sep:rgba(11,14,18,.12);
+  --accent:#4a6b00;--on-accent:#fff;--fill:rgba(11,14,18,.07);--crit:#c0291c;
+  --top:calc(max(env(safe-area-inset-top),20px) + 8px);--foot:calc(52px + env(safe-area-inset-bottom))}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#07090c;--surface:#101419;--label:#fff;--label-2:#b3bdc9;--label-3:#8b97a5;--sep:rgba(255,255,255,.11);
+  --accent:#d6ff3f;--on-accent:#07090c;--fill:rgba(255,255,255,.09);--crit:#ff6b5e}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--label);font:400 16px/1.4 Archivo,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%;min-height:100dvh;padding:0 16px calc(var(--foot) + 12px);max-width:600px;margin:0 auto}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0}
+button{cursor:pointer;text-align:left}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+[hidden]{display:none!important}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;padding:var(--top) 0 8px;border-bottom:1px solid var(--sep)}
+h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
+#when{font-size:13px;line-height:1.3;color:var(--label-3);text-align:right}
+#when b{display:block;color:var(--accent);font-weight:600}
+#say{padding:8px 0;font-size:13px;color:var(--label-2);border-bottom:1px solid var(--sep)}
+
+.story{border-bottom:1px solid var(--sep)}
+.story > button{display:block;width:100%;padding:calc(9px * var(--k)) 0}
+.meta{display:flex;gap:6px;font-size:11.5px;line-height:1.25;color:var(--label-3)}
+.meta b{font-weight:600;color:var(--accent)}
+.new{margin-left:auto;color:var(--accent);font-weight:600}
+.story h2,.story h3{font-size:calc(17px * var(--k));font-weight:650;line-height:1.2;letter-spacing:-.008em;margin:calc(3px * var(--k)) 0;text-wrap:pretty}
+.lead h2{font-size:calc(23px * var(--k));font-weight:750;line-height:1.1;letter-spacing:-.018em}
+.story p{font-size:calc(14px * var(--k));line-height:1.34;color:var(--label-2);text-wrap:pretty}
+.more{padding:0 0 14px}
+.more p{font-size:15px;line-height:1.5;color:var(--label);margin-bottom:10px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;background:var(--fill);color:var(--label);font-size:13px;text-decoration:none}
+.done{padding:16px 0 4px;color:var(--label-3);font-size:13px;text-align:center}
+.done b{display:block;color:var(--label);font-size:15px;font-weight:600}
+
+h2.sec{font-size:20px;font-weight:750;letter-spacing:-.01em;padding:22px 0 6px;border-bottom:1px solid var(--sep)}
+.jump{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:10px 16px 0}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;min-height:36px;padding:0 14px;border-radius:10px;background:var(--fill);font-size:14px;font-weight:550}
+
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--sep)}
+.row small{display:block;font-size:13px;color:var(--label-3)}
+.row select{min-height:44px;padding:0 4px;color:var(--accent);font-weight:600;text-align:right}
+.row input{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:31px;background:var(--fill);border:1px solid var(--sep);position:relative;margin:6px 0;cursor:pointer;transition:background .15s}
+.row input::after{content:"";position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:var(--label-2);transition:transform .15s,background .15s}
+.row input:checked{background:var(--accent)} .row input:checked::after{transform:translateX(20px);background:var(--on-accent)}
+.box{margin-top:14px;padding:16px;border-radius:16px;background:var(--surface)}
+.box h2{font-size:19px;font-weight:700;margin-bottom:4px} .box p,.box li{font-size:15px;color:var(--label-2)} .box ol{padding-left:20px;margin-top:6px}
+.btn{display:block;width:100%;min-height:50px;margin-top:14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:650;text-align:center}
+.btn.quiet{background:var(--fill);color:var(--label)} .btn:disabled{opacity:.5}
+#note{min-height:22px;padding-top:10px;font-size:14px;color:var(--label-2)} #note.bad{color:var(--crit)}
+
+nav{position:fixed;left:0;right:0;bottom:0;height:var(--foot);padding-bottom:env(safe-area-inset-bottom);display:flex;background:var(--bg);border-top:1px solid var(--sep);z-index:5}
+nav button{flex:1;text-align:center;font-size:15px;font-weight:550;color:var(--label-3)}
+nav button[aria-current]{color:var(--accent);font-weight:700}
+.wait{height:84px;margin:12px 0;border-radius:12px;background:var(--fill)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>NEWS</h1><div id="when"></div></header>
+<div id="say" role="status" hidden></div>
+<main id="today"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></main>
+<main id="topics" hidden></main>
+<main id="alerts" hidden></main>
+<nav aria-label="Sections"><button data-v="today" aria-current="page">Today</button><button data-v="topics">Topics</button><button data-v="alerts">Alerts</button></nav>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== '')); return n; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('news:' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('news:' + k, JSON.stringify(v)); } catch { /* private mode */ } };
+const TOPICS = { indore: 'Indore', india: 'India', world: 'World', business: 'Business', tech: 'Tech & AI' };
+const ALL = Object.keys(TOPICS);
+const prefs = { topics: ALL, morning: 8, evening: 19, breaking: true, on: false, ...load('prefs', {}) };
+let uid = load('uid'); if (!uid) { uid = crypto.randomUUID(); save('uid', uid); }
+let data = load('last'), view = 'today', open = null, failed = false;
+
+/* What was here last time, so this time can say what is new. Looking again
+   within half an hour is the same visit. */
+const visit = load('visit', { at: 0, ids: [] });
+const before = !visit.at ? null : Date.now() - visit.at > 30 * 60e3 ? visit.ids : visit.before ?? null;
+const isNew = s => before !== null && !before.includes(s.id);
+
+const hour = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
+const time = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60e3)); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+
+function story(s, lead, inTopic) {
+  const isOpen = open === s.id;
+  const meta = el('div', { className: 'meta' }, inTopic ? '' : el('b', { textContent: TOPICS[s.topic] }), el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
+  const b = el('button', { onclick: () => { open = isOpen ? null : s.id; draw(); } }, meta, el(inTopic ? 'h3' : 'h2', { textContent: s.title }), s.line && !(isOpen && s.more) ? el('p', { textContent: s.line }) : '');
+  b.setAttribute('aria-expanded', isOpen);
+  const n = el('article', { className: 'story' + (lead ? ' lead' : ''), id: 's-' + s.id }, b);
+  if (isOpen) n.append(el('div', { className: 'more' }, s.more ? el('p', { textContent: s.more }) : '',
+    el('div', { className: 'links' }, ...s.links.map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name })))));
+  return n;
+}
+
+function next() {
+  const h = new Date().getHours();
+  if (!prefs.on) return 'Turn on alerts to get this at 8 am and 7 pm.';
+  const t = [prefs.morning, prefs.evening].filter(x => x !== null);
+  if (!t.length) return '';
+  const later = t.find(x => x > h);
+  return 'Next summary ' + (later !== undefined ? 'at ' + hour(later) : 'tomorrow at ' + hour(t[0])) + '.';
+}
+
+/* All five on one screen is the point, so the type gives way before they do. */
+function fit() {
+  const root = document.documentElement, last = $('#today .story:nth-of-type(5)');
+  root.style.setProperty('--k', 1);
+  if (!last || open || view !== 'today') return;
+  for (let k = 1; k >= 0.86 && last.getBoundingClientRect().bottom + scrollY > innerHeight - $('nav').offsetHeight; k -= 0.02) root.style.setProperty('--k', k.toFixed(2));
+}
+
+function draw() {
+  $('#when').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), data ? 'Updated ' + time(data.at) : '');
+  const old = data && Date.now() - data.at > 60 * 60e3;
+  $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'This is the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
+  if (data) {
+    $('#today').replaceChildren(...data.stories.map((s, i) => story(s, !i)), el('div', { className: 'done' }, el('b', { textContent: 'You’re up to date' }), next()));
+    const secs = data.topics.filter(t => t.stories.length);
+    $('#topics').replaceChildren(el('div', { className: 'jump' }, ...secs.map(t => el('button', { textContent: t.name, onclick: () => $('#t-' + t.id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) }))),
+      ...secs.flatMap(t => [el('h2', { className: 'sec', id: 't-' + t.id, textContent: t.name }), ...t.stories.map(s => story(s, false, true))]));
+  } else if (failed) {
+    $('#today').replaceChildren(el('div', { className: 'box' }, el('h2', { textContent: 'No news yet' }), el('p', { textContent: navigator.onLine ? 'The news server did not answer. It can take a minute to wake up.' : 'You are offline. Connect to get today’s news.' }), el('button', { className: 'btn', textContent: 'Try again', onclick: refresh })));
+  }
+  fit();
+}
+
+function show(v) {
+  view = v;
+  for (const m of document.querySelectorAll('main')) m.hidden = m.id !== v;
+  for (const b of document.querySelectorAll('nav button')) b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  scrollTo(0, 0);
+  if (v === 'alerts') drawAlerts(); else draw();
+}
+
+function reveal(id) {
+  if (!id || !data) return;
+  const five = data.stories.some(s => s.id === id);
+  if (!five && !data.topics.some(t => t.stories.some(s => s.id === id))) return;
+  open = id; show(five ? 'today' : 'topics');
+  $('#s-' + id).scrollIntoView({ block: 'center' });
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/news/api/today?topics=' + prefs.topics.join(), { signal: AbortSignal.timeout(60e3) });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); failed = false; save('last', data);
+    save('visit', { at: Date.now(), before, ids: [...new Set([...data.stories, ...data.topics.flatMap(t => t.stories)].map(s => s.id))] });
+  } catch { failed = true; }
+  // Nobody wants the page to move under a story they are reading.
+  draw();
+}
+
+/* ------------------------------------------------------------ alerts ---- */
+const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const iphone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const post = async (path, body) => { const r = await fetch('/news/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, ...body }) }); if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'The server did not answer.'), { status: r.status }); };
+const sent = () => ({ ...prefs, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+const note = (t, bad) => { const n = $('#note'); if (n) { n.textContent = t; n.className = bad ? 'bad' : ''; } };
+
+function keepUid() {
+  const r = indexedDB.open('news', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => r.result.transaction('kv', 'readwrite').objectStore('kv').put(uid, 'uid');
+}
+
+async function signUp() {
+  const reg = await navigator.serviceWorker.ready;
+  const { key } = await (await fetch('/vapid-public-key')).json();
+  const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  let sub = await reg.pushManager.getSubscription();
+  const had = sub && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+  if (had && had.join() !== raw.join()) { await sub.unsubscribe(); sub = null; }   // made with another key: it would never ring
+  sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+  keepUid();
+  await post('subscribe', { subscription: sub.toJSON(), prefs: sent() });
+}
+
+async function turnOn(e) {
+  e.target.disabled = true; note('Turning on…');
+  try {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Allow them for News in your phone’s Settings.');
+    await signUp(); prefs.on = true; save('prefs', prefs); drawAlerts(); note('Alerts are on.');
+  } catch (x) { e.target.disabled = false; note(x.message, true); }
+}
+async function turnOff() {
+  try {
+    await post('unsubscribe').catch(x => { if (x.status !== 404) throw x; });
+    const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) await s.unsubscribe();
+    prefs.on = false; save('prefs', prefs); drawAlerts(); note('Alerts are off.');
+  } catch (x) { note(x.message, true); }
+}
+async function changed() {
+  save('prefs', prefs);
+  if (!prefs.on) return;
+  try { await post('prefs', { prefs: sent() }); note('Saved.'); }
+  catch (x) { if (x.status === 404) { try { await signUp(); return note('Saved.'); } catch { /* said below */ } } note('Not saved on the server. ' + x.message, true); }
+}
+
+function drawAlerts() {
+  const row = (label, small, ctl) => el('label', { className: 'row' }, el('span', {}, label, small ? el('small', { textContent: small }) : ''), ctl);
+  const tick = (on, set) => el('input', { type: 'checkbox', checked: on, onchange: e => { set(e.target.checked, e.target); changed(); } });
+  const at = (k, from, to) => { const s = el('select', { onchange: () => { prefs[k] = s.value === 'off' ? null : Number(s.value); changed(); } }, ...Array.from({ length: to - from + 1 }, (_, i) => el('option', { value: from + i, textContent: hour(from + i) })), el('option', { value: 'off', textContent: 'Off' })); s.value = prefs[k] === null ? 'off' : prefs[k]; return s; };
+  const out = [];
+  if (!prefs.on) {
+    const b = el('div', { className: 'box' }, el('h2', { textContent: 'Get the news without opening the app' }), el('p', { textContent: 'Five headlines in one notification, morning and evening.' }));
+    if (can) b.append(el('button', { className: 'btn', textContent: 'Turn on alerts', onclick: turnOn }));
+    else if (iphone) b.append(el('ol', {}, el('li', { textContent: 'In Safari, tap Share, then Add to Home Screen.' }), el('li', { textContent: 'Open News from your Home Screen.' }), el('li', { textContent: 'Come back to Alerts and turn them on.' })));
+    else b.append(el('p', { textContent: 'This browser cannot receive notifications.' }));
+    out.push(b);
+  }
+  out.push(el('h2', { className: 'sec', textContent: 'When' }), row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
+    row('Big breaking news', 'At most 3 a day, never from 10 pm to 7 am', tick(prefs.breaking, v => { prefs.breaking = v; })),
+    el('h2', { className: 'sec', textContent: 'Topics' }), ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
+      const now = ALL.filter(x => (x === t ? v : prefs.topics.includes(x)));
+      if (!now.length) { box.checked = true; return; }
+      prefs.topics = now; refresh();
+    }))), el('div', { id: 'note', role: 'status' }));
+  if (prefs.on) out.push(el('button', { className: 'btn quiet', textContent: 'Send me one now', onclick: async () => { note('Sending…'); try { await post('try'); note('Sent.'); } catch (x) { note(x.message, true); } } }), el('button', { className: 'btn quiet', textContent: 'Turn off alerts', onclick: turnOff }));
+  $('#alerts').replaceChildren(...out);
+}
+
+/* ------------------------------------------------------------- start ---- */
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => { open = null; show(b.dataset.v); };
+addEventListener('resize', fit);
+if (document.fonts) document.fonts.ready.then(fit);
+draw();
+const asked = location.hash.slice(1);
+if (asked) reveal(asked);
+refresh().then(() => { if (asked && open !== asked) reveal(asked); if (asked) history.replaceState(null, '', '/news/'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (!data || Date.now() - data.at > 5 * 60e3)) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/news/sw.js', { scope: '/news/' }).then(() => { if (prefs.on && can && Notification.permission === 'granted') signUp().catch(() => {}); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', async e => { await refresh(); reveal(e.data.open); });
+}
+</script>
+</body>
+</html>

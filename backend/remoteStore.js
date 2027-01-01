@@ -31,7 +31,7 @@
 // outage. Both are written sparingly by sports.js: whatever is named here is
 // uploaded each time it changes, so neither may change on every poll.
 const DURABLE = ['subs', 'reminders', 'sportsSubs', 'sportsCalendars', 'sportsLabels',
-  'sportsDiag', 'sportsWatch'];
+  'sportsDiag', 'sportsWatch', 'briefSubs'];
 
 const URL_ENV = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -118,7 +118,7 @@ async function mergeMissing(store) {
   state.restored = raw ? 'ok (late)' : 'empty (late)';
   if (!raw) return;
   const blob = JSON.parse(raw);
-  for (const k of ['subs', 'sportsSubs']) {
+  for (const k of ['subs', 'sportsSubs', 'briefSubs']) {
     for (const [id, v] of Object.entries(blob[k] || {})) {
       store[k] = store[k] || {};
       if (store[k][id] === undefined) store[k][id] = v;
