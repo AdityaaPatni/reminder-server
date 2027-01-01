@@ -147,3 +147,28 @@ test('over the wire: sign up, change, try one, sign off', async () => {
     assert.equal(await post('unsubscribe', { userId }), 200); assert.equal(r.store.briefSubs[userId], undefined);
   } finally { srv.close(); }
 });
+
+test('a toll is not made from another number, or from yesterday\'s report', async () => {
+  const facts = 'Gurez avalanche toll rises to 42. Teams found 13 houses buried and 107 rescued.';
+  assert.equal(holdsUp('Gurez avalanche leaves 13 dead', facts), false);
+  assert.equal(holdsUp('Gurez avalanche toll rises to 42, 107 rescued', facts), true);
+  assert.equal(holdsUp('Police were called after cobras were found', 'Two cobras found under bedroom tiles in Indore, called in by family'), false);
+  const g = [it('Old', 'Avalanche kills 31 people in Gurez village Kashmir', '', { at: NOW - 20 * H }), it('New', 'Avalanche death toll in Gurez village Kashmir at 42', '', { at: NOW - H })];
+  let asked = ''; const w = createWriter({ key: 'k', fetcher: async (_u, o) => { asked = JSON.parse(o.body).messages[1].content; return new Response('{}', { status: 500 }); } });
+  const s = stories(g, NOW); assert.equal(s.length, 1); await w.write(s);
+  assert.match(asked, /42/); assert.doesNotMatch(asked, /31/);
+});
+
+test('two halves of one disaster are joined, two stories about one man are not', () => {
+  const s = stories([it('A', 'Army airlifts 75 from avalanche-hit Gurez village in Kashmir'), it('B', 'Probe ordered as Gurez village residents in Kashmir had asked for avalanche barriers'),
+    it('C', 'Trump raises tariffs on Canadian cars to 35%'), it('D', 'Trump weighs new strikes on Iran as talks open')], NOW);
+  assert.equal(s.length, 3);
+});
+
+test('a word and its plural match, and a shared date or place is not a shared story', () => {
+  const { words } = require('../backend/news/rank');
+  assert.deepEqual(words('avalanches rescued'), words('avalanche rescue')); assert.deepEqual(words('January 2027'), []);
+  const s = stories([it('A', 'Bank of Maharashtra fraud: Cops find China link', 'Cops find Chinese link; woman accused of turning crypto into cash in Maharashtra.'), it('B', 'Murder accused hacked to death in front of cops in Maharashtra', 'The man was accused in a murder case in Maharashtra.'),
+    it('C', 'New banking rules from January 2027 for borrowers'), it('D', 'WhatsApp changes from January 2027 for older phones')], NOW);
+  assert.equal(s.length, 4);
+});

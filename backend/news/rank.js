@@ -5,18 +5,23 @@ const crypto = require('crypto');
 const HOUR = 3600e3, JOIN = 0.33;
 const STOP = new Set(('a an and are as at be been but by can could day days did do does for from had has have he her his how i if in into is it its just like may more most new news no not now of off on one or our out over said says say she so some than that the their them they this to today two under up us was we were what when where which who why will with would year years after before amid against about all also between first get gets how make makes man men woman people per set top via while your you report reports live updates update').split(' '));
 
-const stem = w => w.replace(/'s$|’s$/, '').replace(/(ies)$/, 'y').replace(/(?<=\w{3})(es|s)$/, '').replace(/(?<=\w{4})(ing|ed)$/, '');
+// On the first of January everything says January 2027. It joins nothing.
+const DATE = /^(20\d\d|january|february|april|june|july|august|september|october|november|december)$/;
+const stem = w => w.replace(/'s$|’s$/, '').replace(/(ies)$/, 'y').replace(/(?<=\w{3})(es|s)$/, '').replace(/(?<=\w{4})(ing|ed)$/, '').replace(/(?<=\w{3})e$/, '');
 function words(s) {
   const found = String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || [];
-  return [...new Set(found.filter(w => !STOP.has(w) && (w.length > 2 || /\d/.test(w))).map(stem))];
+  return [...new Set(found.filter(w => !STOP.has(w) && !DATE.test(w) && (w.length > 2 || /\d/.test(w))).map(stem))];
 }
 
 // Things papers publish that are not news, and sport, which SCORES has.
-const NOT_NEWS = /\b(horoscope|rashifal|zodiac|panchang|quiz|crossword|wordle|connections hint|sudoku|recipe|gold (rate|price)s?|silver (rate|price)s?|petrol (rate|price)s?|lottery|optical illusion|photos?:|in (pics|photos|pictures)|watch:|video:|podcast|opinion|editorial|explained:|^(why|how|what|inside|meet|who is)\b|according to|flight schedule|price in|#gallery|matches, scorecards|coupon|promo code|% off|deals?\b.*\b(amazon|flipkart)|admit card|answer key|recruitment|vacanc(y|ies)|stocks? to (buy|watch)|happy new year|wishes|top \d+|review:|hands-on|how to|weather today|today'?s weather|aqi today|obituar(y|ies)|letters? to the editor|newsletter|book(s)? of the week)\b|^(the )?(\d+ )?best\b/i;
+const NOT_NEWS = /\b(horoscope|rashifal|zodiac|panchang|ekadashi|dividend|quiz|crossword|wordle|connections hint|sudoku|recipe|gold (rate|price)s?|silver (rate|price)s?|petrol (rate|price)s?|lottery|optical illusion|photos?:|in (pics|photos|pictures)|watch:|video:|podcast|opinion|editorial|explained:|^(why|how|what|inside|meet|who is)\b|according to|flight schedule|price in|#gallery|matches, scorecards|coupon|promo code|% off|deals?\b.*\b(amazon|flipkart)|admit card|answer key|recruitment|vacanc(y|ies)|stocks? to (buy|watch)|happy new year|wishes|top \d+|review:|hands-on|how to|weather today|today'?s weather|aqi today|obituar(y|ies)|letters? to the editor|newsletter|book(s)? of the week)\b|^(the )?(\d+ )?best\b/i;
 const SPORT = /\b(cricket|ipl|odi|t20i?|test match|world cup|premier league|football(er)?|fifa|uefa|nba|nfl|tennis|grand slam|australian open|grand prix|formula (1|one)|olympic|hockey|badminton|wicket|batter|bowler|goalkeeper|chess|kabaddi|ashes|ranji|trophy|stadium|sixes|innings|gambhir|kohli|bcci|icc)\b/i;
 const NOT_URL = /\/(sports?|cricket|football|opinion|editorial|horoscopes?|astrology|lifestyle|life-style|entertainment|videos?|photos?|web-stories|podcasts?|live-blog|liveblog|deals?|coupons?|gallery|av|sounds|recipes?|trending|eye|parenting)\//i;
 const PAPERS = /bhaskar|free press|times of india|hindu|week|newsbytes|patrika|jagran|ndtv|express|news18|ani\b|pti|ians|mint|economic times|india today|print|business standard|indian masterminds|theprint|deccan|telegraph|lokmat|zee|etv|dd news/i;
 const isNews = it => (it.topic !== 'indore' || PAPERS.test(it.outlet)) && !NOT_NEWS.test(it.title) && !SPORT.test(it.title) && !NOT_URL.test(it.url) && words(it.title).length >= 3;
+
+// Half the stories in India have one of these in them, so they say little.
+const COMMON = new Set(words('India Indian Maharashtra Delhi Mumbai Gujarat Karnataka Bengaluru Hyderabad Telangana Kerala Tamil Nadu Bengal Bihar Punjab Rajasthan Madhya Pradesh Uttar cops police accused arrested case court government govt minister chief state man woman killed dead death death'));
 
 /**
  * The same event, told by different papers, is one story. Headlines share few
@@ -35,7 +40,7 @@ function group(items) {
   const many = Math.max(docs.length, 300);       // rarity means nothing among ten stories
   for (const d of docs) {
     let n = 0;
-    for (const [k, v] of d.w) { const q = v * Math.min(3.8, Math.log(1 + many / df.get(k))); d.w.set(k, q); n += q * q; }
+    for (const [k, v] of d.w) { const q = v * (COMMON.has(k) ? 0.35 : 1) * Math.min(3.8, Math.log(1 + many / df.get(k))); d.w.set(k, q); n += q * q; }
     n = Math.sqrt(n) || 1;
     for (const [k, v] of d.w) d.w.set(k, v / n);
   }
@@ -54,10 +59,12 @@ function group(items) {
     for (const k of d.w.keys()) { if (!byWord.has(k)) byWord.set(k, new Set()); byWord.get(k).add(best); }
   }
   // A big story starts as several small ones. Join any that are plainly the same.
-  const sum = g => { const w = new Map(); for (const d of g) for (const [k, v] of d.w) w.set(k, (w.get(k) || 0) + v); const n = Math.sqrt([...w.values()].reduce((a, v) => a + v * v, 0)) || 1; for (const [k, v] of w) w.set(k, v / n); return { g, w }; };
+  const sum = g => { const w = new Map(); for (const d of g) for (const [k, v] of d.w) w.set(k, (w.get(k) || 0) + v); const n = Math.sqrt([...w.values()].reduce((a, v) => a + v * v, 0)) || 1; for (const [k, v] of w) w.set(k, v / n); return { g, w, key: [...w].sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]) }; };
+  // Or when three of the eight words each is most about are the same ones.
+  const samePlace = (a, b) => a.key.filter(k => b.key.includes(k)).length >= 3 && alike(a, b) > 0.22;
   const all = groups.sort((a, b) => b.length - a.length).map(sum);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-    if (alike(all[i], all[j]) < JOIN) continue;
+    if (alike(all[i], all[j]) < JOIN && !samePlace(all[i], all[j])) continue;
     all[i] = sum([...all[i].g, ...all[j].g]); all.splice(j, 1); j = i;
   }
   return all.map(x => x.g.map(d => d.it).sort((a, b) => a.at - b.at));

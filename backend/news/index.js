@@ -55,7 +55,8 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     if (!all.length) throw new Error('no stories: ' + (failed[0] ? failed[0].error : 'feeds empty'));
     const keep = ALL.flatMap(t => all.filter(s => s.topic === t).slice(0, PER_TOPIC));
     await enrich(keep);
-    await writer.write(keep);
+    const five = rank.pick([...keep].sort((a, b) => b.score - a.score), ALL);
+    await writer.write([...five, ...keep.filter(s => !five.includes(s)).sort((a, b) => b.score - a.score)]);
     was = new Map(all.flatMap(s => s.items.map(i => [i.url, s.id])));
     list = keep.map(s => {
       const w = writer.say(s), names = new Map();
