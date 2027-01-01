@@ -10,7 +10,7 @@
  */
 const { TOPICS, FEEDS, fetchAll, aboutPage } = require('./feeds');
 const rank = require('./rank');
-const { createWriter } = require('./lines');
+const { createWriter, sentences } = require('./lines');
 const alerts = require('./alerts');
 
 const EVERY = 10 * 60e3, PER_TOPIC = 8, MAX_SUBS = 50;
@@ -21,7 +21,7 @@ function cleanPrefs(given) {
   const p = given && typeof given === 'object' ? given : {};
   const hour = (v, d) => (v === null ? null : Number.isInteger(v) && v >= 5 && v <= 21 ? v : d);
   const topics = Array.isArray(p.topics) ? ALL.filter(t => p.topics.includes(t)) : ALL;
-  return { topics: topics.length ? topics : ALL, morning: hour(p.morning, 8), evening: hour(p.evening, 19), breaking: p.breaking !== false, tz: typeof p.tz === 'string' && p.tz.length < 60 ? p.tz : 'Asia/Kolkata' };
+  return { topics: topics.length ? topics : ALL, morning: hour(p.morning, 8), evening: hour(p.evening, 19), breaking: p.breaking !== false, most: [1, 2, 3].includes(p.most) ? p.most : 3, tz: typeof p.tz === 'string' && p.tz.length < 60 ? p.tz : 'Asia/Kolkata' };
 }
 
 function goodSubscription(s) {
@@ -62,7 +62,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     list = keep.map(s => {
       const w = writer.say(s), names = new Map();
       for (const it of [...s.items].reverse()) if (!names.has(it.outlet)) names.set(it.outlet, it.url);
-      return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, first: s.first, latest: s.latest,
+      return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
         // A story nobody can say a line about is not one of the day's five.
         score: w.line ? s.score : s.score * 0.4, links: [...names].slice(0, 6).map(([name, url]) => ({ name, url })) };
     }).sort((a, b) => b.score - a.score);
@@ -70,7 +70,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
   }
   const build = () => building || (building = make().catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
 
-  const shown = s => ({ id: s.id, topic: s.topic, title: s.title, line: s.line, more: s.more, papers: s.outlets.length, at: s.latest, links: s.links });
+  const shown = s => ({ id: s.id, topic: s.topic, title: s.title, line: s.line, more: s.more, points: s.points, past: s.past, papers: s.outlets.length, at: s.latest, links: s.links });
   // A story somebody was alerted to can still be opened after it leaves the page.
   const rung = new Map();
   const keepRung = s => { rung.set(s.id, shown(s)); while (rung.size > 60) rung.delete(rung.keys().next().value); };

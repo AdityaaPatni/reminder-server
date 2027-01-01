@@ -44,7 +44,7 @@ const told = (rec, s) => (rec.told || []).some(t => t.id === s.id || overlap(t.t
 function urgent(rec, list, now) {
   const c = clock(rec.prefs.tz, now), b = rec.breaks || {};
   if (!rec.prefs.breaking || c.hour >= QUIET_FROM || c.hour < QUIET_TO) return null;
-  if (b.day === c.day && b.n >= PER_DAY) return null;
+  if (b.day === c.day && b.n >= (rec.prefs.most || PER_DAY)) return null;
   if (now - (b.at || 0) < GAP) return null;
   // Half an hour before a summary, it can wait for the summary.
   if (['morning', 'evening'].some(k => rec.prefs[k] !== null && c.hour === rec.prefs[k] - 1 && c.minute >= 30)) return null;

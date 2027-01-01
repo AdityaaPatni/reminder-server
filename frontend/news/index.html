@@ -50,7 +50,12 @@ h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 .lead h2{font-size:calc(23px * var(--k));font-weight:750;line-height:1.1;letter-spacing:-.018em}
 .tight .story:not(:has([aria-expanded=true])) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .story p{font-size:calc(14px * var(--k));line-height:1.34;color:var(--label-2);text-wrap:pretty}
-.more{padding:0 0 14px;overflow:hidden} .more:has(.links){padding-bottom:4px}
+.more{padding:0 0 14px;overflow:hidden} .more:has(.links,.past){padding-bottom:4px}
+.story p b{font-weight:650;color:var(--label)}
+.facts{list-style:none;padding:0;margin-bottom:12px} .facts li{position:relative;padding-left:16px;margin-bottom:7px;font-size:calc(15px * var(--big,1));line-height:1.42;text-wrap:pretty} .facts li::before{content:"";position:absolute;left:2px;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--label-3)} .facts b{font-weight:700}
+.past{margin-top:14px} .past h4{font-size:13px;font-weight:600;color:var(--label-3);margin-bottom:2px}
+.past a{display:grid;grid-template-columns:70px 1fr;min-height:44px;align-items:baseline;padding:8px 0;color:var(--label-2);text-decoration:none;font-size:14px;line-height:1.35;border-top:1px solid var(--sep)} .past h4 + a{border:0} .past a:active{opacity:.6}
+.past time{font-size:12.5px;color:var(--label-3)} .past small{font-size:12.5px;color:var(--label-3)}
 .more p{font-size:15px;line-height:1.5;color:var(--label);margin-bottom:10px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .go{display:flex;gap:8px;margin-top:2px}
@@ -108,7 +113,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem('news:' + 
 const save = (k, v) => { try { localStorage.setItem('news:' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 const TOPICS = { indore: 'Indore', india: 'India', world: 'World', business: 'Business', tech: 'Tech & AI' };
 const ALL = Object.keys(TOPICS);
-const prefs = { topics: ALL, morning: 8, evening: 19, breaking: true, on: false, ...load('prefs', {}) };
+const prefs = { topics: ALL, morning: 8, evening: 19, breaking: true, most: 3, on: false, ...load('prefs', {}) };
 let uid = load('uid'); if (!uid) { uid = crypto.randomUUID(); save('uid', uid); }
 let data = load('last'), view = 'today', open = null, failed = false;
 
@@ -124,10 +129,20 @@ const isNew = s => before !== null && !before.includes(s.id);
 
 /* A date or a count is not split over two lines. */
 const tied = t => t.replace(/\b(Jan(?:uary)?|Feb(?:ruary)?|March|April|May|June|July|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Rs|PM|CM) (?=[\dA-Z])/g, '$1\u00a0').replace(/\b(\d[\d,.]*) (?=[a-z%]{1,8}\b)/gi, '$1\u00a0');
+/* The eye stops at a figure, so a figure is worth finding. Years and dates are not. */
+const marked = t => {
+  const out = [], s = tied(t); let from = 0;
+  for (const m of s.matchAll(/(?<![\w.,-])(?:[₹$€£]|Rs\u00a0?)?\d+(?:,\d+)*(?:\.\d+)?(?:%|(?:\u00a0| )(?:lakh|crore|million|billion|trillion|bn|dead|killed|people|bodies|missing|injured|hurt|arrests?|points?|minutes?|hours?|days?|trains?|percent|per cent)\b(?: crore)?)?(?![\w-]|[.,]\d)/gi)) {
+    if (/^(19|20)\d\d$/.test(m[0]) || /(Jan\w*|Feb\w*|March|April|May|June|July|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)\u00a0$/.test(s.slice(0, m.index)) || /^\d+$/.test(m[0]) && /^\s(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(s.slice(m.index + m[0].length).replace(/\u00a0/g, ' '))) continue;
+    out.push(s.slice(from, m.index), el('b', { textContent: m[0] })); from = m.index + m[0].length;
+  }
+  return [...out, s.slice(from)];
+};
 const hour = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
 const time = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60e3)); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
 
+const when = t => (new Date(t).toDateString() === new Date().toDateString() ? time(t) : new Date(t).toLocaleDateString('en-IN', { weekday: 'short', hour: 'numeric' }).replace(',', ''));
 function share(s) {
   const b = el('button', { onclick: () => navigator.share({ title: s.title, text: s.title, url: s.links[0].url }).catch(() => {}) });
   b.setAttribute('aria-label', 'Share this story');
@@ -149,13 +164,17 @@ function toggle(id) {
 }
 
 function story(s, lead, inTopic) {
-  const isOpen = open === s.id;
+  const isOpen = open === s.id, said = s.line.slice(0, 40);
+  // Opened, it is the same facts as short points: the line first, then the rest.
+  const rest = (s.points || (s.more ? [s.more] : [])).filter(x => !(said && x.includes(said)));
+  const facts = isOpen && rest.length ? [s.line, ...rest].filter(Boolean).slice(0, 4) : [];
   const meta = el('div', { className: 'meta' }, inTopic ? '' : el('b', { textContent: TOPICS[s.topic] }), el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
-  const b = el('button', { onclick: () => toggle(s.id) }, meta, el(inTopic ? 'h3' : 'h2', { textContent: tied(s.title) }), s.line && !(isOpen && s.more && s.more.includes(s.line.slice(0, 40))) ? el('p', { textContent: tied(s.line) }) : '');
+  const b = el('button', { onclick: () => toggle(s.id) }, meta, el(inTopic ? 'h3' : 'h2', { textContent: tied(s.title) }), s.line && !(isOpen && facts.length) ? el('p', {}, ...marked(s.line)) : '');
   b.setAttribute('aria-expanded', isOpen);
   const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) ? ' read' : ''), id: 's-' + s.id }, b);
-  if (isOpen) n.append(el('div', { className: 'more' }, s.more ? el('p', { textContent: s.more }) : '',
+  if (isOpen) n.append(el('div', { className: 'more' }, facts.length ? el('ul', { className: 'facts' }, ...facts.map(f => el('li', {}, ...marked(f)))) : '',
     el('div', { className: 'go' }, s.links[0] ? el('a', { href: s.links[0].url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Read at ' + s.links[0].name }) : '', s.links[0] && navigator.share ? share(s) : ''),
+    (s.past || []).length ? el('div', { className: 'past' }, el('h4', { textContent: 'How it unfolded' }), ...s.past.map(x => el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, el('time', { textContent: when(x.at) }), el('span', {}, tied(x.title) + ' ', el('small', { textContent: x.name }))))) :
     s.links.length > 1 ? el('div', { className: 'links' }, 'Also in', ...s.links.slice(1, 3).map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name }))) : ''));
   return n;
 }
@@ -170,11 +189,22 @@ function next() {
 }
 
 /* All five on one screen is the point, so the type gives way before they do. */
+const probe = el('span', { hidden: false, style: 'font:-apple-system-body;position:absolute;visibility:hidden' });
+let big = 1;
+function size() {
+  if (!iphone) return;
+  document.body.append(probe);
+  big = Math.min(1.6, Math.max(1, parseFloat(getComputedStyle(probe).fontSize) / 17 || 1));
+  for (const k of ['--k', '--big']) document.documentElement.style.setProperty(k, big);
+  probe.remove();
+}
 function fit() {
   const box = $('#today'), last = $('#today .story:nth-of-type(5)');
   if (!last || open || view !== 'today') return;       // opening a story must not resize the others
   const fits = () => last.getBoundingClientRect().bottom + scrollY <= innerHeight - $('nav').offsetHeight;
   box.classList.remove('tight');
+  // Somebody who asked their phone for larger text gets it, and scrolls.
+  if (big > 1.05) { box.style.removeProperty('--k'); return; }
   // And it takes the room there is, when the headlines are short.
   for (const tight of [false, true]) {
     box.classList.toggle('tight', tight);
@@ -326,6 +356,7 @@ function drawAlerts() {
   const row = (label, small, ctl) => el('label', { className: 'row' }, el('span', {}, label, small ? el('small', { textContent: small }) : ''), ctl);
   const tick = (on, set) => el('input', { type: 'checkbox', checked: on, onchange: e => { set(e.target.checked, e.target); changed(); } });
   const at = (k, from, to) => { const s = el('select', { onchange: () => { prefs[k] = s.value === 'off' ? null : Number(s.value); changed(); } }, ...Array.from({ length: to - from + 1 }, (_, i) => el('option', { value: from + i, textContent: hour(from + i) })), el('option', { value: 'off', textContent: 'Off' })); s.value = prefs[k] === null ? 'off' : prefs[k]; return s; };
+  const most = () => { const s = el('select', { onchange: () => { const n = Number(s.value); prefs.breaking = n > 0; if (n) prefs.most = n; changed(); } }, ...[1, 2, 3].map(n => el('option', { value: n, textContent: (n === 1 ? '1' : 'Up to ' + n) + ' a day' })), el('option', { value: 0, textContent: 'Off' })); s.value = prefs.breaking ? prefs.most : 0; return s; };
   const out = [], blocked = can && Notification.permission === 'denied';
   if (ringing()) out.push(el('div', { className: 'box' }, el('h2', { textContent: 'Alerts are on' }), el('p', { id: 'nextup', textContent: next() }), el('button', { className: 'btn quiet', textContent: 'Send me one now', onclick: async e => { const b = e.target; b.disabled = true; note('Sending…'); try { await post('try'); note('Sent.'); } catch (x) { note(x.message, true); } b.disabled = false; } })));
   else {
@@ -337,7 +368,7 @@ function drawAlerts() {
     out.push(b);
   }
   out.push(el('div', { id: 'note', role: 'status' }), el('h2', { className: 'sec', textContent: 'When' }), el('div', { className: 'group' }, row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
-    row('Big breaking news', 'At most 3 a day, never from 10 pm to 7 am', tick(prefs.breaking, v => { prefs.breaking = v; }))),
+    row('Big breaking news', 'Never from 10 pm to 7 am', most())),
     el('h2', { className: 'sec', textContent: 'Topics' }), el('div', { className: 'group' }, ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
       const now = ALL.filter(x => (x === t ? v : prefs.topics.includes(x)));
       if (!now.length) { box.checked = true; return; }
@@ -351,6 +382,7 @@ function drawAlerts() {
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => { open = null; if (view === b.dataset.v && scrollY > 0) { draw(); scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); } else show(b.dataset.v, true); };
 addEventListener('resize', fit);
 if (document.fonts) document.fonts.ready.then(fit);
+size();
 draw();
 const asked = location.hash.slice(1);
 if (asked) { history.replaceState(null, '', '/news/'); openAlert(asked); } else refresh();
@@ -379,6 +411,7 @@ addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id
 let left = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { left = Date.now(); return; }
+  size();
   if (Date.now() - left > 30 * 60e3) { arrive(); if (view !== 'alerts') { open = null; show('today'); } }
   if (view === 'alerts') drawAlerts(); else if (!open) draw();
   if (!data || Date.now() - data.at > 5 * 60e3) refresh();

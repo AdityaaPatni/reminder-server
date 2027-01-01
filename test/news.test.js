@@ -235,3 +235,21 @@ test('case is learnt from plain headlines and related words, and names keep thei
   const fix = caseFrom([{ title: 'Minister says talks with regional powers will begin after strikes on Tehran', about: 'They said Trump would weigh more strikes, and Trump agreed.' }]);
   assert.equal(fix('Talks With Regional Powers Begin as Trump Weighs Strikes'), 'Talks with regional powers begin as Trump weighs strikes');
 });
+
+test('how a story unfolded is told by headlines that each add something', () => {
+  const { createWriter } = require('../backend/news/lines');
+  const it = (title, h) => ({ outlet: 'P' + h, title, about: '', url: 'https://p/' + h, at: NOW - h * H });
+  const s = { id: 'x', latest: NOW, items: [it('Rescue teams find second buried village in Gurez', 0), it('Rescue teams find a second buried village in Gurez valley', 1), it('Government orders probe into late avalanche warning', 4), it('Why did nobody hear about the avalanche for days?', 6), it('Avalanche buries village near the border, many missing', 27)] };
+  const got = createWriter({ key: '' }).past(s, 'Rescue teams find second buried village in Gurez');
+  assert.deepEqual(got.map(x => x.name), ['P4', 'P27']);
+  assert.deepEqual(createWriter({ key: '' }).past({ ...s, items: s.items.slice(0, 3) }, s.items[0].title), []);
+});
+
+test('somebody who asked for one breaking alert a day gets one', () => {
+  const { cleanPrefs } = require('../backend/news'), alerts = require('../backend/news/alerts');
+  assert.equal(cleanPrefs({}).most, 3); assert.equal(cleanPrefs({ most: 99 }).most, 3);
+  const now = Date.parse('2027-01-01T14:00:00+05:30'), story = { id: 'a', topic: 'india', title: 'Big thing happens somewhere', line: 'It did.', outlets: [1, 2, 3, 4, 5, 6], first: now - H };
+  const rec = most => ({ prefs: cleanPrefs({ most }), breaks: { day: '2027-01-01', n: 1, at: now - 5 * H }, told: [] });
+  assert.equal(alerts.urgent(rec(1), [story], now), null);
+  assert.equal(alerts.urgent(rec(2), [story], now).id, 'a');
+});

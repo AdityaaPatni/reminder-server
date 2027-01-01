@@ -217,7 +217,22 @@ function createWriter({ key = process.env.GROQ_API_KEY, fetcher = fetch, perDay 
     const line = lineFor(s, title, from);
     return { title, line, short: shortFor(title), more: moreFor(s, line, from), by: 'papers' };
   }
-  return { write, say, learn: items => { recase = caseFrom(items); }, status: () => ({ on: !!key, askedToday: state.used, lastError: state.lastError }) };
+  /**
+   * How it got here, in the papers' own headlines, newest first. Only ones that
+   * say something the headline and the others do not.
+   */
+  function past(s, title) {
+    const out = [];
+    for (const it of [...s.items].sort((a, b) => b.at - a.at)) {
+      const t = recase(tidy(it.title));
+      if (t.length < 25 || t.length > 110 || /\?|…|\.\.\.|!|^['‘"“]|^(why|how|what|who|inside|meet|here|watch|from)\b/i.test(t)) continue;
+      if ([title, ...out.map(o => o.title)].some(x => overlap(t, x) >= 0.5)) continue;
+      out.push({ at: it.at, name: it.outlet, title: t, url: it.url });
+      if (out.length === 4) break;
+    }
+    return out.length > 1 ? out : [];
+  }
+  return { write, say, past, learn: items => { recase = caseFrom(items); }, status: () => ({ on: !!key, askedToday: state.used, lastError: state.lastError }) };
 }
 
 module.exports = { createWriter, caseFrom, holdsUp, lineFor, titleFor, shortFor, sentences, tidy };
