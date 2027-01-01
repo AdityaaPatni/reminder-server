@@ -20,7 +20,7 @@ const webpush = require('web-push');
 const detail = require('./sportsDetail');
 const { createDiscovery } = require('./discover');
 const { createTeams } = require('./teams.js');
-const { createCricketSeries, footballSeries } = require('./series.js');
+const { createCricketSeries, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
 const { createDiag } = require('./diag');
 
 /* What is going wrong, as the app itself sees it. Module-scoped because the
@@ -107,14 +107,14 @@ const normLeagueName = n => String(n || '')
   .replace(/^(english|spanish|italian|german|french|dutch|portuguese|indian|mexican|uefa)\s+/, '')
   .replace(/[^a-z]/g, '');
 
-const FOOTBALL_KINDS = ['start', 'goal', 'red', 'yellow', 'sub', 'break', 'other', 'final'];
-const CRICKET_KINDS = ['start', 'wicket', 'batterMilestone', 'teamMilestone', 'bowlerMilestone', 'boundary', 'innings', 'final'];
+const FOOTBALL_KINDS = ['lineup', 'start', 'goal', 'red', 'yellow', 'sub', 'break', 'other', 'final'];
+const CRICKET_KINDS = ['toss', 'start', 'close', 'wicket', 'batterMilestone', 'teamMilestone', 'bowlerMilestone', 'boundary', 'innings', 'final'];
 
 // When several moments land in the same poll cycle, the most important one gets
 // the notification title; the rest go in a second, quieter one.
 const PRIORITY = {
-  goal: 100, red: 90, final: 85, wicket: 80, batterMilestone: 70, bowlerMilestone: 65,
-  teamMilestone: 60, other: 55, lead: 52, start: 50, soon: 48, innings: 45, sub: 40, break: 35,
+  goal: 100, red: 90, final: 85, wicket: 80, close: 75, batterMilestone: 70, bowlerMilestone: 65,
+  teamMilestone: 60, other: 55, lead: 52, start: 50, toss: 49, lineup: 49, soon: 48, innings: 45, sub: 40, break: 35,
   boundary: 20, yellow: 15,
 };
 
@@ -127,6 +127,7 @@ const SHEET_TAB = {
 function tabFor(ev, kind) {
   // Nothing has happened yet, so the only tab with anything in it is the one
   // that says who is playing and where.
+  if (kind === 'lineup') return 'lineups';
   if (ev.state === 'pre') return 'preview';
   if (ev.sport === 'cricket') return SHEET_TAB[kind] || 'comm';
   return 'timeline';
@@ -137,14 +138,14 @@ const matchUrl = (ev, kind) => '/sports.html?i=' + encodeURIComponent(ev.id) +
 // RFC 8030. Urgency decides how hard the push service works to wake a sleeping
 // phone; TTL is how long an update is still worth delivering at all. A goal
 // that arrives an hour late is worse than one that never arrives.
-const URGENT = new Set(['goal', 'red', 'final', 'wicket', 'lead', 'start']);
+const URGENT = new Set(['goal', 'red', 'final', 'wicket', 'lead', 'start', 'close']);
 // Shown, but without a buzz: these are worth a glance, not an interruption.
 const LOWKEY = new Set(['yellow', 'boundary', 'sub']);
 const deliveryFor = kind => ({
   urgency: URGENT.has(kind) ? 'high' : 'normal',
   // A reminder that the match is about to start is worthless once it has, so
   // it is the one update better dropped than delivered late.
-  TTL: kind === 'final' ? 3600 : kind === 'soon' ? 300 : URGENT.has(kind) ? 900 : 600,
+  TTL: kind === 'final' ? 3600 : kind === 'soon' || kind === 'close' ? 300 : kind === 'lineup' || kind === 'toss' ? 1800 : URGENT.has(kind) ? 900 : 600,
 });
 // Topic lets the push service replace an update for this match that it has not
 // managed to deliver yet, rather than queue both and buzz twice.
@@ -172,13 +173,14 @@ function inQuietHours(prefs, now = new Date()) {
 const DEFAULT_PREFS = {
   leagues: [],
   teams: {},
-  football: { start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
-  cricket: { start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
+  football: { lineup: true, start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
+  cricket: { toss: true, close: true, start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
   teamMode: {},                              // league -> 'all' | 'only' | 'except'
   follow: { cricket: [], football: [] },     // team ids followed across every competition
   matches: [],                               // one-off { id, league, at } follows
   digestMinutes: 0,
   quiet: { on: false, from: 23, to: 7 },     // local hours, inclusive of `from`
+  morning: { on: true, at: 8 },              // today's matches, at that hour
   tz: null,                                  // minutes, as getTimezoneOffset reports
   enabled: true,
 };
@@ -203,6 +205,7 @@ function migratePrefs(p = {}) {
       from: clampHour((p.quiet || {}).from, 23),
       to: clampHour((p.quiet || {}).to, 7),
     },
+    morning: { on: (p.morning || {}).on !== false, at: clampHour((p.morning || {}).at === undefined ? 8 : p.morning.at, 8) },
     tz: Number.isFinite(Number(p.tz)) ? Number(p.tz) : null,
     matches: (p.matches || [])
       .map(m => (m && typeof m === 'object'
@@ -696,18 +699,6 @@ function fit(text) {
  * names nobody.
  */
 /**
- * The one moment that needs no naming, and the word it does not need.
- *
- * The line above it is the score, and the score has just moved: a player named
- * with a minute under a scoreline that reads 2-1 scored the goal, and saying
- * "Goal" as well costs the row the assist needed. Nothing else is safe to
- * leave unsaid -- a booking, a substitution, a wicket and an innings break all
- * look alike from a scoreline -- and "Penalty" and "Own goal" say something
- * extra about how the goal came, so they stay too.
- */
-const SELF_EVIDENT = { goal: 'Goal' };
-
-/**
  * The minute, in front.
  *
  * "67\u2032 Saka, assist D Rice" is how a person says it and how a scoreboard
@@ -724,13 +715,7 @@ function minuteFirst(line) {
   return rest ? at[2] + ' ' + rest : at[2];
 }
 
-function alertLine(a, lead = false) {
-  // Dropping the label leaves nothing at all when the moment had no wording of
-  // its own ("Full time"), so it only goes where something is left to read.
-  if (lead && a && a.who && SELF_EVIDENT[a.kind] === a.what) {
-    const said = [a.who, ...(a.whoAlts || [])].filter(Boolean).find(oneLine);
-    if (said) return said;
-  }
+function alertLine(a) {
   const tries = [a.who, ...(a.whoAlts || [])].filter(Boolean);
   // The label can give way too, but only after the wording has: "Wicket" is
   // the point of a wicket alert, and the name is what makes it worth reading.
@@ -783,41 +768,47 @@ const FILLER = new Set(['tour', 'tours', 'series', 'of', 'in', 'at', 'the', 'v',
  */
 function competition(ev) {
   const label = String(ev.leagueLabel || '').replace(SEASON, ' ').replace(/\s+/g, ' ').trim();
-  if (!label) return '';
+  // Not learned yet, it is still ESPN's own number for it.
+  if (!label || /^(soccer|cricket)\//.test(label)) return '';
   const said = new Set(words(named(ev)));
   return words(label).some(w => !said.has(w) && !FILLER.has(w)) ? label : '';
 }
 
-/**
- * Turn the moments of one poll cycle into one notification.
- *
- * The title is the scoreline and nothing else, so a single glance says which
- * match and where it stands. The body says what happened, one moment to a
- * line, each opening with the minute, and ends with the competition. Every
- * fact appears exactly once: the teams are named in the title, so nothing
- * underneath repeats them. Every line is kept to one row — an alert is read
- * at arm's length, in a second.
- */
 // A cricket score arrives as "205/8 (20 ov, target 224)". The overs and the
 // target are the first thing a title can do without.
 const noAside = s => String(s || '').replace(/\s*\([^)]*\)/g, '').trim();
 
 /**
- * The title, shortened until it fits on its row.
- *
- * A cricket result spells both innings out — "Sydney Thunder 205/8 (20 ov,
- * target 224) · Adelaide Strikers 223/3" is thirty-three ems — and iOS cuts a
- * title rather than wrapping it, so the side that won would be the part that
- * went. Drop the asides first, then fall back to the short names teams are
- * known by, and only then to abbreviations.
+ * The same line with a side's name cut to the one it is known by: the longer
+ * name first, and the second only if that was not enough, so "Manchester
+ * United 2–1 Spurs" is tried before "Man United 2–1 Spurs".
  */
-function titleLine(ev, given) {
-  const tries = given
-    ? [given, noAside(given)]
-    : [fullLine(ev), noAside(fullLine(ev)),
-       noAside(scoreline(ev, { short: true })), noAside(scoreline(ev))];
-  for (const t of tries) if (width(t) <= TITLE) return t;
-  return fit(tries[tries.length - 1]);
+function shortened(ev, line) {
+  const out = [];
+  let now = line;
+  for (const t of [...ev.teams].sort((a, b) => width(b.name) - width(a.name))) {
+    if (!t.name || !t.short || !now.includes(t.name)) continue;
+    now = now.split(t.name).join(t.short);
+    out.push(now);
+  }
+  return out;
+}
+
+/**
+ * The title: what happened, then the score.
+ *
+ * The phone writes its own line straight under the title, so the title has to
+ * stand on its own: "Goal · Arsenal 2–1 Chelsea". iOS cuts a title rather than
+ * wrapping it, so it is shortened here until it fits: the overs go first, then
+ * the longer name, then the other. With a label on, nothing is abbreviated
+ * past that; `null` says the label belongs in the body instead.
+ */
+function titleLine(ev, given, label = '') {
+  const base = given || fullLine(ev);
+  const tries = [base, noAside(base), ...shortened(ev, noAside(base))];
+  if (label) return tries.map(t => label + DOT + t).find(t => width(t) <= TITLE) || null;
+  if (!given) tries.push(noAside(scoreline(ev, { short: true })), noAside(scoreline(ev)));
+  return tries.find(t => width(t) <= TITLE) || fit(tries[tries.length - 1]);
 }
 
 /**
@@ -836,28 +827,105 @@ function requirement(ev) {
   return NEEDS.test(said) ? fit(said) : '';
 }
 
+const { surname } = detail;
+
+/** "Saka 9′, 71′ · Palmer 33′": home side first, and only if it adds up. */
+function scorersOf(ev, keyEvents) {
+  const goals = keyEvents.filter(k => detail.classifyFootball(k.typeText) === 'goal' && !/shootout/i.test(k.typeText));
+  const sides = [...ev.teams].sort((a, b) => (b.home ? 1 : 0) - (a.home ? 1 : 0));
+  const by = sides.map(t => goals.filter(k => k.teamId === String(t.id)));
+  if (!goals.length || by.some((g, i) => g.length !== Number(sides[i].score || 0))) return '';
+  const say = when => by.filter(g => g.length).map(g => {
+    const who = new Map();
+    for (const k of g) { const n = surname(k.players[0]) || 'Goal'; who.set(n, [...(who.get(n) || []), minute(k.clock)]); }
+    return [...who].map(([n, at]) => (when ? `${n} ${at.join(', ')}` : n + (at.length > 1 ? ' ' + at.length : ''))).join(', ');
+  }).join(DOT);
+  return [say(true), say(false)].find(oneLine) || '';
+}
+
+/** Every side's innings, on one row if that holds them and a row each if not. */
+function inningsRows(ev) {
+  const said = ev.teams.filter(t => t.score).map(t => `${t.name} ${t.score.replace(/, target \d+/, '').replace(/ov\)/, 'overs)')}`);
+  const all = said.map(noAside).join(DOT);
+  return oneLine(all) ? [[all]] : said.map(l => [l, noAside(l)]);
+}
+
+/** The row at the foot: who they are playing, how far in, and which competition. */
+function footer(ev, top, title) {
+  const comp = competition(ev);
+  if (top.kind === 'soon') {
+    return [comp && joinDot(comp, ev.city), comp, ev.city && 'Played in ' + ev.city, String(ev.leagueLabel || '').replace(SEASON, ' ').replace(/^(soccer|cricket)\/.*/, '').trim()].filter(Boolean);
+  }
+  const batting = ev.sport === 'cricket' && top.line && ev.teams.find(t => top.line.startsWith(t.name + ' '));
+  const other = batting && ev.teams.find(t => t !== batting);
+  if (!other || title.includes(other.name)) return [comp].filter(Boolean);
+  // Only when the board and the ball agree on the score: one is often a few
+  // balls ahead of the other, and then the overs belong to neither.
+  const at = /^(\S+) \((\d+(?:\.\d)?)(?:\/\d+)? ov/.exec(batting.score || '');
+  const overs = at && top.line === `${batting.name} ${at[1]}` ? `${at[2]} overs` : '';
+  const v = 'v ' + other.name;
+  return [joinDot(v, overs, comp), joinDot(v, overs), v];
+}
+
+const ONCE = new Set(['start', 'final', 'soon']);
+const ROWS = 4;                            // what a lock screen shows unopened
+
+/**
+ * Turn the moments of one poll cycle into one notification.
+ *
+ * Every alert has the same shape, so the eye learns where to look:
+ *
+ *   What happened · the score
+ *   who did it
+ *   the one detail worth having
+ *   who they are playing, or the competition
+ *
+ * Each fact is said once and every row fits on a row. A cricket result is the
+ * exception: "India won by 6 wickets" is the news, so it is the title.
+ */
 function compose(ev, ranked) {
   const top = ranked[0] || {};
-  const title = titleLine(ev, top.line);
-  const lines = ranked.slice(0, 3)
-    .map((a, i) => minuteFirst(alertLine(a, i === 0)))
-    .filter(Boolean);
+  const label = top.label || top.what || '';
+  const pick = alts => alts.filter(Boolean).find(oneLine) || fit(alts.filter(Boolean).pop() || '');
+  let own = top.rows || (top.who ? [[top.who, ...(top.whoAlts || [])]] : []);
+  let title = null;
+  if (top.kind === 'final' && ev.sport === 'cricket' && top.who) {
+    const plainly = noAside(top.who), { name, team } = winnerOf(plainly, ev.teams);
+    const spelt = (team ? plainly.replace(name, team.name) : plainly)
+      .replace(/\bwkt(s?)\b/gi, (_, s) => 'wicket' + s).replace(/\binns\b/gi, 'innings');
+    title = [spelt, shortResult(spelt), plainly, shortResult(plainly), ...shortened(ev, shortResult(spelt))].find(t => width(t) <= TITLE) || null;
+    // A result too long for a title goes under the score instead, which is
+    // then already in the title and need not be listed.
+    if (title) own = inningsRows(ev); else title = titleLine(ev);
+  } else {
+    // The score has said who won. Only how, when the score cannot.
+    if (top.kind === 'final') own = own.filter(([w]) => /pen|aggregate|extra time|walkover|award/i.test(w));
+    title = label && titleLine(ev, top.kind === 'start' ? named(ev) : top.line, label);
+    if (!title) {
+      title = titleLine(ev, top.line);
+      if (label) own = own.length ? [own[0].map(w => joinDot(label, w)), ...own.slice(1)] : [[label]];
+    }
+  }
+  const lines = own.map(pick).map(minuteFirst);
+  // Who starts, who scored, where the series stands. A result has more to say
+  // than whatever else landed in the same few seconds.
+  const extra = (top.extra || []).filter(oneLine);
+  if (extra.length) lines.push(...extra);
+  else {
+    lines.push(...ranked.slice(1, 3)
+      .filter(a => !(ONCE.has(a.kind) && ONCE.has(top.kind)))
+      .map(a => minuteFirst(alertLine(a))));
+  }
+  const body = [...new Set(lines.filter(Boolean))];
   // What the chase needs, in the feed's own words -- "Strikers require 9 runs".
   // It is the one sentence that says where a limited-overs match stands, and
   // no score can say it: 150/4 is a rout or a thriller depending on the target.
-  const asked = requirement(ev);
-  const chase = asked && !lines.some(l => l.includes(asked));
-  if (chase) lines.push(asked);
-  // A cricket title shows the side that is batting, so the fixture still has
-  // to be said. A football title already names both sides.
-  const where = top.line && top.kind !== 'soon' && ev.sport === 'cricket'
-    ? joinDot(named(ev), competition(ev))
-    : competition(ev);
-  // The competition is the last thing anyone reads and the first thing to go:
-  // a lock screen shows a line or two before it has to be opened, and what the
-  // chase needs belongs in those, not the name of the tournament.
-  if (where && !chase) lines.push(fit(where));
-  return { title, body: lines.join('\n') };
+  // The foot gives up its row for it.
+  const asked = ranked.some(a => a.kind === 'close') ? '' : requirement(ev);
+  const foot = asked ? [asked] : footer(ev, top, title);
+  const keep = body.slice(0, asked ? ROWS - 1 : ROWS);
+  if (foot.length && keep.length < ROWS) keep.push(pick(foot));
+  return { title, body: keep.join('\n') };
 }
 
 /* How a scorecard writes a margin. A result is one sentence from the feed, so
@@ -891,6 +959,32 @@ function startsSoon(ev, now = Date.now()) {
   return away <= SOON_MS && away > SOON_FLOOR_MS;
 }
 
+/** "Sixers won toss & batted", as "Sydney Sixers won and bat first". */
+function tossOf(ev) {
+  if (ev.sport !== 'cricket' || ev.state === 'post') return '';
+  const [, who, did] = /^(.+?) won (?:the )?toss (?:&|and) (bat|field|bowl)/i.exec(plain(ev.summary)) || [];
+  if (!who) return '';
+  return `${(sideNamed(who, ev.teams) || { name: who }).name} won and ${/bat/i.test(did) ? 'bat' : 'bowl'} first`;
+}
+
+/**
+ * A chase that could go either way with a few overs left, read off the score:
+ * "151/6 (18.3/20 ov, target 169)". Four overs out, and between a run every
+ * other ball and two and a half a ball: under that it is won, over it lost.
+ */
+function tightFinish(ev) {
+  if (ev.sport !== 'cricket' || ev.state !== 'in') return '';
+  for (const t of ev.teams) {
+    const m = /^(\d+)(?:\/(\d+))?\s*\((\d+)(?:\.(\d))?\/(\d+) ov, target (\d+)/.exec(String(t.score || ''));
+    if (!m || Number(m[2]) >= 10) continue;
+    const need = Number(m[6]) - Number(m[1]), balls = Number(m[5]) * 6 - Number(m[3]) * 6 - Number(m[4] || 0);
+    if (balls > 0 && balls <= 24 && need > 0 && need >= balls * 0.5 && need <= balls * 2.5) {
+      return `${need} needed from ${balls} ball${balls === 1 ? '' : 's'}`;
+    }
+  }
+  return '';
+}
+
 function snapshotOf(ev, prev) {
   const snap = {
     state: ev.state,
@@ -901,6 +995,9 @@ function snapshotOf(ev, prev) {
     // Sticky: a fixture sits inside the window for several poll cycles, and
     // the reminder is worth exactly one of them.
     soon: !!((prev && prev.soon) || startsSoon(ev)),
+    toss: !!((prev && prev.toss) || tossOf(ev)),
+    close: !!((prev && prev.close) || tightFinish(ev)),
+    lineups: (prev && prev.lineups) || '',
   };
   return snap;
 }
@@ -933,13 +1030,23 @@ function diffEvent(prev, ev, enriched) {
     out.push({
       kind: 'soon',
       what: `${ev.sport === 'cricket' ? 'Play starts' : 'Kick-off'} in ${mins} min`,
+      label: `In ${mins} min`,
       // There is no score to put in the title yet, only the fixture.
       line: named(ev),
     });
   }
 
+  // Told only when the last look had not seen it. A match first met half way
+  // through has had its toss, and a record from before this existed cannot say.
+  if (prev.toss === false && tossOf(ev)) out.push({ kind: 'toss', what: 'Toss', who: tossOf(ev), line: named(ev) });
+  if (prev.close === false && tightFinish(ev)) {
+    const chasing = ev.teams.find(t => /target/.test(t.score || ''));
+    out.push({ kind: 'close', what: 'Tight finish', who: tightFinish(ev), crest: detail.crestOf(chasing),
+      line: `${chasing.name} ${noAside(chasing.score)}` });
+  }
+
   if (prev.state === 'pre' && ev.state === 'in') {
-    out.push({ kind: 'start', what: ev.sport === 'cricket' ? 'Play underway' : 'Kick-off' });
+    out.push({ kind: 'start', what: ev.sport === 'cricket' ? 'Under way' : 'Kick-off' });
   }
 
   if (!enriched && prev.state === 'in' && ev.state === 'in') {
@@ -1033,6 +1140,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
                                // on what ESPN is serving that afternoon.
                                discovery: suppliedDiscovery = null,
                                teams: suppliedTeams = null,
+                               summaryOf = detail.matchSummary,
+                               seriesOf: suppliedSeries = null,
                                leagueEvents: suppliedLeagueEvents = null }) {
   // Every route reads the scoreboard through this, so a test can put known
   // matches behind it and leave the network out of it.
@@ -1060,7 +1169,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     known: (sport, id) => ((store.sportsDirectory || {})[sport] || {})[id],
     learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
   });
-  const cricketSeries = createCricketSeries({ keepFew });
+  const cricketSeries = suppliedSeries || createCricketSeries({ keepFew });
   const teamKey = s => {
     const m = /^(football|cricket):(\d{1,10})$/.exec(s);
     return m && [m[1], m[2]];
@@ -1276,6 +1385,8 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     // The reminder has no switch of its own: it is the kick-off alert, early.
     const key = alert.kind === 'soon' ? 'start' : alert.kind;
     if (block[key] === false) return false;
+    // Who starts for a side you have no stake in is not worth a buzz.
+    if (alert.kind === 'lineup' && !keenlyFollowed(prefs, ev)) return false;
     return true;
   }
 
@@ -1418,6 +1529,104 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     }
   }
 
+  /* ------------------------------------------- what the board cannot say -- */
+
+  const soonest = (work, ms) => Promise.race([work, new Promise(r => { const t = setTimeout(r, ms, null); if (t.unref) t.unref(); })]);
+
+  /** The lines under a result: the series or the tie, and who did it. */
+  async function moreAbout(ev) {
+    const quietly = p => soonest(Promise.resolve(p).catch(() => null), 6000);
+    const summary = await quietly(summaryOf(ev.league, ev.id));
+    if (ev.sport === 'cricket') {
+      const said = seriesAfter(await quietly(cricketSeries(ev.league, ev.id)), ev);
+      const best = ((summary && detail.cricketScorecard(summary)) || {}).best || [];
+      const star = best.find(b => /^player/i.test(b.label));
+      const did = star ? joinDot(star.name, star.said)
+        : best.slice(0, 2).map(b => `${surname(b.name)} ${b.said}`).join(', ');
+      return [said, star && oneLine('Player of the match: ' + star.name) ? 'Player of the match: ' + star.name : did].filter(Boolean);
+    }
+    if (!summary) return [];
+    const tie = (footballSeries(summary, ev) || {}).tie;
+    return [tie && !/^Level/.test(tie.lead) ? tie.lead : '', scorersOf(ev, detail.keyEventsFrom(summary))].filter(Boolean);
+  }
+
+  const LINEUPS_FROM_MS = 80 * 60 * 1000, LINEUPS_EVERY_MS = 150 * 1000;
+  const lookedAt = new Map();                  // event id -> when its line-ups were last asked for
+  /** Line-ups come out an hour or so before kick-off, on no board. */
+  async function lineupsOut(ev, snap) {
+    const away = Date.parse(ev.date || '') - Date.now();
+    if (ev.sport !== 'football' || ev.state !== 'pre' || snap.lineups === 'out' || !(away > 0 && away < LINEUPS_FROM_MS)) return null;
+    if (Date.now() - (lookedAt.get(ev.id) || 0) < LINEUPS_EVERY_MS) return null;
+    if (!activeSubs().some(([, prefs]) => keenlyFollowed(prefs, ev))) return null;
+    lookedAt.set(ev.id, Date.now());
+    if (lookedAt.size > 200) lookedAt.delete(lookedAt.keys().next().value);
+    const summary = await soonest(Promise.resolve(summaryOf(ev.league, ev.id)).catch(() => null), 6000);
+    if (!summary) return null;
+    const sides = detail.footballLineups(summary);
+    const before = snap.lineups;
+    snap.lineups = sides ? 'out' : 'none';
+    // Out already the first time of asking: no telling for how long.
+    if (!sides || before !== 'none') return null;
+    return { kind: 'lineup', what: 'Line-ups out', line: named(ev),
+      extra: sides.filter(s => s.formation).map(s => `${s.name} ${s.formation}`) };
+  }
+
+  /* ------------------------------------------------- the morning list -- */
+
+  /** Today's matches for the teams somebody follows, earliest first. */
+  async function todaysMatches(prefs, now) {
+    const found = new Map();
+    for (const { events = [] } of liveCache.values()) for (const ev of events) found.set(String(ev.id), ev);
+    for (const [sport, feed] of [['cricket', 'cricket'], ['football', 'soccer']]) {
+      if (!((prefs.follow || {})[sport] || []).length) continue;
+      for (const fx of await discovery.fixtures(feed)) if (!found.has(String(fx.id))) found.set(String(fx.id), { ...fx, fixture: fixtureOf(fx.teams) });
+    }
+    return [...found.values()]
+      .filter(ev => ev.state === 'pre' && !unplayable(ev) && keenlyFollowed(prefs, ev))
+      .filter(ev => { const away = Date.parse(ev.date || '') - now; return away > 0 && away < 24 * 60 * 60 * 1000; })
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
+
+  function morningList(list, tz, now) {
+    const local = ms => new Date(ms - tz * 60000);
+    // A European night is tomorrow's date in India, and nobody calls it that.
+    const day = ev => {
+      const d = local(Date.parse(ev.date));
+      return d.getUTCDate() === local(now).getUTCDate() ? 'Today' : d.getUTCHours() < 6 ? 'Tonight' : 'Tomorrow';
+    };
+    const at = ev => {
+      const d = local(Date.parse(ev.date)), h = d.getUTCHours(), m = d.getUTCMinutes();
+      return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`;
+    };
+    if (list.length === 1) return { title: fit(named(list[0])), body: [`${day(list[0])} at ${at(list[0])}`, competition(list[0])].filter(Boolean).map(fit).join('\n') };
+    const rows = list.slice(0, list.length > 4 ? 3 : 4).map(ev => fit(`${at(ev)}  ${named(ev)}`));
+    if (list.length > 4) rows.push(`and ${list.length - 3} more`);
+    const days = [...new Set(list.map(day))];
+    return { title: `${list.length} matches ${(days[0] === 'Tonight' ? 'tonight' : days.length > 1 ? 'today and ' + days[days.length - 1].toLowerCase() : days[0].toLowerCase())}`, body: rows.join('\n') };
+  }
+
+  async function sendMorning(userId, prefs, now) {
+    const list = await todaysMatches(prefs, now);
+    if (!list.length) return 0;
+    const one = list.length === 1 ? list[0] : null;
+    const ok = await send(userId, { kind: 'sports', ...morningList(list, prefs.tz, now), tag: 'sports:morning', ts: now,
+      id: one ? String(one.id) : null, league: one ? one.league : null, tab: one ? 'preview' : null,
+      url: one ? matchUrl(one, 'soon') : '/sports.html' }, { urgency: 'normal', TTL: 3 * 3600 });
+    return ok ? list.length : 0;
+  }
+
+  /** Once a day, at the hour asked for on that phone's own clock. */
+  async function morning(now = Date.now()) {
+    for (const [userId, prefs, rec] of activeSubs()) {
+      if (!prefs.morning.on || prefs.tz === null || inQuietHours(prefs, new Date(now))) continue;
+      const local = new Date(now - prefs.tz * 60000), day = local.toISOString().slice(0, 10);
+      const late = local.getUTCHours() - prefs.morning.at;
+      if (rec.lastMorning === day || late < 0 || late > 2) continue;
+      try { await sendMorning(userId, prefs, now); rec.lastMorning = day; }
+      catch (e) { diag.note('discovery', 'morning', e.message); }   // and again next time round
+    }
+  }
+
   let running = false;
 
   async function poll() {
@@ -1514,6 +1723,10 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
             fromBoard = fromBoard.filter(a => a.kind !== 'final');
           }
           const alerts = [...fromBoard, ...fromDetail];
+          const named11 = prev && await lineupsOut(ev, nextSnaps[ev.id]);
+          if (named11) alerts.push(named11);
+          const end = alerts.find(a => a.kind === 'final');
+          if (end && anyoneFollows(ev)) { try { end.extra = await moreAbout(ev); } catch { /* the result is enough */ } }
           if (alerts.length) perEvent.push({ ev, alerts });
         }
         store.sportsSnap[leagueId] = nextSnaps;
@@ -1620,6 +1833,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     } finally {
       try {
         if (outcome !== null) { sweepDone(outcome); await watchdog(); }
+        await morning();
         saveDiag();
         persist();
       } catch (err) {
@@ -1897,6 +2111,15 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
       const { userId } = req.body || {};
       if (userId && store.sportsSubs[userId]) { delete store.sportsSubs[userId]; persist(); }
       res.json({ ok: true });
+    });
+
+    // The morning list, now: to see what it looks like without waiting for one.
+    app.post('/sports/morning', async (req, res) => {
+      const rec = store.sportsSubs[String((req.body || {}).userId || '')];
+      if (!rec || !rec.subscription) return res.status(404).json({ error: 'not subscribed' });
+      const prefs = migratePrefs(rec.prefs || {});
+      try { res.json({ matches: await sendMorning(String(req.body.userId), { ...prefs, tz: prefs.tz || 0 }, Date.now()) }); }
+      catch { res.status(502).json({ error: 'the fixtures could not be fetched' }); }
     });
 
     app.post('/sports/test', async (req, res) => {
@@ -2390,6 +2613,7 @@ module.exports = {
   createSportsService, LEAGUES, DISCOVERED_LABELS, FOOTBALL_KINDS, CRICKET_KINDS,
   tooOld, unplayable, worthShowing,
   normalizeEvent, diffEvent, snapshotOf, startsSoon, scoreline, migratePrefs, DEFAULT_PREFS,
+  tossOf, tightFinish, scorersOf, surname,
   inQuietHours, tabFor, matchUrl, deliveryFor, compose, minute, venueOf,
   keepFew, mirrorUrl, readScoreboard, diag, __fetchLeagueFrom: fetchLeague, __lastFull: lastFull, __liveCache: liveCache,
   width, oneLine, fit, alertLine, competition, titleLine, plain, requirement, minuteFirst,

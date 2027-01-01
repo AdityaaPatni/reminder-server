@@ -12,8 +12,9 @@ const { parseHeader, getJson: fetchJson } = require('./discover.js');
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports';
 const HEADER = 'https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=cricket';
-// A tour has ten or so playing days. A league has sixty, and nobody leads it.
-const MAX_DAYS = 20;
+// A tour has ten to twenty-odd playing days. A league has forty or more, and
+// nobody leads it.
+const MAX_DAYS = 30;
 const KEEP_MS = 5 * 60 * 1000, PAST_MS = 6 * 60 * 60 * 1000;
 
 /** "3rd T20I (D/N)" is a T20I, and so are the other two. */
@@ -37,6 +38,8 @@ function cricketSeriesFrom(events, id) {
     .map(k => ({ kind: k, lead: standing(between.filter(e => formatOf(e.title) === k)) })).filter(x => x.lead);
   if (ours.length < 2 && !others.length) return null;
   return {
+    // A league brings two sides together twice as well, and that is no series.
+    tour: events.filter(e => formatOf(e.title) === kind).every(e => between.includes(e)),
     title: /^match$/i.test(kind) || !kind ? 'Series' : kind + ' series',
     lead: standing(ours),
     matches: ours.map(({ note, outcome, ...e }) => ({ ...e, detail: e.summary || '', clock: '', period: 0,
@@ -75,7 +78,8 @@ function createCricketSeries({ getJson = fetchJson, keepFew, now = Date.now }) {
         let missed = 0;
         const worker = async () => {
           for (let d = queue.shift(); d; d = queue.shift()) {
-            try { for (const e of await day(league, d)) found.set(e.id, e); } catch { missed += 1; }
+            // One day in twenty not answering is common, and asking again works.
+            try { for (const e of await day(league, d).catch(() => day(league, d))) found.set(e.id, e); } catch { missed += 1; }
           }
         };
         await Promise.all([worker(), worker(), worker(), worker()]);
@@ -145,4 +149,53 @@ function footballSeries(summary, ev) {
   return two || meetings ? { tie: two, meetings } : null;
 }
 
-module.exports = { createCricketSeries, cricketSeriesFrom, footballSeries, formatOf, nowLeads };
+/**
+ * Which side a name in a feed sentence means: "Sixers", "IND Women" and "NZ
+ * Women" are Sydney Sixers, India Women and New Zealand Women. Every word has
+ * to be the start of one of the side's own, or its initials, and it has to fit
+ * one side alone. Anything less certain is nobody.
+ */
+function sideNamed(said, teams) {
+  const split = s => String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  const asked = split(said);
+  if (!asked.length) return null;
+  const fits = t => {
+    const has = split(t.name), first = has.map(w => w[0]).join('');
+    return asked.every(w => has.some(h => h.startsWith(w)) || (w.length > 1 && first.includes(w)));
+  };
+  const exact = teams.filter(t => [t.name, t.short, t.abbr].some(n => split(n).join() === asked.join()));
+  const hit = exact.length ? exact : teams.filter(fits);
+  return hit.length === 1 ? hit[0] : null;
+}
+/** "IND Women won by 5 wkts (15b rem)" gives the side and "IND Women". */
+function winnerOf(said, teams) {
+  const [, name] = /(?:^|\()([^()]+?) won\b/i.exec(String(said || '')) || [];
+  return { name: name || '', team: name ? sideNamed(name, teams) : null };
+}
+
+/**
+ * Where the series stands now that `ev` has finished.
+ *
+ * Counted from the results and not read from ESPN's note, which is written a
+ * while after the match: for those minutes it still says what was true this
+ * morning. If any finished match cannot be read, nothing is said.
+ */
+function seriesAfter(series, ev) {
+  if (!series || !series.tour || ev.teams.length !== 2) return '';
+  const list = series.matches.map(m => (m.id === String(ev.id) ? { ...m, state: 'post', summary: ev.summary } : m));
+  if (!list.some(m => m.id === String(ev.id)) || list.length < 2) return '';
+  const won = [0, 0];
+  let left = 0;
+  for (const m of list) {
+    if (m.state !== 'post') { left += 1; continue; }
+    const { team } = winnerOf(m.summary, ev.teams);
+    if (team) won[ev.teams.indexOf(team)] += 1;
+    // A draw, a tie or a washout moves nobody on. Anything else is unread.
+    else if (!/^[^()]*\b(drawn|tied|no result|abandon\w*|cancel\w*)\b[^()]*$/i.test(m.summary || '')) return '';
+  }
+  const top = won[0] >= won[1] ? 0 : 1, [hi, lo] = [won[top], won[1 - top]], name = ev.teams[top].name;
+  if (hi === lo) return left ? `Series level ${hi}–${lo}` : `Series drawn ${hi}–${lo}`;
+  return left === 0 || hi > lo + left ? `${name} win the series ${hi}–${lo}` : `${name} lead the series ${hi}–${lo}`;
+}
+
+module.exports = { seriesAfter, sideNamed, winnerOf, createCricketSeries, cricketSeriesFrom, footballSeries, formatOf, nowLeads };

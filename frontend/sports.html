@@ -1041,6 +1041,15 @@ footer .by{display:inline-block;margin-top:8px;color:var(--label-2);font-weight:
         <div id="swCricket"></div>
       </div></details>
 
+      <details class="fold"><summary><h2>Morning list</h2><span class="at" id="atMorning"></span></summary><div class="in">
+        <p class="sub">One alert a day with your teams’ matches and their times. Nothing on, nothing sent.</p>
+        <div id="morningRow"></div>
+        <div id="morningMore" style="margin-top:12px">
+          <select id="morningAt" aria-label="Send the morning list at"></select>
+          <div class="btnrow" style="margin-top:12px"><button class="btn sec" id="morningNow">Send it now</button></div>
+        </div>
+      </div></details>
+
       <details class="fold"><summary><h2>Score summary</h2><span class="at" id="atDigest"></span></summary><div class="in">
         <p class="sub">A repeating score line while anything you follow is live.</p>
         <select id="digest">
@@ -1228,10 +1237,11 @@ let prefs = {
   follow: { cricket: [], football: [] },
   matches: [],
   hideScores: false,
-  football: { start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
-  cricket: { start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
+  football: { lineup: true, start: true, goal: true, red: true, yellow: false, sub: true, break: true, other: true, final: true },
+  cricket: { toss: true, close: true, start: true, wicket: true, batterMilestone: true, teamMilestone: true, bowlerMilestone: true, boundary: false, innings: true, final: true },
   digestMinutes: 0, enabled: true,
   quiet: { on: false, from: 23, to: 7 },
+  morning: { on: true, at: 8 },
   tz: new Date().getTimezoneOffset(),
 };
 // The shape a phone starts from. A restore rebuilds on this rather than on
@@ -1267,8 +1277,9 @@ const FOOTBALL_SW = [
   ['goal', 'Goals', 'Scorer, assist and the minute'],
   ['red', 'Red cards', 'Straight red and second yellow'],
   ['sub', 'Substitutions', 'Who comes on, who comes off'],
-  ['start', 'Kick-off', 'When the match starts'],
-  ['final', 'Full time', 'Final score'],
+  ['lineup', 'Line-ups', 'When they are named, for teams you follow'],
+  ['start', 'Kick-off', '15 minutes before, and when it starts'],
+  ['final', 'Full time', 'Final score, scorers and the aggregate'],
   ['break', 'Half-time and restarts', 'Half-time, second half, extra time'],
   ['yellow', 'Yellow cards', 'Off by default. There are a lot of them.'],
   ['other', 'Missed penalties and VAR', 'Other decisive calls'],
@@ -1278,9 +1289,11 @@ const CRICKET_SW = [
   ['batterMilestone', 'Batting milestones', '50, 100, 150, 200'],
   ['teamMilestone', 'Team totals', 'Every 50 the team passes'],
   ['bowlerMilestone', 'Bowling hauls', '3, 5, 7 and 10 wickets'],
-  ['start', 'First ball', 'When play starts'],
+  ['toss', 'Toss', 'Who won it and what they chose'],
+  ['start', 'First ball', '15 minutes before, and when play starts'],
+  ['close', 'Tight finish', 'A chase in the balance, four overs to go'],
   ['innings', 'Innings breaks', 'Innings and day changes'],
-  ['final', 'Result', 'Who won, by how much'],
+  ['final', 'Result', 'Who won, the series score, the best player'],
   ['boundary', 'Fours and sixes', 'Off by default. A T20 would send about 30.'],
 ];
 
@@ -4100,6 +4113,7 @@ function syncFolds() {
   const m = Number(prefs.digestMinutes || 0), q = prefs.quiet || {};
   $('#atDigest').textContent = !m ? 'Off' : m === 60 ? 'Every hour' : 'Every ' + m + ' min';
   const hour = h => (HOURS[h] || ['', ''])[1];
+  $('#atMorning').textContent = morningPref().on ? 'At ' + hour(morningPref().at) : 'Off';
   $('#atQuiet').textContent = q.on ? hour(q.from) + ' to ' + hour(q.to) : 'Off';
 }
 function renderAlerts() {
@@ -4123,6 +4137,7 @@ function renderAlerts() {
     () => !!prefs.hideScores,
     v => { prefs.hideScores = v; revealed.clear(); savePrefs(); drawBoard(); },
   ));
+  renderMorning();
   renderQuiet();
   renderSetup();
   syncFolds();
@@ -4131,6 +4146,31 @@ function renderAlerts() {
 
 const HOURS = Array.from({ length: 24 }, (_, h) => [h,
   h === 0 ? 'midnight' : h === 12 ? 'noon' : (h % 12 || 12) + (h < 12 ? 'am' : 'pm')]);
+
+const morningPref = () => prefs.morning || (prefs.morning = { on: true, at: 8 });
+function renderMorning() {
+  const m = morningPref(), host = $('#morningRow'), at = $('#morningAt');
+  host.innerHTML = '';
+  host.appendChild(toggleRow('Send the morning list', null, () => !!m.on, v => {
+    m.on = v;
+    $('#morningMore').hidden = !v;
+    savePrefs(); syncFolds();
+  }));
+  $('#morningMore').hidden = !m.on;
+  at.innerHTML = HOURS.slice(5, 13).map(([h, label]) =>
+    '<option value="' + h + '"' + (Number(m.at) === h ? ' selected' : '') + '>At ' + label + '</option>').join('');
+  at.onchange = () => { m.at = Number(at.value); savePrefs(); syncFolds(); };
+  const now = $('#morningNow');
+  now.hidden = !subscribed;
+  now.onclick = async () => {
+    now.disabled = true;
+    try {
+      const { matches } = await api('/sports/morning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid }) });
+      toast(matches ? 'Sent. It arrives in a moment.' : 'None of your teams plays in the next 24 hours.');
+    } catch (e) { toast('Could not send it: ' + esc(e.message)); }
+    now.disabled = false;
+  };
+}
 
 function renderQuiet() {
   const host = $('#quietRow');
@@ -4330,7 +4370,7 @@ async function enablePush() {
  * the browser and cannot be moved.
  */
 const SETUP_FIELDS = ['leagues', 'follow', 'teams', 'teamMode', 'matches', 'football',
-  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'tz'];
+  'cricket', 'digestMinutes', 'hideScores', 'quiet', 'morning', 'tz'];
 
 const b64urlEncode = str => btoa(unescape(encodeURIComponent(str)))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

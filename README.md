@@ -43,21 +43,20 @@ line and two or three quiet ones and nothing else — no crest to recognise, no
 league column, no second row to work an abbreviation out from.
 
 ```
-⚽ Crystal Palace 0–2 Liverpool        ← emoji + the match and the score
-Goal · Florian Wirtz (Liverpool) 54′   ← what happened, who, when
-Booked · Marc Guéhi (Crystal Palace) 55′  ← anything else in the same minute
-Premier League                        ← where
+Goal · Arsenal 2–1 Chelsea             ← what happened and the score
+67′ Bukayo Saka (Arsenal)              ← when and who
+Assist Declan Rice                     ← the one detail worth having
+Premier League                         ← where
 ```
 
 The rules behind that:
 
-- **The title is the match.** The emoji says what kind of moment it was; the
-  score says which match and where it stands. One glance, before a word is read.
+- **The title says what happened and the score.** One glance is enough, and no
+  emoji is needed to explain it.
 - **Each fact appears exactly once.** The teams are in the title, so no line
-  underneath repeats them — the old format said "Liverpool" three times.
-- **The body is one moment to a line**, loudest first, at most three, and it ends
-  with the competition. Four lines is what iOS shows when a notification is
-  opened, so nothing is ever cut off.
+  underneath repeats them.
+- **The body is one fact to a line**, four at most, and it ends with the
+  competition or the other side.
 - **Typography.** A score is set with an en dash (`0–2`, not `0-2`), a minute with
   a prime (`54′`), and a player's side in brackets after their name.
 - **One buzz per match per cycle.** Everything else that happened in the same
@@ -70,9 +69,8 @@ Fifteen minutes before the first ball there is a reminder, with no score in it
 because there is nothing to score yet:
 
 ```
-⏰ Everton v Fleetwood Town
-Kick-off in 15 min
-Carabao Cup
+In 15 min · Everton v Fleetwood Town
+Carabao Cup · Liverpool
 ```
 
 It is the same three facts a native app puts on your lock screen as a live
@@ -81,7 +79,7 @@ a web app can get: the Dynamic Island and those persistent lock-screen cards are
 Live Activities, and iOS only lets a native app with a widget extension create
 one. There is no web API for it, in any browser on the phone.
 
-Cricket says "Play starts in 15 min". The reminder has no switch of its own: it
+The reminder has no switch of its own: it
 belongs to whoever asked to hear about kick-off, so turning **Kick-off** off in
 Alerts silences both. It goes out once per match — the poller sees a fixture
 sitting in that window several times over — and it carries a short delivery
@@ -94,7 +92,7 @@ A body line that wraps turns a tidy alert into a paragraph with one orphaned wor
 under it:
 
 ```
-🏏 Sri Lanka 93/4
+Sri Lanka 93/4
 Wicket · Pavan Rathnayake 8 (7) · Nitish      ← one line, wrapped onto two
 Kumar Reddy
 India v Sri Lanka · Sri Lanka tour of India   ← and again
@@ -125,73 +123,68 @@ every word of it is either a side's name or joining language (*tour*, *series*,
 Trophy, LaLiga and the Premier League all stay. The season goes either way:
 during a live match nobody is wondering which year it is.
 
-The same alert now reads:
+**A title is cut, not wrapped.** iOS never runs a title onto a second row, it
+truncates it. So `titleLine()` drops the overs first, then shortens the longer
+name, then the other: `Manchester United 2–1 Spurs` is tried before
+`Man Utd 2–1 Spurs`. If what happened will not fit in front of that, it moves to
+the first line of the body rather than turning the names into initials.
+
+iOS prints **"from Live Scores"** under the title of every alert from a Home
+Screen web app, taking the name from `sports-manifest.json`. No field in the push
+payload removes or replaces it, which is why the title has to stand on its own.
+
+**One shape for every alert**, so the eye learns where to look:
 
 ```
-🏏 Sri Lanka 93/4
-Wicket · P Rathnayake 8 (7) · Reddy           ← 17.1 ems
-India v Sri Lanka                             ← 7.9 ems
+What happened · the score
+who did it
+the one detail worth having
+who they are playing, or the competition
 ```
-
-**A title is cut, not wrapped.** iOS never runs a title onto a second row — it
-truncates it, and on a cricket result that is exactly where the side that won
-goes. `🏁 Sydney Thunder 205/8 (20 ov, target 224) · Adelaide Strikers 223/3`
-is 33 ems. So `titleLine()` drops the asides first, then falls back to the
-short name a team is known by, and only then to its abbreviation. Two long
-football clubs become `⚽ Wolves 1–0 Brighton`; a two-innings cricket result
-goes all the way down to `🏁 ST 205/8 · AS 223/3`, which is terse but keeps
-both scores — the ellipsis kept neither.
-
-One thing here is not mine to fix. iOS prints **"from Live Scores"** under the
-title itself, taking the name from `sports-manifest.json`. No field in the push
-payload removes or replaces it.
 
 **Football**
 
 | Moment | Title | Underneath |
 |---|---|---|
-| Goal | `⚽ Crystal Palace 0–2 Liverpool` | *Goal · Florian Wirtz (Liverpool) 54′* |
-| Penalty | `⚽ Crystal Palace 1–3 Liverpool` | *Penalty · M Salah (Liverpool) 72′* |
-| Own goal | `⚽ Crystal Palace 0–1 Liverpool` | *Own goal · Antónín Kinsky 10′* |
-| Red card | `🟥 Crystal Palace 0–2 Liverpool` | *Red card · Ronald Araujo (Liverpool) 71′* |
-| Substitution | `🔄 Crystal Palace 0–2 Liverpool` | *Substitution · D Osorio on for Q Timber* |
-| Kick-off | `🔴 Crystal Palace 0–0 Liverpool` | *Kick-off* |
-| Half-time | `⏸ Crystal Palace 0–1 Liverpool` | *Half-time* |
-| Second half | `▶️ Crystal Palace 0–1 Liverpool` | *Second half under way* |
-| Full time | `🏁 Crystal Palace 1–3 Liverpool` | *Full time · Liverpool won* |
-| Yellow card | `🟨 …` | off by default, there are a lot of them |
-| Missed penalty, VAR call | `⚠️ …` | *Penalty - Saved · 63′* |
+| Line-ups, about an hour before | `Line-ups out · Arsenal v Chelsea` | *Arsenal 4-3-3* / *Chelsea 4-2-3-1* |
+| 15 minutes before | `In 15 min · Arsenal v Chelsea` | *Premier League · London* |
+| Kick-off | `Kick-off · Arsenal v Chelsea` | *Premier League* |
+| Goal | `Goal · Arsenal 2–1 Chelsea` | *67′ Bukayo Saka (Arsenal)* / *Assist Declan Rice* |
+| Penalty, own goal | `Penalty goal · …`, `Own goal · …` | *80′ Martin Ødegaard (Arsenal)* |
+| Red card | `Red card · Arsenal 2–1 Chelsea` | *62′ Gabriel Magalhães (Arsenal)* |
+| Substitution | `Substitution · Arsenal 2–1 Chelsea` | *67′ Kai Havertz on* / *Gabriel Jesus off* |
+| Full time | `Full time · Arsenal 2–1 Chelsea` | *Arsenal win 4–3 on aggregate* / *Saka 9′, 67′ · Palmer 33′* |
+| Yellow card | `Booked · …` | off by default, there are a lot of them |
 
 An own goal is the one case where the player gets no team in brackets: ESPN files
 it under the side that *gained* by it, so naming that side after the player would
-put them in the wrong shirt.
-
-The wordings above are what these moments actually produce, shortening and all —
-Wirtz's assist and Osorio's club are what gave way to keep each line on one row,
-and `Match over` becomes `Result` because the flag in the title has said it.
+put them in the wrong shirt. Line-ups go only to who follows one of the two teams,
+and scorers are listed only when they add up to the score.
 
 **Cricket**
 
-A cricket title shows the side that is batting, because that is the score that
-just moved — so the fixture is named on the last line instead of the title.
-
 | Moment | Title | Underneath |
 |---|---|---|
-| Wicket | `🏏 Queensland 138/3` | *Wicket · H Burdon 70 (148) · R Meredith* |
-| Batter 50 / 100 / 150 … | `💯 Queensland 221/4` | *Hundred · J Clayton 104 off 142* |
-| Team total past each 50 | `🏏 Queensland 150/3` | *150 up* |
-| Bowling haul (3/5/7/10) | `🎯 Tasmania 133` | *5 wickets · Riley Meredith 5/48 in 17 ov* |
-| First ball | `🔴 Queensland v Tasmania` | *Play underway* |
-| Innings break | `🏏 Tasmania 0/0` | *2nd innings* |
-| Result | `🏁 Queensland 348 · Tasmania 233` | *Result · Queensland won by 10 wickets* |
-| Fours & sixes | `💥 …` | off by default, a T20 would buzz 30 times |
+| Toss | `Toss · India v Sri Lanka` | *India won and bat first* |
+| Wicket | `Wicket · Sri Lanka 93/4` | *Pavan Rathnayake 8 (7)* / *Bowler Nitish Kumar Reddy* / *v India · 12.3 overs* |
+| Batter 50 / 100 / 150 … | `Fifty · Sri Lanka 93/4` | *Pavan Rathnayake 52 off 34* / *5 fours, 2 sixes* |
+| Bowling haul (3/5/7/10) | `5-wicket haul · Sri Lanka 93/4` | *Nitish Kumar Reddy 5/18 in 3.3 ov* |
+| Tight finish | `Tight finish · Sri Lanka 174/6` | *18 needed from 9 balls* |
+| Result | `India won by 30 runs` | *India 191/8 · Sri Lanka 161/7* / *India win the series 3–0* / *Player of the match: Arshdeep Singh* |
+| Fours & sixes | | off by default, a T20 would buzz 30 times |
 
-Where the feed has not given a score yet, the title falls back to the board's own
-two-sided line, so it is never just a bare team name.
+A cricket title shows the side that is batting, because that is the score that just
+moved, and the other side is named at the foot. A result is the one title without a
+label: the result is the news. The series is counted from the results themselves
+(`seriesAfter()` in `backend/series.js`), because ESPN's own note lags the match;
+if any of them cannot be read, nothing is said about the series.
+
+**The morning list.** Once a day, at 8am on the phone's own clock unless another
+hour is picked, the next 24 hours of matches for the teams you follow. Nothing on,
+nothing sent.
 
 **Several matches at once.** Past six, the rest arrive as one summary —
-`📋 3 more matches`, with a line each. A scheduled digest, if you turn one on,
-comes as `📋` too, so it never reads like something just happened.
+`3 more matches`, with a line each.
 
 **Each alert carries a crest.** The side the alert is about — whoever scored, whoever lost
 the wicket, whoever's player was booked — is shown as the notification's icon, so a glance
@@ -599,13 +592,14 @@ GET  /sports/prefs?userId=...
 POST /sports/prefs       {userId, prefs}
 POST /sports/unsubscribe {userId}
 POST /sports/test        {userId}        send yourself a test notification
+POST /sports/morning     {userId}        send the morning list now
 POST /sports/poll-now                   force a poll cycle
 ```
 
 `prefs` is `{ leagues: [...], follow: { cricket: [teamId], football: [teamId] },
 matches: [{ id, league, at }], teams: { '<league>': [teamId] },
 teamMode: { '<league>': 'only' }, football: {...}, cricket: {...},
-digestMinutes, hideScores, quiet: { on, from, to }, tz }`. `quiet` is in whole local
+digestMinutes, hideScores, quiet: { on, from, to }, morning: { on, at }, tz }`. `quiet` is in whole local
 hours and `tz` is what `getTimezoneOffset()` reports, refreshed by the page on every
 load so travel and daylight saving take care of themselves. `follow` is competition-agnostic: those teams are tracked
 wherever they play. `matches` is a one-off follow of a single match — it carries its

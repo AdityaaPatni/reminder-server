@@ -245,6 +245,11 @@ function diffFootball(ev, state, scoreline, keyEvents) {
             `${scorer}${at}`,
           ].filter(Boolean);
         })(),
+        label: pen ? 'Penalty goal' : undefined,
+        rows: [[own ? k.players[0] : nameAndTeam(k.players[0], k.teamName),
+          own ? shortName(k.players[0]) : nameAndTeam(shortName(k.players[0]), k.teamName)]
+          .map(w => [w, when].filter(Boolean).join(' ')),
+        ...(assist ? [['Assist ' + assist.trim(), 'Assist ' + shortName(assist.trim())]] : [])],
         // The detail feed knows the new score before the scoreboard does.
         line: scoreFromGoalText(ev, k.text) || scoreline,
         crest: crestByName(ev, k.teamName),
@@ -275,6 +280,8 @@ function diffFootball(ev, state, scoreline, keyEvents) {
       alerts.push({
         kind: 'sub',
         what: 'Substitution',
+        rows: on && off ? [[`${on} on${when ? ' ' + when : ''}`, `${shortName(on)} on${when ? ' ' + when : ''}`],
+          [`${off} off`, `${shortName(off)} off`]] : undefined,
         who: `${nameAndTeam(on && off ? `${on} on for ${off}` : (k.text || k.shortText || ''), k.teamName)}` +
           (when ? ' ' + when : ''),
         whoAlts: on && off ? [
@@ -403,6 +410,9 @@ function diffCricket(ev, state, balls, pageCount) {
       alerts.push({
         kind: 'wicket',
         what: 'Wicket',
+        rows: [[batName, shortName(batName)].map(n =>
+          `${n || 'Batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim()),
+        ...(bowlName ? [['Bowler ' + bowlName, 'Bowler ' + shortName(bowlName)]] : [])],
         who: joinDot(
           `${batName || 'batter'} ${bat.totalRuns ?? ''}${bat.faced ? ' (' + bat.faced + ')' : ''}`.trim(),
           bowlName,
@@ -437,6 +447,9 @@ function diffCricket(ev, state, balls, pageCount) {
           kind: 'batterMilestone',
           emoji,
           what: word,
+          rows: [[batName, shortName(batName)].map(n => `${n} ${after} off ${bat.faced || '?'}`),
+            ...(bat.fours || bat.sixes ? [[[[bat.fours, 'four'], [bat.sixes, 'six']].filter(([n]) => Number(n))
+              .map(([n, w]) => `${n} ${w}${Number(n) === 1 ? '' : w === 'six' ? 'es' : 's'}`).join(', ')]] : [])],
           who: `${batName} ${after} off ${bat.faced || '?'}` +
             (bat.fours || bat.sixes ? ` (${bat.fours || 0}×4, ${bat.sixes || 0}×6)` : ''),
           whoAlts: [
@@ -473,6 +486,7 @@ function diffCricket(ev, state, balls, pageCount) {
         alerts.push({
           kind: 'bowlerMilestone',
           what: `${mark} wickets`,
+          label: `${mark}-wicket haul`,
           who: `${bowlName} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`,
           whoAlts: [`${shortName(bowlName)} ${after}/${bowl.conceded ?? '?'} in ${bowl.overs ?? '?'} ov`],
           line,
@@ -700,6 +714,9 @@ function bestOf(summary, innings) {
     if (!had) best.push({ label, id: p.id, name: p.name, team: p.side, said: said(p) });
   };
   if (pick) add('Player of the match', all.find(p => p.id === String(pick.playerId)));
+  // ESPN fills in the card an innings at a time. The most runs on the part it
+  // has is not the most runs in the match.
+  if (!innings.every(i => ((i.batting || {}).rows || []).length && ((i.bowling || {}).rows || []).length)) return best;
   const top = (list, score) => list.slice().sort((a, b) => score(b) - score(a))[0];
   const runs = p => Math.max(0, ...p.bat.map(r => Number(r.runs)));
   const wkts = p => Math.max(0, ...p.bowl.map(r => Number(r.wickets) * 1000 - Number(r.conceded)));

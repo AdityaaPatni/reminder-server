@@ -3,9 +3,9 @@
 
    A lock screen gets the title and two or three lines underneath it, and
    nothing else: no crest to recognise, no league column, no second row to work
-   an abbreviation out from. So the title names the match and the score, the
-   body says what happened, and every fact appears exactly once — the teams are
-   in the title, so no line underneath repeats them. */
+   an abbreviation out from. The phone also writes its own line straight under
+   the title. So the title says what happened and the score, the body says who
+   did it, and every fact appears exactly once. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -75,8 +75,7 @@ test('a minute is written with a prime, however the feed spells it', () => {
 test('the title is the scoreline, the body the news', () => {
   const ev = football();
   const { title, lines } = note(ev, diffEvent(snapOf(ev, { scores: ['0', '0'] }), ev, false));
-  assert.equal(title, 'Arsenal 1–0 Chelsea');
-  // The score above it has just moved, so the line need not say "goal".
+  assert.equal(title, 'Goal · Arsenal 1–0 Chelsea');
   assert.equal(lines[0], '27′ Arsenal');
   assert.equal(lines[lines.length - 1], 'Premier League');
 });
@@ -88,13 +87,13 @@ test('no line under the title repeats the teams or the score', () => {
     keyEvent({ id: 'b', typeText: 'Yellow Card', clock: "69'", players: ['Moisés Caicedo'], teamName: 'Chelsea' }),
   ];
   const { title, lines } = note(ev, fromFeed(ev, feed));
-  assert.equal(title, 'Arsenal 2–1 Chelsea');
+  assert.equal(title, 'Goal · Arsenal 2–1 Chelsea');
   for (const line of lines) {
     assert.ok(!/\d–\d/.test(line), `the score is in the title, not in "${line}"`);
   }
   // The side a player plays for is said once, in brackets after their name,
-  // and the minute leads the line the way a scoreboard writes it. Only the
-  // lead line may go unlabelled: the score above it says what happened.
+  // and the minute leads the line the way a scoreboard writes it. The first
+  // line needs no label: the title has said what happened.
   assert.equal(lines[0], '67′ Bukayo Saka (Arsenal)');
   assert.equal(lines[1], '69′ Booked · Moisés Caicedo (Chelsea)');
 });
@@ -106,9 +105,8 @@ test('the loudest moment of a cycle leads, the rest follow in order', () => {
     keyEvent({ id: 'b', typeText: 'Red Card', clock: "62'", players: ['Gabriel'] }),
   ];
   const { title, lines } = note(ev, fromFeed(ev, feed));
-  assert.equal(title, 'Arsenal 2–1 Chelsea');   // the red card, not the sub
-  // A red card is not what a moved scoreline looks like, so it says so.
-  assert.equal(lines[0], '62′ Red card · Gabriel (Arsenal)');
+  assert.equal(title, 'Red card · Arsenal 2–1 Chelsea');   // not the sub
+  assert.equal(lines[0], '62′ Gabriel (Arsenal)');
 
   // The side drops out of the sub line: it is the one line long enough to
   // wrap, and the two names are already in the title's scoreline.
@@ -131,11 +129,8 @@ test('a goal names the scorer, their side and who set it up', () => {
     text: 'Goal! Arsenal 2, Chelsea 1. Bukayo Saka. Assisted by Declan Rice with a cross.',
   })];
   const { lines } = note(ev, fromFeed(ev, feed));
-  // Both facts survive, the names give way: the full wording is 24.7 ems and
-  // a row holds 19, so the scorer goes to initials rather than either of them
-  // being cut off mid-word. Not saying "Goal" is what buys the assist its own
-  // name back.
-  assert.equal(lines[0], '67′ B Saka (Arsenal), assist D Rice');
+  // A row each, so neither has to give up their first name for the other.
+  assert.deepEqual(lines, ['67′ Bukayo Saka (Arsenal)', 'Assist Declan Rice', 'Premier League']);
 });
 
 test('nothing in an alert is an emoji', () => {
@@ -156,7 +151,7 @@ test('nothing in an alert is an emoji', () => {
   }
   // Even when the moment offers one of its own.
   assert.equal(note(football(), [{ kind: 'goal', what: 'Goal', who: 'Saka 67\u2032', emoji: '\u{1F525}' }]).title,
-    'Arsenal 1\u20130 Chelsea');
+    'Goal \u00b7 Arsenal 1\u20130 Chelsea');
 });
 
 test('the minute leads the line, the way a scoreboard writes it', () => {
@@ -176,23 +171,9 @@ test('the minute leads the line, the way a scoreboard writes it', () => {
   assert.equal(minuteFirst('P Rathnayake 8 (7)'), 'P Rathnayake 8 (7)');
 });
 
-test('only a goal may go unnamed, and only when it is plainly a goal', () => {
-  // The score above has just moved, so a player named with a minute scored.
-  // "Penalty" and "Own goal" say something extra about how it came, so they
-  // stay even on the lead line -- and a red card looks nothing like a moved
-  // scoreline, so it keeps its name too.
-  const scorer = { kind: 'goal', who: 'Saka 67\u2032' };
-  assert.equal(alertLine({ ...scorer, what: 'Goal' }, true), 'Saka 67\u2032');
-  assert.equal(alertLine({ ...scorer, what: 'Penalty' }, true), 'Penalty \u00b7 Saka 67\u2032');
-  assert.equal(alertLine({ ...scorer, what: 'Own goal' }, true), 'Own goal \u00b7 Saka 67\u2032');
-  // Only the lead line has an emoji over it.
-  assert.equal(alertLine({ ...scorer, what: 'Goal' }), 'Goal \u00b7 Saka 67\u2032');
-  // \u{1F3CF} is every cricket moment at once -- a wicket, a boundary, a hundred --
-  // so it names none of them and every cricket label stays put.
-  assert.equal(alertLine({ kind: 'wicket', what: 'Wicket', who: 'Head 42 (31)' }, true),
-    'Wicket \u00b7 Head 42 (31)');
-  // And a moment with no wording of its own would be left blank.
-  assert.equal(alertLine({ kind: 'goal', what: 'Goal' }, true), 'Goal');
+test('what follows the first moment says what it was', () => {
+  assert.equal(alertLine({ kind: 'goal', what: 'Goal', who: 'Saka 67\u2032' }), 'Goal \u00b7 Saka 67\u2032');
+  assert.equal(alertLine({ kind: 'goal', what: 'Goal' }), 'Goal');
 });
 
 test('a chase says what it needs, in the feed\'s own words', () => {
@@ -255,29 +236,31 @@ test('the feed writes HTML, the phone shows words', () => {
 test('a penalty and an own goal say so instead of just "goal"', () => {
   const ev = football();
   const pen = note(ev, fromFeed(ev, [keyEvent({ id: 'p', typeText: 'Penalty - Scored', clock: "80'", players: ['Ødegaard'] })]));
-  assert.equal(pen.lines[0], '80′ Penalty · Ødegaard (Arsenal)');
+  assert.equal(pen.title, 'Penalty goal · Arsenal 2–1 Chelsea');
+  assert.equal(pen.lines[0], '80′ Ødegaard (Arsenal)');
   // ESPN files an own goal under the side that gained by it, so the player
   // must not be given a team in brackets: it would be the wrong one.
   const own = note(ev, fromFeed(ev, [keyEvent({ id: 'o', typeText: 'Own Goal', clock: "12'", players: ['Colwill'], teamName: 'Arsenal' })]));
-  assert.equal(own.lines[0], '12′ Own goal · Colwill');
+  assert.equal(own.title, 'Own goal · Arsenal 2–1 Chelsea');
+  assert.equal(own.lines[0], '12′ Colwill');
 });
 
 test('a restart is not a pause, and reads as a match report would write it', () => {
   const ev = football();
   const ht = note(ev, fromFeed(ev, [keyEvent({ id: 'h', typeText: 'Halftime' })]));
-  assert.equal(ht.title, 'Arsenal 2–1 Chelsea');
-  assert.equal(ht.lines[0], 'Half-time');
+  assert.equal(ht.title, 'Half-time · Arsenal 2–1 Chelsea');
+  assert.deepEqual(ht.lines, ['Premier League']);
 
   const second = note(ev, fromFeed(ev, [keyEvent({ id: 's', typeText: 'Start 2nd Half' })]));
   assert.equal(second.title, 'Arsenal 2–1 Chelsea');
   assert.equal(second.lines[0], 'Second half under way');
 });
 
-test('kick-off reads as a goalless score, not as a fixture with no news', () => {
+test('kick-off names the fixture, and a score of nothing is not news', () => {
   const kickoff = football({ state: 'in', teams: football().teams.map(t => ({ ...t, score: '' })) });
   const { title, lines } = note(kickoff, diffEvent(snapOf(football({ state: 'pre' }), { state: 'pre' }), kickoff, false));
-  assert.equal(title, 'Arsenal 0–0 Chelsea');
-  assert.deepEqual(lines, ['Kick-off', 'Premier League']);
+  assert.equal(title, 'Kick-off · Arsenal v Chelsea');
+  assert.deepEqual(lines, ['Premier League']);
 });
 
 /* ----------------------------------------------------- before it starts */
@@ -287,15 +270,16 @@ const inMinutes = m => new Date(Date.now() + m * 60000).toISOString();
 test('a fixture about to start says so, with no score in the title', () => {
   const ev = football({ state: 'pre', date: inMinutes(12), teams: football().teams.map(t => ({ ...t, score: '' })) });
   const { title, lines } = note(ev, diffEvent(snapOf(ev), ev, false));
-  assert.equal(title, 'Arsenal v Chelsea');
-  assert.deepEqual(lines, ['Kick-off in 12 min', 'Premier League']);
+  assert.equal(title, 'In 12 min · Arsenal v Chelsea');
+  assert.deepEqual(lines, ['Premier League']);
+  assert.equal(note({ ...ev, city: 'London' }, diffEvent(snapOf(ev), ev, false)).lines[0], 'Premier League · London');
 });
 
 test('the reminder names the fixture once, cricket included', () => {
   const ev = cricket({ state: 'pre', date: inMinutes(5), teams: cricket().teams.map(t => ({ ...t, score: '' })) });
   const { title, lines } = note(ev, diffEvent(snapOf(ev), ev, false));
-  assert.equal(title, 'India v Sri Lanka');
-  assert.deepEqual(lines, ['Play starts in 5 min', 'Test series']);
+  assert.equal(title, 'In 5 min · India v Sri Lanka');
+  assert.deepEqual(lines, ['Test series']);
 });
 
 test('the reminder goes out once, however many times the poller looks', () => {
@@ -326,26 +310,27 @@ test('a fixture with no score is a fixture, not a goalless draw', () => {
 test('full time says the result once and does not repeat the fixture', () => {
   const ft = football({ state: 'post', summary: 'Arsenal won' });
   const { title, lines } = note(ft, diffEvent(snapOf(football()), ft, false));
-  assert.equal(title, 'Arsenal 1–0 Chelsea');
-  assert.deepEqual(lines, ['Full time · Arsenal won', 'Premier League']);
+  assert.equal(title, 'Full time · Arsenal 1–0 Chelsea');
+  assert.deepEqual(lines, ['Premier League'], 'the score has said who won');
+  const pens = { ...ft, summary: 'Chelsea win 4–3 on penalties' };
+  assert.deepEqual(note(pens, diffEvent(snapOf(football()), pens, false)).lines, ['Chelsea win 4–3 on penalties', 'Premier League']);
 });
 
 /* -------------------------------------------------------------- cricket */
 
-test('a cricket title shows the side batting, so the body names the fixture', () => {
+test('a cricket title shows the side batting, so the body names the other one', () => {
   const ev = cricket();
   const { title, lines } = note(ev, diffEvent(snapOf(ev, { scores: ['120/2', ''], wickets: [2, null] }), ev, false));
-  assert.equal(title, 'India 120/3');
-  assert.equal(lines[0], 'Wicket');
-  assert.equal(lines[lines.length - 1], 'India v Sri Lanka · Test series');
+  assert.equal(title, 'Wicket · India 120/3');
+  assert.deepEqual(lines, ['v Sri Lanka · Test series']);
 });
 
 test('a cricket title is never a bare team name', () => {
   const ev = cricket({ teams: cricket().teams.map(t => ({ ...t, score: '' })) });
   const { title, lines } = note(ev, [{ kind: 'wicket', what: 'Wicket', line: '' }]);
-  assert.equal(title, 'India v Sri Lanka');
-  // Both sides are in the title now, so the fixture line would say it twice.
-  assert.deepEqual(lines, ['Wicket', 'Test series']);
+  assert.equal(title, 'Wicket · India v Sri Lanka');
+  // Both sides are in the title now, so naming either again would say it twice.
+  assert.deepEqual(lines, ['Test series']);
 });
 
 /* ---------------------------------------------------------- the feed in */
@@ -406,7 +391,7 @@ test('a cricket wicket keeps the bowler by shortening him, not dropping him', ()
     line: 'Sri Lanka 93/4',
   }];
   const { title, lines } = note(ev, alerts);
-  assert.equal(title, 'Sri Lanka 93/4');
+  assert.equal(title, 'Wicket · Sri Lanka 93/4');
   assert.match(lines[0], /Reddy$/, 'the bowler is still named');
   for (const line of lines) assert.ok(oneLine(line), 'one row: ' + line);
 });
@@ -421,7 +406,7 @@ test('a tour named after the two sides is not said twice', () => {
   assert.equal(competition({ leagueLabel: 'ICC World Cup 2027', fixture: 'India v Australia' }), 'ICC World Cup');
 });
 
-test('the report that prompted this now reads in four single rows', () => {
+test('the report that prompted this now reads in three single rows', () => {
   const ev = cricket({ leagueLabel: 'Sri Lanka tour of India 2026/27', fixture: 'India v Sri Lanka' });
   const alerts = [{
     kind: 'wicket', what: 'Wicket',
@@ -431,9 +416,9 @@ test('the report that prompted this now reads in four single rows', () => {
   }];
   const { title, lines } = note(ev, alerts);
   assert.deepEqual([title, ...lines], [
-    'Sri Lanka 93/4',
-    'Wicket · P Rathnayake 8 (7) · Reddy',
-    'India v Sri Lanka',
+    'Wicket · Sri Lanka 93/4',
+    'P Rathnayake 8 (7) · N K Reddy',
+    'v India',
   ]);
   for (const line of lines) assert.ok(oneLine(line), 'one row: ' + line);
 });
@@ -473,13 +458,17 @@ test('a title shortens rather than letting iOS cut it', () => {
   const small = { sport: 'football', teams: [side('Arsenal', 'Arsenal', 'ARS', '2', true), side('Chelsea', 'Chelsea', 'CHE', '1', false)] };
   assert.equal(titleLine(small), 'Arsenal 2–1 Chelsea');
 
-  // Two long clubs fall back to the names they are known by, not initials.
+  // Two long clubs fall back to the names they are known by, not initials, and
+  // only as far as they have to.
   const big = {
     sport: 'football',
     teams: [side('Wolverhampton Wanderers', 'Wolves', 'WOL', '1', true),
       side('Brighton & Hove Albion', 'Brighton', 'BHA', '0', false)],
   };
-  assert.equal(titleLine(big), 'Wolves 1–0 Brighton');
+  assert.equal(titleLine(big), 'Wolves 1–0 Brighton & Hove Albion');
+  assert.equal(titleLine(big, '', 'Full time'), 'Full time · Wolves 1–0 Brighton');
+  // A label with no room left is the body's to say, not cause for initials.
+  assert.equal(titleLine(big, '', 'Goal cancelled by the referee'), null);
 
   // A cricket result spells out two innings and cannot fit; both scores
   // survive, which is what would have been lost to an ellipsis.

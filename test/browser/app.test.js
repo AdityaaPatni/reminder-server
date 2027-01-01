@@ -2456,6 +2456,27 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('the morning list has a switch and an hour, and remembers both', async () => {
+    const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
+    await seed(page, { follow: { football: ['359'], cricket: ['6'] } });
+    await page.goto(site.base + '/sports.html', { waitUntil: 'load' });
+    await page.click('.tabbar button[data-view="alerts"]');
+    assert.equal(await page.locator('#atMorning').innerText(), 'At 8am', 'on for a phone that never chose');
+    await page.locator('details:has(#morningRow) summary').click();
+    await page.selectOption('#morningAt', '6');
+    assert.equal(await page.locator('#atMorning').innerText(), 'At 6am');
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('sportsPrefs')).morning);
+    assert.deepEqual(await kept(), { on: true, at: 6 });
+    await page.locator('#morningRow [role="switch"], #morningRow button, #morningRow input').first().click();
+    assert.deepEqual(await kept(), { on: false, at: 6 });
+    assert.equal(await page.locator('#atMorning').innerText(), 'Off');
+    assert.equal(await page.locator('#morningMore').isVisible(), false);
+    const names = await page.$$eval('#swFootball, #swCricket', hs => hs.map(h => h.textContent).join());
+    for (const n of ['Line-ups', 'Toss', 'Tight finish']) assert.ok(names.includes(n), n);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test('the catch-up card gives a cricket result in words, and opens the match', async () => {
     const { ctx, page, errors } = await open({ serviceWorkers: 'block' });
     const was = [cricketMatch({ id: 'done' }), cricketMatch({ id: 'on', line: 'before' })];

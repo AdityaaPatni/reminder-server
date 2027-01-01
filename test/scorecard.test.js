@@ -33,6 +33,10 @@ test('a finished match says who won it, with bat and ball together', () => {
 test('nobody is listed twice, and no scorecard lists nobody', () => {
   assert.deepEqual(bestOf(picked(9), innings).map(b => b.name), ['Rival', 'Finisher']);
   assert.deepEqual(bestOf({}, [{ id: 'A', batting: null, bowling: null }]), []);
+  // A card with an innings still to be filled in cannot say who got the most.
+  const part = [...innings, { id: 'A', runs: 428, batting: null, bowling: null }];
+  assert.deepEqual(bestOf({}, part), []);
+  assert.deepEqual(bestOf(picked(1), part).map(b => b.label), ['Player of the match']);
 });
 
 test('a line-up says what each player did', () => {
