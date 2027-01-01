@@ -1939,7 +1939,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(await page.locator('.hlead').innerText(), 'Arsenal lead 3–1 on aggregate');
     await page.click('.hlead');
     const text = await page.$$eval('.ser', ps => ps.map(p => p.innerText.replace(/\s+/g, ' ')));
-    assert.match(text[0], /Semifinals Arsenal lead 3–1 on aggregate .*Chelsea v Arsenal .*1–2 .*This match/);
+    assert.match(text[0], /Semifinals Arsenal lead 3–1 on aggregate .*Chelsea 1–2 Arsenal .*Arsenal 1–0 Chelsea .*This match/);
     assert.match(text[1], /Last 2 meetings 1 win each .*2024.*0–4.*2–0/);
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -2005,6 +2005,37 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
         // Joined part way through: what it cost is not known, so not said.
         'Over 3 19/0']);
     assert.deepEqual(await page.$$eval('.balls', ns => ns.map(n => n.innerText.replace(/\s+/g, ' '))), ['4', 'wd W', '2']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a live cricket match opens on who is in, who is bowling and what is needed', async () => {
+    const { ctx, page, errors } = await open();
+    await seed(page, { leagues: ['cricket/8044'] }, null);
+    const e = cricketMatch({ summary: 'Thunder need 24 from 18 balls' });
+    e.teams[0].score = '200/4 (17/20 ov, target 224)';
+    const row = (name, runs, balls, notOut) => ({ name, runs, balls, fours: '1', sixes: '0', rate: '100', notOut, how: notOut ? 'not out' : 'b X' });
+    const card = { innings: [{ innings: 2, team: 'Sydney Thunder', id: '1', current: true, runs: 200, wickets: 4, overs: '17', runRate: 11.76, target: 224,
+      batting: { team: 'Sydney Thunder', rows: [row('A Batter', '71', '45', true), row('B Gone', '9', '9', false), row('C Batter', '7', '2', true)] },
+      bowling: { team: 'Adelaide Strikers', rows: [{ name: 'D Bowler', overs: '3', maidens: '0', conceded: '29', wickets: '1', economy: '9.67' }] },
+      partnerships: [{ runs: '14', balls: 4, overs: '', out: '', a: { name: 'A Batter', runs: '7' }, b: { name: 'C Batter', runs: '7' } }] }] };
+    const ball = (over, runs, more = {}) => ({ over, runs, score: '200/4', wicket: false, text: 'D Bowler to A Batter, ' + runs, innings: '2nd', bowler: 'D Bowler', ...more });
+    await openSheet(page, e, { card, balls: [ball(16.6, 6), ball(16.5, 1), ball(16.1, 1), ball(15.6, 1), ball(15.2, 4), ball(15.1, 0)] });
+    await page.waitForSelector('.middle');
+    const text = (await page.locator('.middle').innerText()).replace(/\s+/g, ' ');
+    assert.match(text, /A Batter 71 45 balls C Batter 7 2 balls D Bowler Bowling 1\/29 3 ov Over 17 1 1 6 14 off 4 Together 11\.76 Run rate 8\.00 Needed/);
+    assert.equal(await page.locator('.chase').count(), 0, 'what is needed is said once');
+    // The over being bowled is told in full; the one before by what happened in it.
+    await page.locator('#sheetSeg button').filter({ hasText: 'Commentary' }).click();
+    await page.waitForSelector('.ovb');
+    const lines = () => page.$$eval('.ovp', ps => ps.map(p => p.querySelectorAll('.comm div').length));
+    assert.deepEqual(await lines(), [3, 1]);
+    await page.locator('.ovb').nth(1).click();
+    assert.deepEqual(await lines(), [3, 3]);
+    await page.evaluate(() => drawSheet(openEvent, openDetail));
+    assert.deepEqual(await lines(), [3, 3], 'the next poll does not shut it');
+    await page.locator('.ovb').first().click();
+    assert.deepEqual(await lines(), [1, 3]);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -3241,11 +3272,11 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(await page.locator('.tree .tie.none').count(), 1, 'the final has nobody in it yet');
     assert.equal(await page.locator('.tree .tie.me').count(), 2);
     assert.equal(await page.locator('[data-tie="q0"]').getAttribute('aria-label'), 'Arsenal 3, Away 0 3, Arsenal through on penalties');
-    assert.equal(await page.locator('.trow').count(), 2, 'the round being played is the one listed');
+    assert.equal(await page.locator('.krow').count(), 2, 'the round being played is the one listed');
     await page.click('.pick:has-text("Quarter-finals")');
-    assert.match(await norm(page.locator('.trow').first()), /Arsenal 3 Away 0 3 1–2, 2–1 · Arsenal won 4–2 on penalties/);
+    assert.match(await norm(page.locator('.krow').first()), /Arsenal 3 Away 0 3 1–2, 2–1 · Arsenal won 4–2 on penalties/);
     await page.click('.pick:has-text("Semi-finals")');
-    await page.tap('.trow[data-tie="401"]');
+    await page.tap('.krow[data-tie="401"]');
     await page.waitForFunction(() => openEvent && String(openEvent.id) === '401');
     await page.click('#sheetBack');
     assert.equal(await page.locator('.tree').count(), 1);
@@ -3260,9 +3291,9 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     cup.cup.rounds = [{ slug: 'third-round', name: 'Third round', ties: Array.from({ length: 32 }, (_, i) => tie('t' + i, side('6' + i, 'Home ' + i), side('7' + i, 'Away ' + i))) }];
     cup.cup.rounds[0].ties[20].teams[1] = side('359', 'Arsenal');
     const { ctx, page } = await leaguePage({ follow: { football: ['359'], cricket: [] } }, 'soccer/eng.fa', 'FA Cup', { '/sports/standings?': { table: null }, '/sports/cup?': cup });
-    await page.waitForSelector('.trow');
+    await page.waitForSelector('.krow');
     assert.equal(await page.locator('.tree').count(), 0);
-    assert.match(await norm(page.locator('.trow').first()), /Home 20 Arsenal/, 'yours first');
+    assert.match(await norm(page.locator('.krow').first()), /Home 20 Arsenal/, 'yours first');
     await ctx.close();
   });
 

@@ -12,6 +12,8 @@
  */
 const { parseHeader, getJson: fetchJson } = require('./discover.js');
 
+const { cricketSaid, winnerOf } = require('./series.js');
+
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams';
 const HEADER = 'https://site.web.api.espn.com/apis/v2/scoreboard/header';
 const PAST = 6, NEXT = 8;
@@ -22,11 +24,19 @@ const yyyymmdd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
 const hex6 = v => (/^[0-9a-f]{6}$/i.test(v || '') ? String(v).toLowerCase() : '');
 const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
 
-/** "India won by 17 runs", read from one side's point of view. */
-function cricketResult(said, team) {
+/**
+ * "India won by 17 runs", read from one side's point of view. The feed says
+ * "Thunder" for Sydney Thunder, so the name is matched between the two sides,
+ * and a name that fits neither is nobody's win and nobody's defeat.
+ */
+function cricketResult(said, team, teams) {
   // Also "Match tied (India won the one-over eliminator)".
   const s = String(said || '').toLowerCase(), [, winner] = /(?:^|\()([^()]+?) won\b/.exec(s) || [];
   if (!winner) return /\b(drawn|tied)\b/.test(s) ? 'D' : '';
+  if (teams && teams.length === 2) {
+    const won = winnerOf(said, teams).team;
+    return won ? (won === team ? 'W' : 'L') : '';
+  }
   const name = String((team || {}).name || '').toLowerCase();
   return !name ? '' : winner === name ? 'W' : 'L';
 }
@@ -129,7 +139,8 @@ function createTeams({ normalize, keepFew, fixtures, learn = () => {}, labelFor 
       learn(e.league, e.leagueLabel);
       const ev = { ...e, detail: e.summary || '', clock: '', period: 0, summary: e.outcome || '',
         teams: e.teams.map(t => ({ ...t, score: t.score || '' })) };
-      if (ev.state === 'post') ev.res = cricketResult(e.outcome, ev.teams.find(t => t.id === id));
+      ev.summary = cricketSaid(ev.summary, ev.teams, ev.state);
+      if (ev.state === 'post') ev.res = cricketResult(e.outcome, ev.teams.find(t => t.id === id), ev.teams);
       events.push(ev);
     }
     const t = events.flatMap(e => e.teams).find(x => x.id === id) || known('cricket', id) || {};

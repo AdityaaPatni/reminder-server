@@ -174,6 +174,22 @@ function winnerOf(said, teams) {
 }
 
 /**
+ * What the feed says of a cricket match, finished off. "Heat require 17 runs"
+ * leaves out the half that says whether they will, and both numbers are in
+ * the score, so they agree with it. And whoever it says has won is marked.
+ */
+function cricketSaid(said, teams, state) {
+  if (state === 'post') {
+    const { team } = winnerOf(said, teams);
+    if (team) teams.forEach(t => { t.winner = t === team; });
+  }
+  const [, who] = (state === 'in' && /^(.+?) (?:requires?|needs?) (?:another )?\d+ runs?\b/i.exec(said)) || [];
+  const m = who && teams.map(t => /(\d+)(?:\/\d+)?\s*\((\d+)(?:\.(\d))?\/(\d+) ov, target (\d+)/.exec(t.score || '')).find(Boolean);
+  const need = m ? m[5] - m[1] : 0, left = m ? m[4] * 6 - m[2] * 6 - (m[3] || 0) : 0;
+  return need > 0 && left > 0 ? `${who} need ${need} from ${left} ball${left === 1 ? '' : 's'}` : said;
+}
+
+/**
  * Where the series stands now that `ev` has finished.
  *
  * Counted from the results and not read from ESPN's note, which is written a
@@ -198,4 +214,4 @@ function seriesAfter(series, ev) {
   return left === 0 || hi > lo + left ? `${name} win the series ${hi}–${lo}` : `${name} lead the series ${hi}–${lo}`;
 }
 
-module.exports = { seriesAfter, sideNamed, winnerOf, createCricketSeries, cricketSeriesFrom, footballSeries, formatOf, nowLeads };
+module.exports = { cricketSaid, seriesAfter, sideNamed, winnerOf, createCricketSeries, cricketSeriesFrom, footballSeries, formatOf, nowLeads };

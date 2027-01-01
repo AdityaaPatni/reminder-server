@@ -27,7 +27,7 @@ const { createCup } = require('./cup.js');
 const { calendar } = require('./calendar.js');
 const { createAnalysis } = require('./analysis.js');
 const { createAi } = require('./ai.js');
-const { createCricketSeries, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
+const { createCricketSeries, cricketSaid, footballSeries, seriesAfter, sideNamed, winnerOf } = require('./series.js');
 const { createDiag } = require('./diag');
 
 /* What is going wrong, as the app itself sees it. Module-scoped because the
@@ -399,6 +399,8 @@ function normalizeEvent(leagueId, ev) {
     };
   });
 
+  const said = sport === 'cricket' ? cricketSaid(plain(st.summary), teams, type.state) : plain(st.summary);
+
   return {
     id: String(ev.id),
     league: leagueId,
@@ -416,7 +418,7 @@ function normalizeEvent(leagueId, ev) {
     detail: plain(type.shortDetail || type.detail || type.description),
     clock: st.displayClock && st.displayClock !== "0'" ? st.displayClock : '',
     period: Number(st.period || 0),
-    summary: plain(st.summary),
+    summary: said,
     venue: venueOf(comp),
     city: cityOf(comp),
     teams,
@@ -869,10 +871,11 @@ function boardStanding(ev, line = '') {
   const t = (line && ev.teams.find(x => line.startsWith(x.name + ' '))) || (!line && (ev.teams.find(x => x.batting) || ev.teams.find(x => /target/.test(x.score || ''))));
   const m = t && ON_BOARD.exec(t.score || '');
   if (!m || (line && noAside(line) !== `${t.name} ${noAside(t.score)}`)) return null;
-  const of = Number(m[4]) || 0, target = Number(m[5]) || 0, [o, b = 0] = m[3].split('.').map(Number);
+  const of = Number(m[4]) || 0, target = Number(m[5]) || 0;
   return { team: t, score: m[1] + m[2], overs: detail.oversSaid(m[3]), of, target, need: target ? Math.max(0, target - Number(m[1])) : 0,
-    balls: target && of ? Math.max(0, of * 6 - o * 6 - b) : 0, lead: 0, trail: 0 };
+    balls: target && of ? Math.max(0, of * 6 - ballsIn(m[3])) : 0, lead: 0, trail: 0 };
 }
+const ballsIn = overs => { const [o, b = 0] = String(overs).split('.').map(Number); return o * 6 + b; };
 const balls = n => `${n} ball${n === 1 ? '' : 's'}`;
 /** The same, as rows: "142/4 in 16.2 of 20 overs", "38 needed from 22 balls". */
 function standingRows(ev, top) {
@@ -2862,8 +2865,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
           // A final nobody has reached yet.
           if (e.teams.every(t => /^tb[acd]$/i.test(t.abbr))) return;
           if (!on && !(sport === 'cricket' && at < from && (e.state === 'in' || /\btest\b|\bday\b/i.test(e.title + ' ' + e.summary)) && i === wanted.length - 1)) return;
-          events.set(e.id, { ...e, leagueLabel: labels.get(e.league) || [labelFor(e.league), e.leagueLabel].find(n => n && n !== e.league) || e.league, detail: e.summary || '', summary: sport === 'cricket' ? e.outcome || '' : '',
-            clock: '', period: 0, teams: e.teams.map(t => ({ ...t, score: t.score || '' })) });
+          events.set(e.id, { ...e, leagueLabel: labels.get(e.league) || [labelFor(e.league), e.leagueLabel].find(n => n && n !== e.league) || e.league, detail: e.summary || '', clock: '', period: 0, teams: e.teams.map(t => ({ ...t, score: t.score || '' })) });
+          const put = events.get(e.id);
+          put.summary = sport === 'cricket' ? cricketSaid(e.outcome || '', put.teams, e.state) : '';
         })));
       }));
       if (missing.length === 2 && !events.size) return res.status(502).json({ error: 'that day could not be fetched' });

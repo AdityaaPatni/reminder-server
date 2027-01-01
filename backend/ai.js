@@ -52,7 +52,9 @@ function cricketLines(d, a) {
   const ev = d.event, live = ev.state === 'in', out = [];
   const nameOf = id => (ev.teams.find(t => String(t.id) === String(id)) || {}).name || '';
   const score = ev.teams.filter(t => t.score).map(t => `${t.name} ${t.score.replace(/, target \d+/, '').replace(/ ov\)/, ' overs)')}`).join(', ');
-  out.push(live ? `${score}.` : `${(ev.summary || 'It is over').replace(/\bwkt(s?)\b/g, 'wicket$1').replace(/\s*\(.*?\)/g, '')}.`);
+  const chasing = live && /\bneed\b/.test(ev.summary || '');
+  if (chasing) out.push(`${ev.summary}.`);
+  else out.push(live ? `${score}.` : `${(ev.summary || 'It is over').replace(/\bwkt(s?)\b/g, 'wicket$1').replace(/\s*\(.*?\)/g, '')}.`);
   const turn = a && a.win && a.win.turns[0];
   if (turn) {
     const did = [turn.outs.length && `${list(turn.outs.map(last))} out`, `${plural(turn.runs, 'run')}`].filter(Boolean).join(', ');

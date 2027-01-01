@@ -199,7 +199,9 @@ function cricketAnalysis(balls, ev) {
     }
     points.forEach((q, i) => { q.move = i ? q.p - points[i - 1].p : q.p - 0.5; });
     turns = points.filter(q => Math.abs(q.move) >= 0.08).sort((a, b) => Math.abs(b.move) - Math.abs(a.move)).slice(0, 3);
-    win = { team: home, overs: limit / 6, points: points.map(q => [q.inn, q.over, Math.round(q.p * 100)]),
+    // Nobody has won, or lost, until it is over.
+    const said = (q, i) => (ev.state === 'post' && i === points.length - 1 ? Math.round(q.p * 100) : Math.min(99, Math.max(1, Math.round(q.p * 100))));
+    win = { team: home, overs: limit / 6, points: points.map((q, i) => [q.inn, q.over, said(q, i)]),
       turns: turns.map(q => ({ inn: q.inn, over: q.over, to: q.move > 0 ? home : teams[1], by: Math.round(Math.abs(q.move) * 100), runs: q.runs, outs: q.outs })) };
   }
   return { kind: 'cricket', sides: teams, race, win, worth: win && ev.state === 'post' ? cricketWorth(win) : null };

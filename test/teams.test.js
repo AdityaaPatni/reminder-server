@@ -70,6 +70,11 @@ test('results that are not simply won or lost', () => {
   assert.equal(cricketResult('Match tied (India won the one-over eliminator)', india), 'W');
   assert.equal(cricketResult('India A won by 3 wkts', india), 'L', 'another side whose name starts the same');
   assert.equal(cricketResult('No result', india), '');
+  // A club is known by half its name, and every win of theirs was a defeat.
+  const thunder = { id: '1', name: 'Sydney Thunder' }, scorchers = { id: '2', name: 'Perth Scorchers' };
+  assert.equal(cricketResult('Thunder won by 83 runs', thunder, [thunder, scorchers]), 'W');
+  assert.equal(cricketResult('Thunder won by 83 runs', scorchers, [thunder, scorchers]), 'L');
+  assert.equal(cricketResult('Strikers won by 4 wkts', thunder, [thunder, scorchers]), '', 'a name that is neither is left unsaid');
   assert.equal(cricketResult('India A won by 3 wkts', { name: 'India A' }), 'W');
   const pens = { competitors: [side('1', 'One', true, '1', false), side('2', 'Two', false, '1', true)] };
   assert.deepEqual([footballResult(pens, '1'), footballResult(pens, '2')], ['L', 'W'], 'a shoot-out has a winner');

@@ -66,3 +66,17 @@ test('a section title is not indented past the cards under it', () => {
   // starts exactly where the page gutter puts everything else.
   assert.equal(sides[1], '0', 'no horizontal inset on a section header');
 });
+
+test('one class is one thing: no name is laid out twice', () => {
+  // `.trow` was a match in a list and, forty screens of CSS later, a tie in a
+  // cup. The second quietly took the first apart on every page it was on.
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '../frontend/sports.html'), 'utf8');
+  const css = page.slice(page.indexOf('<style>'), page.indexOf('</style>')), seen = new Map(), twice = [];
+  for (const [, name, body] of css.matchAll(/^\.([\w-]+)\{([^}]*)/gm)) {
+    const shape = (/(?:^|;|\s)display:([\w-]+)/.exec(body) || [])[1];
+    if (!shape) continue;
+    if (seen.has(name)) twice.push(name);
+    seen.set(name, shape);
+  }
+  assert.deepEqual(twice, []);
+});

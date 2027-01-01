@@ -53,3 +53,27 @@ test('a line-up says what each player did', () => {
   assert.deepEqual([fresh.at, fresh.for], ["66'", 'Scorer']);
   assert.deepEqual([spare.at, spare.goals], [undefined, undefined]);
 });
+
+/* -- the stands, from the balls -- */
+const { standsOf } = require('../backend/sportsDetail');
+const { cricketSaid } = require('../backend/series');
+const who = (id, totalRuns) => ({ athlete: { id, displayName: 'Batter ' + id }, totalRuns });
+const ballAt = (overs, score, a, b, out) => ({ over: { overs }, homeScore: score, awayScore: '0', batsman: a, otherBatsman: b, dismissal: { dismissal: !!out } });
+
+test('a stand is counted from the balls, each batter\u2019s share and all', () => {
+  const balls = [ballAt(0.1, '4/0', who('1', 4), who('2', 0)), ballAt(0.2, '5/0', who('1', 5), who('2', 0)), ballAt(0.3, '5/1', who('2', 0), who('1', 5), true),
+    ballAt(0.4, '11/1', who('3', 6), who('1', 5)), ballAt(0.6, '13/1', who('1', 7), who('3', 6))];
+  const short = s => s.map(p => [p.out, p.runs, p.balls, p.a.name, p.a.runs, p.b.name, p.b.runs]);
+  assert.deepEqual(short(standsOf(balls)), [['1st', '5', 3, 'Batter 1', '5', 'Batter 2', '0'], ['', '8', 3, 'Batter 3', '6', 'Batter 1', '2']]);
+  assert.equal(standsOf(balls.slice(2)), null, 'not from half an innings');
+  assert.equal(standsOf([]), null);
+});
+
+test('a chase is said with the balls left, and the winner is marked', () => {
+  const teams = [{ name: 'Brisbane Heat', score: '139/2 (16.2/20 ov, target 156)' }, { name: 'Hobart Hurricanes', score: '155/7' }];
+  assert.equal(cricketSaid('Heat require 18 runs', teams, 'in'), 'Heat need 17 from 22 balls', 'by the score, which is fresher');
+  assert.equal(cricketSaid('India need 120 runs', [{ name: 'India', score: '80/2 (30 ov, target 200)' }], 'in'), 'India need 120 runs', 'a Test has no last ball');
+  assert.equal(cricketSaid('Heat won by 8 wkts', teams, 'post'), 'Heat won by 8 wkts');
+  assert.deepEqual(teams.map(t => t.winner), [true, false]);
+});
+

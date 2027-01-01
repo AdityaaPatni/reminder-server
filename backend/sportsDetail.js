@@ -869,6 +869,9 @@ function cricketScorecard(summary, { live = false, balls = null } = {}) {
     // the ball feed has no equivalent for.
     const fb = fromBalls.get(n);
     if (fb && fb.batting) i.batting = { ...fb.batting, team: (i.batting || {}).team || '' };
+    // The cards' own stands give each batter the runs of another stand.
+    if (fb && fb.stands) i.partnerships = fb.stands;
+    else if (i.partnerships) i.partnerships = i.partnerships.map(p => ({ ...p, a: { ...p.a, runs: '' }, b: { ...p.b, runs: '' } }));
     if (fb && fb.bowling) i.bowling = { ...fb.bowling, team: (i.bowling || {}).team || '' };
     const runs = Number(ls.runs || (i.batting || {}).runs || 0);
     const overs = oversToDecimal(ls.overs);
@@ -982,7 +985,40 @@ async function cricketAllBalls(leagueId, eventId, { maxPages = 130, had = null }
   return { items, pages, total, missed, truncated: total > pages };
 }
 
-/** Innings number -> { batting, bowling }, rebuilt from those running totals. */
+const ORDINAL = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+/**
+ * Each stand of one innings: who, how many together, how many each, in how
+ * many balls. Null unless every ball since the first is here, and the stands
+ * add up to the score.
+ */
+function standsOf(balls) {
+  const at = b => { const o = Number((b.over || {}).overs) || 0; return Math.floor(o + 1e-6) * 6 + Math.round((o - Math.floor(o + 1e-6)) * 10); };
+  const list = balls.filter(b => b.batsman && b.batsman.athlete && b.batsman.athlete.id && /\d/.test(battingScore(b)));
+  if (!list.length || at(list[0]) > 1) return null;
+  const has = new Map(), out = [];
+  let open = null, fell = 0;
+  for (const b of list) {
+    const pair = [b.batsman, b.otherBatsman].filter(x => x && x.athlete && x.athlete.id);
+    if (!open) open = { runs: parseRuns(out.length ? out[out.length - 1].score : '0'), from: out.length ? out[out.length - 1].ball : 0, base: new Map(), who: new Map() };
+    for (const x of pair) {
+      const id = String(x.athlete.id);
+      if (!open.base.has(id)) open.base.set(id, has.get(id) || 0);
+      open.who.set(id, x.athlete.displayName || x.athlete.name || '');
+      has.set(id, Number(x.totalRuns) || 0);
+    }
+    const d = b.dismissal || {}, last = b === list[list.length - 1];
+    if (d.dismissal !== true && !last) continue;
+    if (d.dismissal === true) fell += 1;
+    // Two at most: a batter who went off hurt would make it three.
+    const ids = [...open.who.keys()].slice(0, 2), score = battingScore(b), [a, c] = ids.map(id => ({ name: open.who.get(id), runs: String(has.get(id) - open.base.get(id)) }));
+    out.push({ runs: String(parseRuns(score) - open.runs), overs: '', balls: Math.max(0, at(b) - open.from), out: d.dismissal === true ? ORDINAL(fell) : '', how: '',
+      a: a || { name: '', runs: '' }, b: c || { name: '', runs: '' }, score, ball: at(b) });
+    open = null;
+  }
+  return out.every(p => Number(p.runs) >= 0 && Number(p.a.runs || 0) + Number(p.b.runs || 0) <= Number(p.runs)) ? out.map(({ score, ball, ...p }) => p) : null;
+}
+
+/** Innings number -> { batting, bowling, stands }, rebuilt from those running totals. */
 function cardFromBalls(items) {
   const inn = new Map();
   const slot = n => {
@@ -1038,7 +1074,8 @@ function cardFromBalls(items) {
     }
   }
 
-  const out = new Map();
+  const out = new Map(), each = new Map();
+  for (const b of items || []) { const n = Number(b.period || 0); if (n) each.set(n, [...(each.get(n) || []), b]); }
   for (const [n, s] of inn) {
     const bats = [...s.bat.values()].sort((a, b) => a.seen - b.seen).map(r => ({
       id: r.id,
@@ -1064,6 +1101,7 @@ function cardFromBalls(items) {
     out.set(n, {
       batting: bats.length ? { team: '', runs: '', total: '', extras: '', rows: bats } : null,
       bowling: bowls.length ? { team: '', rows: bowls } : null,
+      stands: standsOf(each.get(n) || []),
       fromBalls: true,
     });
   }
@@ -1131,7 +1169,7 @@ module.exports = {
   footballKeyEvents, keyEventsFrom, footballCommentary, diffFootball, classifyFootball, scoreFromGoalText, battingScore,
   cricketBalls, diffCricket, oversSaid,
   matchSummary, footballLineups, footballTeamStats, footballForm, footballChances, footballScorers, cricketScorecard, standings,
-  oversToDecimal, cricketAllBalls, cardFromBalls,
+  oversToDecimal, cricketAllBalls, cardFromBalls, standsOf,
   crestOf, crestByName, crestById, crestOfOther,
   shortName, surname,
 };

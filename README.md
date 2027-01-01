@@ -747,7 +747,9 @@ ten team stats, and each side's last five results plus the head-to-head. For cri
 returns `{ event, balls, card }`: the last 30 balls newest first, and a scorecard built
 from ESPN's match cards — batting (runs, balls, fours, sixes, dismissal, strike rate) and
 bowling (overs, maidens, runs, wickets, economy) per innings, with run rate, the
-partnerships, and the projected or required rate while an innings is live. One `/summary`
+partnerships, and the projected or required rate while an innings is live. The partnerships
+are counted from the ball feed (`standsOf`), because the cards give each batter the runs of
+a different stand; where the balls are not all there, only the stand's total is shown. One `/summary`
 call feeds all of that.
 
 A match only sits on its league's scoreboard for about a day, but the summary outlives it,
