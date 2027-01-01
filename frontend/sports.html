@@ -3295,7 +3295,9 @@ async function loadRecap(again) {
   if (recapAsk) return recapAsk;
   if (!again && recapGot && Date.now() - recapGot.got < RECAP_MS) return recapGot.parts.length > 0;
   const hide = !!prefs.hideScores;
-  recapAsk = api('/sports/recap?tz=' + new Date().getTimezoneOffset() + (subscribed ? '&userId=' + encodeURIComponent(uid) : '') +
+  // Always as whom: this can be asked before the app has heard whether it is
+  // signed up, and the server knows. Without it the AI is never asked.
+  recapAsk = api('/sports/recap?tz=' + new Date().getTimezoneOffset() + '&userId=' + encodeURIComponent(uid) +
     '&prefs=' + encodeURIComponent(JSON.stringify({ leagues: prefs.leagues, follow: prefs.follow, hideScores: hide })))
     .then(r => {
       if (hide !== !!prefs.hideScores) return false;

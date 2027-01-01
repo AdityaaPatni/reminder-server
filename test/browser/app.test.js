@@ -2516,6 +2516,19 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('the catch-up is asked for by name, even before the app knows it is signed up', async () => {
+    const { ctx, page } = await open();
+    await page.route('**/sports/prefs?*', async r => { await new Promise(go => setTimeout(go, 1500)); return r.continue().catch(() => {}); });
+    await seed(page, { follow: { football: ['359'], cricket: [] } });
+    const asked = page.waitForRequest(/\/sports\/recap\?/);
+    await page.goto(site.base + '/sports.html');
+    const id = new URL((await asked).url()).searchParams.get('userId');
+    assert.ok(id);
+    assert.equal(id, await page.evaluate(() => uid));
+    assert.equal(await page.evaluate(() => subscribed), false, 'it was asked before the answer came');
+    await ctx.close();
+  });
+
   test('up to speed: a card with two parts, a page with them all, and a cross that lasts', async () => {
     const { ctx, page, errors } = await open();
     const e = match({ state: 'post' }), part = (id, title, text, by = 'ai') => ({ id, title, text, by, rows: [e] });
