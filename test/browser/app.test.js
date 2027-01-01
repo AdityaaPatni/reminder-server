@@ -2489,6 +2489,16 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await ctx.close();
   });
 
+  test('a club is known by its last word, and a country by all of them', async () => {
+    const { ctx, page } = await open();
+    await seed(page, {});
+    await page.goto(site.base + '/sports.html');
+    const said = names => page.evaluate(ns => ns.map(name => teamWord({ name, abbr: 'XX' }, 'cricket')), names);
+    assert.deepEqual(await said(['Sydney Thunder', 'Sri Lanka', 'New Zealand Women', 'India Women', 'India A', 'West Indies', 'India']),
+      ['Thunder', 'Sri Lanka', 'New Zealand Women', 'India Women', 'India A', 'West Indies', 'India']);
+    await ctx.close();
+  });
+
   test('up to speed: a card with two parts, a page with them all, and a cross that lasts', async () => {
     const { ctx, page, errors } = await open();
     const e = match({ state: 'post' }), part = (id, title, text, by = 'ai') => ({ id, title, text, by, rows: [e] });

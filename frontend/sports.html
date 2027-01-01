@@ -2137,6 +2137,7 @@ function sideRow(e, t) {
     (batting ? '<span class="bat" title="batting"></span>' : '') + score + '</div>';
 }
 
+const WHOLE = /^(Sri Lanka|New Zealand|South Africa|West Indies|Hong Kong|Papua New Guinea|United (Arab Emirates|States.*)|Saudi Arabia|Sierra Leone|Isle of Man|Costa Rica|Czech Republic)\b|\b(Women|Men|A|XI|U-?19s?|Under-19s?)$/i;
 /**
  * The word a side is known by.
  *
@@ -2151,6 +2152,8 @@ function teamWord(t, sport) {
   const short = String((t || {}).short || (t || {}).abbr || '').trim();
   const full = String((t || {}).name || '').trim();
   if (short.length > 3 || !full) return short || full;
+  // Clubs are known by the last word. Sri Lanka and India Women are not.
+  if (t.national || WHOLE.test(full)) return full;
   const parts = full.split(/\s+/);
   return parts.length > 1 ? parts[parts.length - 1] : full;
 }
