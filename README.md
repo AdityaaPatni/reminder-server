@@ -568,10 +568,14 @@ Asked for after the match itself, so the sheet never waits for it, and worked ou
 
 **Up to speed.** `backend/recap.js` says what happened yesterday, today and in the last seven days,
 and what tomorrow and the rest of the week hold, for the teams and competitions a phone follows.
-It reads ESPN's own list for each of those days and turns every match into a sentence, and those
-sentences are all the AI is given. Each part comes back on its own and is checked on its own: a
-number, name or scoreline that is not in the facts, or a side said to have won a match it lost,
-and that part is told in the app's own words instead. A day that could not be read leaves its part
+The scores are listed on the page already, so the words over them are only what the scores do not
+say. `backend/meaning.js` counts those from a league's own results: what a result did to the table,
+a run of form begun or ended, where a series stands, what winning the next match would change, and
+when the two last met. With nothing to add, a part is its matches and no words. The AI is given
+those points and no scores, and only phrases them: a clause that says more of a side than its
+points do, or says it of the wrong side, and the points are shown as they are. An alert has no list
+under it, so it says the results first. Table places need a league `backend/season.js` covers.
+A day that could not be read leaves its part
 out. A day runs from six in the morning, so a 1:30 am kick-off belongs to the evening before.
 It is a card on the first page, closed until the next morning or evening by its cross, a page of
 its own, and two alerts a day.

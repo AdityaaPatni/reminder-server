@@ -23,11 +23,18 @@ const PREFS = { leagues: ['soccer/eng.1'], follow: { football: ['359'], cricket:
 const make = (ai = null, over = {}) => createRecap({ ai, keepFew: few, unplayable: () => false, labelFor: (_, n) => n,
   onBoard: (p, e) => p.leagues.includes(e.league), keenly: (p, e) => e.teams.some(t => p.follow.football.includes(t.id)),
   dayFeed: async (sport, day) => (sport === 'soccer' ? [{ events: DAYS.filter(e => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(Date.parse(e.date)).replace(/-/g, '') === day) }] : []), ...over });
+const saids = got => Object.fromEntries(got.parts.map(p => [p.id, p.said]));
 const texts = got => Object.fromEntries(got.parts.map(p => [p.id, p.text]));
+/* A season in which Arsenal are first and Fulham, Chelsea and Liverpool follow. */
+const row = (id, name, pts) => ({ id, name, pts });
+const SEASON = { league: 'soccer/eng.1', teams: [row('359', 'Arsenal', 9), row('364', 'Liverpool', 6), row('370', 'Fulham', 3), row('363', 'Chelsea', 0), row('337', 'Brentford', 0), row('373', 'Ipswich Town', 0)],
+  story: [[0, 3, 3, 0, '2026-12-01'], [1, 4, 1, 0, '2026-12-01'], [2, 5, 2, 0, '2026-12-01'], [0, 4, 2, 0, '2026-12-08'], [3, 5, 0, 0, '2026-12-08'], [0, 2, 2, 1, '2026-12-30'], [3, 1, 0, 3, '2027-01-01']] };
+SEASON.teams[3].pts = 1; SEASON.teams[5].pts = 1;
+const season = { offers: l => l === 'soccer/eng.1', get: async () => SEASON };
 
 test('each part has its own days, yours first, and a late kick-off belongs to the evening', async () => {
   const got = await make().recap(PREFS, { tz: IST, now: NOW });
-  assert.deepEqual(texts(got), {
+  assert.deepEqual(saids(got), {
     yesterday: 'Liverpool beat Chelsea 3–0.',
     today: 'Arsenal play Ipswich Town at 8:30 pm.',
     tomorrow: 'One match to come in the competitions you follow, Liverpool v Fulham at 8:30 pm.',
@@ -71,28 +78,56 @@ test('who won is who won, and nobody is brought in from outside', () => {
   assert.equal(clip('One two. Three four. Five.', 20), 'One two. Three four.');
 });
 
-test('the AI writes each part once, and a part it gets wrong is told plainly', async () => {
-  let calls = 0;
-  const fetcher = async () => { calls += 1; return { ok: true, json: async () => ({ choices: [{ message: { content:
-    '[yesterday] Liverpool eased past Chelsea with a 3–0 win.\n[today] Arsenal are the ones to watch, away at Ipswich Town at 8:30 pm.\n[tomorrow] Fulham beat Liverpool 4–1.\n[week] Arsenal lost to Fulham.\n[ahead] Arsenal go to Brentford on Wednesday 6 Jan at 1 am.' } }] }) }; };
-  const ai = createAi({ key: 'k', fetcher, keepFew: few, now: () => NOW }), r = make(ai);
-  const got = await r.recap(PREFS, { user: 'u', tz: IST, now: NOW });
-  assert.deepEqual(got.parts.map(p => [p.id, p.by]), [['yesterday', 'ai'], ['today', 'ai'], ['tomorrow', 'app'], ['week', 'app'], ['ahead', 'ai']]);
-  assert.equal(texts(got).week, 'Arsenal beat Fulham 2–1. 1 other match finished in the competitions you follow.');
+test('the page is told what the scores under it do not say, or nothing', async () => {
+  const bare = await make().recap(PREFS, { tz: IST, now: NOW });
+  assert.equal(bare.parts.every(p => p.text === ''), true);
+  const got = texts(await make(null, { season }).recap(PREFS, { tz: IST, now: NOW }));
+  assert.equal(got.week, 'Arsenal are top of the Premier League, 3 points clear of Liverpool. Arsenal have won 3 in a row.');
+  assert.equal(got.today, 'As the table stands, a win would put Arsenal 6 points clear at the top of the Premier League.');
+  assert.equal(got.ahead, 'Arsenal beat Brentford 2–0 when they met in December.');
+  for (const t of Object.values(got)) assert.doesNotMatch(t, /2–1|3–0/, 'no score that is listed under it');
+  const hidden = await make(null, { season }).recap({ ...PREFS, hideScores: true }, { tz: IST, now: NOW });
+  assert.equal(hidden.parts.every(p => p.text === ''), true, 'a table gives a score away');
+});
+
+test('a match the words pick out is listed under them', async () => {
+  const names = Array.from({ length: 8 }, (_, i) => 'Club ' + 'ABCDEFGH'[i]), at = i => side(String(i), names[i]);
+  const story = []; for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) story.push([i, j, 1, 0, '2026-12-01']);
+  const s = { league: 'soccer/eng.1', story, teams: names.map((name, i) => ({ id: String(i), name, pts: 3 * (7 - i) })) };
+  const on = [foot('a', '2027-01-02T12:00Z', 'pre', at(7), at(6)), foot('b', '2027-01-02T13:00Z', 'pre', at(5), at(4)), foot('c', '2027-01-02T14:00Z', 'pre', at(6), at(5)), foot('d', '2027-01-02T15:00Z', 'pre', at(0), at(1))];
+  const r = make(null, { season: { offers: () => true, get: async () => s }, dayFeed: async (sport, day) => (sport === 'soccer' && day === '20270102' ? [{ events: on }] : []) });
+  const today = (await r.recap({ leagues: ['soccer/eng.1'], follow: { football: [], cricket: [] } }, { tz: IST, now: NOW })).parts.find(p => p.id === 'today');
+  assert.equal(today.text, 'The big one in the Premier League is Club A, 1st, against Club B, 2nd, at 8:30 pm.');
+  assert.deepEqual(today.rows.map(e => e.id), ['a', 'b', 'd']);
+});
+
+test('the AI puts the points into words once, and what it gets wrong is told plainly', async () => {
+  let calls = 0, asked = '', says = '[week] Arsenal have won three in a row and are 3 points clear of Liverpool at the top of the Premier League.\n[today] Arsenal are 9 points clear.';
+  const fetcher = async (u, o) => { calls += 1; asked = JSON.parse(o.body).messages.map(m => m.content).join('\n'); return { ok: true, json: async () => ({ choices: [{ message: { content: says } }] }) }; };
+  const fresh = () => { const ai = createAi({ key: 'k', fetcher, keepFew: few, now: () => NOW }); return make(ai, { season }); };
+  const r = fresh(), got = await r.recap(PREFS, { user: 'u', tz: IST, now: NOW });
+  const week = got.parts.find(p => p.id === 'week');
+  assert.deepEqual([week.by, week.text], ['ai', 'Arsenal have won three in a row and are 3 points clear of Liverpool at the top of the Premier League.']);
+  assert.match(asked, /YOURS: Arsenal are top of the Premier League/);
+  assert.match(asked, /Listed already: Arsenal beat Fulham(;|\n|$)/, 'and is not given the scores to repeat');
+  assert.doesNotMatch(asked, /\[today\] Today/, 'one point is a sentence already');
   await r.recap(PREFS, { user: 'u', tz: IST, now: NOW + 60000 });
   assert.equal(calls, 1, 'looking again costs nothing');
-  await make(ai).recap(PREFS, { tz: IST, now: NOW });
+  await r.recap(PREFS, { tz: IST, now: NOW });
   assert.equal(calls, 1, 'nor does a phone this server does not know');
+  for (const wrong of ['Arsenal beat Fulham 2–1 and are top.', 'Liverpool are 3 points clear of Arsenal.', 'Arsenal lost to Fulham.', 'Arsenal have won three in a row thanks to Saka.']) {
+    says = '[week] ' + wrong;
+    const w = (await fresh().recap(PREFS, { user: 'u', tz: IST, now: NOW })).parts.find(p => p.id === 'week');
+    assert.equal(w.by, 'app', wrong);
+  }
 });
 
 test('a slow AI does not hold the page up', async () => {
   let done;
-  const ai = { on: true, recap: () => new Promise(r => { done = r; }) }, r = make(ai);
-  const first = await r.recap(PREFS, { user: 'u', tz: IST, now: NOW, wait: 5 });
-  assert.equal(first.pending, true);
-  assert.equal(first.parts[0].by, 'app');
-  done({ today: 'Arsenal go to Ipswich Town at 8:30 pm.' });
+  const ai = { on: true, recap: () => new Promise(r => { done = r; }) }, r = make(ai, { season });
+  const first = await r.recap(PREFS, { user: 'u', tz: IST, now: NOW, wait: 20 }), week = got => got.parts.find(p => p.id === 'week');
+  assert.deepEqual([first.pending, week(first).by], [true, 'app']);
+  done({ week: 'Arsenal are top of the Premier League and have won 3 in a row.' });
   const next = await r.recap(PREFS, { user: 'u', tz: IST, now: NOW + 5000 });
-  assert.equal(next.pending, false);
-  assert.equal(texts(next).today, 'Arsenal go to Ipswich Town at 8:30 pm.');
+  assert.deepEqual([next.pending, week(next).by, week(next).text], [false, 'ai', 'Arsenal are top of the Premier League and have won 3 in a row.']);
 });

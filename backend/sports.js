@@ -1264,11 +1264,11 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     learn: (id, name) => { if (!LEAGUE_BY_ID.has(id)) rememberLabel(id, name); },
   });
   const ai = suppliedAi || createAi({ keepFew });
-  const recaps = createRecap({ dayFeed, onBoard, keenly: keenlyFollowed, unplayable, ai, keepFew,
+  const season = suppliedSeason || createSeason({ keepFew, standings: detail.standings });
+  const recaps = createRecap({ dayFeed, onBoard, keenly: keenlyFollowed, unplayable, ai, keepFew, season,
     labelFor: (id, name) => { const l = labelFor(id); return l !== id ? l : name || ''; },
     live: () => [...liveCache.values()].flatMap(c => c.events || []),
     note: why => diag.note('discovery', 'recap', why) });
-  const season = suppliedSeason || createSeason({ keepFew, standings: detail.standings });
   /* Gone, except for the address of its calendar. A phone whose app was deleted
      and added again comes back under the same id, and the calendar on it is
      still asking the old address. */
@@ -1755,7 +1755,7 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     if (!list.length && !was) return 0;
     const one = list.length === 1 ? list[0] : null;
     const said = list.length ? morningList(list, prefs.tz, now) : { title: 'How yesterday went', body: '' };
-    if (was) said.body = [said.body, (said.body ? 'Yesterday: ' : '') + clip(was.text, 150)].filter(Boolean).join('\n');
+    if (was) said.body = [said.body, (said.body ? 'Yesterday: ' : '') + clip(was.said, 120), clip(was.text, 130)].filter(Boolean).join('\n');
     const ok = await send(userId, { kind: 'sports', ...said, tag: 'sports:morning', ts: now,
       id: one ? String(one.id) : null, league: one ? one.league : null, tab: one ? 'preview' : 'recap',
       url: one ? matchUrl(one, 'soon') : '/sports.html?t=recap' }, { urgency: 'normal', TTL: 3 * 3600 });
@@ -1769,7 +1769,9 @@ function createSportsService({ store, persist, livePollSeconds = 20, idlePollSec
     const sunday = new Date(now - prefs.tz * 60000).getUTCDay() === 0, at = id => parts.find(p => p.id === id);
     const was = at(sunday ? 'week' : 'today'), next = at('tomorrow'), later = sunday && at('ahead');
     if (!was && !next && !later) return 0;
-    const body = [was && clip(was.text, 190), next && `Tomorrow: ${clip(next.text, 150)}`, later && `Later this week: ${clip(later.text, 150)}`].filter(Boolean).join('\n');
+    // Each in a line, and under how it went what that changed.
+    const line = (p, a, b) => [clip(p.said, a), clip(p.text, b)].filter(Boolean);
+    const body = [...(was ? line(was, 130, 150) : []), next && `Tomorrow: ${line(next, 100, 110).join(' ')}`, later && `Later this week: ${clip(later.said, 130)}`].filter(Boolean).join('\n');
     const ok = await send(userId, { kind: 'sports', title: sunday ? 'Your week in sport' : was ? 'Today in sport' : 'Tomorrow in sport', body: was || sunday ? body : body.replace(/^Tomorrow: /, ''),
       tag: 'sports:evening', ts: now, id: null, league: null, tab: 'recap', url: '/sports.html?t=recap' }, { urgency: 'normal', TTL: 3 * 3600 });
     return ok ? 1 : 0;

@@ -3325,7 +3325,7 @@ function drawRecap() {
   host.hidden = !two.length || !!dayAt || sportFilter !== 'all' || shut === recapSlot();
   if (host.hidden) { host.innerHTML = ''; return; }
   const html = '<div class="recap"><button class="rc-go"><span class="rc-h">Up to speed' + CHEV + '</span>' +
-    two.map(p => '<span class="rc-p"><b>' + esc(p.title) + '</b><span>' + esc(fewWords(p.text, 150)) + '</span></span>').join('') + '</button>' +
+    two.map(p => '<span class="rc-p"><b>' + esc(p.title) + '</b><span>' + esc(fewWords(p.text || p.said || '', 150)) + '</span></span>').join('') + '</button>' +
     '<button class="x" aria-label="Close for now">&times;</button></div>';
   if (host.innerHTML && host._html === html) return;
   host.innerHTML = html; host._html = html;
@@ -3359,11 +3359,11 @@ function drawRecapPage() {
     return;
   }
   parts.forEach(p => {
-    const sec = el('section', 'panel rcp', '<h3>' + esc(p.title) + '</h3><p>' + esc(p.text) + '</p>'), rows = (p.rows || []).slice(0, 3);
+    const sec = el('section', 'panel rcp', '<h3>' + esc(p.title) + '</h3>' + (p.text ? '<p>' + esc(p.text) + '</p>' : '')), rows = (p.rows || []).slice(0, 3);
     if (rows.length) { const box = el('div', 'rcl'); rows.forEach(e => box.appendChild(recapRow(e, p.id))); sec.appendChild(box); }
     body.appendChild(sec);
   });
-  if (parts.some(p => p.by === 'ai')) body.appendChild(el('p', 'note rcn', 'Written by AI from the real results and fixtures, and checked against them.'));
+  if (parts.some(p => p.by === 'ai')) body.appendChild(el('p', 'note rcn', 'Written by AI from the real tables and results, and checked against them.'));
 }
 /** One match on one line: who, and the score or the time. */
 function recapRow(e, part) {

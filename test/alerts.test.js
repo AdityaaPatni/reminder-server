@@ -84,7 +84,7 @@ test('scorers are listed only when they add up to the score', () => {
 
 /* ------------------------------------------------------- through the poller */
 
-function rig(t, { events, prefs, now = Date.UTC(2026, 11, 30, 2, 31), fixtures = [], days = [], ai = null, summary = {}, series = null }) {
+function rig(t, { events, prefs, now = Date.UTC(2026, 11, 30, 2, 31), fixtures = [], days = [], ai = null, season = null, summary = {}, series = null }) {
   const pushed = [];
   t.mock.method(webpush, 'sendNotification', async (_s, body) => { pushed.push(JSON.parse(body)); });
   t.mock.timers.enable({ apis: ['Date'], now });
@@ -94,7 +94,7 @@ function rig(t, { events, prefs, now = Date.UTC(2026, 11, 30, 2, 31), fixtures =
   const svc = sports.createSportsService({ store, persist() {},
     discovery: { competitions: async () => [], leaguesForTeams: async () => [], scanLeagues: async () => [], directory: () => [],
       fixtures: async feed => { if (box.down) throw new Error('503'); return fixtures.filter(f => (feed === 'soccer') === (f.sport === 'football')); } },
-    ...(ai ? { ai } : {}), dayFeed: async sport => (sport === 'soccer' ? [{ events: days }] : []),
+    ...(ai ? { ai } : {}), season: season || { offers: () => false }, dayFeed: async sport => (sport === 'soccer' ? [{ events: days }] : []),
     leagueEvents: async () => box.events, summaryOf: async () => { box.asked += 1; return box.summary; }, seriesOf: async () => series });
   return { svc, store, pushed, box, tick: m => t.mock.timers.tick(m * 60000) };
 }
@@ -167,6 +167,18 @@ test('a kick-off after midnight is tonight, not today', async t => {
   assert.equal(two.pushed[0].title, '2 matches today and tonight');
 });
 
+/* Arsenal first on nine points, Chelsea second on six. */
+const RACE = () => { const at = (id, name, pts) => ({ id, name, pts });
+  return { offers: l => l === 'soccer/eng.1', get: async () => ({ league: 'soccer/eng.1', teams: [at('359', 'Arsenal', 9), at('363', 'Chelsea', 6), at('2x', 'Fulham', 3), at('1x', 'Leeds', 0)],
+    story: [[0, 3, 1, 0, '2026-12-01'], [1, 3, 1, 0, '2026-12-02'], [0, 1, 2, 0, '2026-12-08'], [2, 3, 1, 0, '2026-12-09'], [1, 2, 2, 0, '2026-12-16'], [0, 2, 2, 1, '2026-12-30']] }) }; };
+test('an alert has the score, and then what it changed', async t => {
+  const fx = (id, at, state, b, x = '', y = '', bid = id + 'x') => ({ id, sport: 'football', league: 'soccer/eng.1', leagueLabel: 'Premier League', state, date: at, summary: '', teams: [side('359', 'Arsenal', x), side(bid, b, y)] });
+  const days = [fx('2', '2026-12-30T12:30Z', 'post', 'Fulham', '2', '1'), fx('3', '2026-12-31T15:00Z', 'pre', 'Chelsea', '', '', '363')];
+  const r = rig(t, { now: Date.UTC(2026, 11, 30, 15, 31), events: [], days, season: RACE(), prefs: { tz: -330, evening: { on: true, at: 21 }, follow: { football: ['359'], cricket: [] } } });
+  await r.svc.poll(); r.tick(1); await r.svc.poll();
+  assert.deepEqual(r.pushed.map(p => p.body), ['Arsenal beat Fulham 2–1.\nArsenal are top of the Premier League, 3 points clear of Chelsea. Arsenal have won 3 in a row.\nTomorrow: Arsenal play Chelsea at 8:30 pm. As the table stands, a win would put Arsenal 6 points clear at the top of the Premier League.']);
+});
+
 test('the evening says how today went and what is tomorrow, and a Sunday’s the week', async t => {
   const fx = (id, at, state, a, b, x = '', y = '') => ({ id, sport: 'football', league: 'soccer/eng.1', leagueLabel: 'Premier League', state, date: at, summary: '', teams: [side('359', a, x), side(id + 'x', b, y)] });
   const days = [fx('1', '2026-12-29T15:00Z', 'post', 'Arsenal', 'Leeds', '0', '0'), fx('2', '2026-12-30T12:30Z', 'post', 'Arsenal', 'Fulham', '2', '1'), fx('3', '2026-12-31T15:00Z', 'pre', 'Arsenal', 'Chelsea'), fx('4', '2027-01-05T15:00Z', 'pre', 'Arsenal', 'Everton')];
@@ -190,14 +202,15 @@ test('the evening says how today went and what is tomorrow, and a Sunday’s the
 
 test('the evening one waits for the AI without holding a goal up', async t => {
   const days = [{ id: '3', sport: 'football', league: 'soccer/eng.1', leagueLabel: 'Premier League', state: 'pre', date: '2026-12-31T15:00Z', summary: '', teams: [side('359', 'Arsenal'), side('363', 'Chelsea')] }];
+  const words = 'A win would put Arsenal six points clear at the top.';
   let done, asked = 0;
   const ai = { on: true, recap: () => { asked += 1; return new Promise(r => { done = r; }); } };
-  const r = rig(t, { now: Date.UTC(2026, 11, 30, 15, 31), events: [], ai, days, prefs: { tz: -330, evening: { on: true, at: 21 }, follow: { football: ['359'], cricket: [] } } });
+  const r = rig(t, { now: Date.UTC(2026, 11, 30, 15, 31), events: [], ai, days, season: RACE(), prefs: { tz: -330, evening: { on: true, at: 21 }, follow: { football: ['359'], cricket: [] } } });
   await r.svc.poll();
   assert.deepEqual(r.pushed, [], 'the poll came back before the AI did');
-  done({ tomorrow: 'Arsenal host Chelsea at 8:30 pm.' });
+  done({ tomorrow: words });
   await new Promise(setImmediate); r.tick(1); await r.svc.poll(); r.tick(1); await r.svc.poll();
-  assert.deepEqual(r.pushed.map(p => [p.title, p.body]), [['Tomorrow in sport', 'Arsenal host Chelsea at 8:30 pm.']]);
+  assert.deepEqual(r.pushed.map(p => [p.title, p.body]), [['Tomorrow in sport', 'Arsenal play Chelsea at 8:30 pm. ' + words]]);
   assert.equal(asked, 1);
 });
 

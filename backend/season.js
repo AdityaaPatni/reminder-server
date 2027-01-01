@@ -150,7 +150,7 @@ function createSeason({ keepFew, standings, getJson = fetchJson, now = Date.now 
     if (!Number.isFinite(season)) return null;
     const table = await standings(league), rows = ((table && table.groups) || []).length === 1 ? table.groups[0].rows : [];
     if (rows.length < 6) return null;
-    const at = new Map(rows.map((r, i) => [String(r.id), i])), sum = rows.map(() => ({ pts: 0, played: 0 })), left = [], finals = [];
+    const at = new Map(rows.map((r, i) => [String(r.id), i])), sum = rows.map(() => ({ pts: 0, played: 0 })), left = [], finals = [], past = [];
     for (const e of all.values()) {
       if (Number((e.season || {}).year) !== season) continue;
       const comp = (e.competitions || [])[0] || {}, type = (comp.status || {}).type || {}, sides = comp.competitors || [];
@@ -159,13 +159,15 @@ function createSeason({ keepFew, standings, getJson = fetchJson, now = Date.now 
       if (i === undefined || j === undefined) continue;
       if (type.state !== 'post') { left.push([i, j, String(e.id), e.date]); continue; }
       const won = sides.findIndex(c => String(c.winner) === 'true');
+      past.push([i, j, won === 0 ? 1 : 0, won === 1 ? 1 : 0, String(e.date)]);
       [i, j].forEach((t, k) => { sum[t].played++; sum[t].pts += won < 0 ? 1 : won === k ? 2 : 0; });
     }
     // Who is in the finals is known once the last league match is over, and by then there is nothing to play out.
     if (!left.length) return null;
     left.sort((p, q) => String(p[3]).localeCompare(String(q[3])));
     const round = v => Math.round(v * 1000) / 1000;
-    return { league, sport: 'cricket', season, spread: T20.spread, zones: { up: false, top: T20.top, second: 2, down: 0 }, left,
+    past.sort((p, q) => p[4].localeCompare(q[4]));
+    return { league, sport: 'cricket', season, past, spread: T20.spread, zones: { up: false, top: T20.top, second: 2, down: 0 }, left,
       teams: rows.map((r, i) => { const n = sum[i].played, nrr = Number(r.nrr) || 0;
         return { id: String(r.id), name: r.name, short: r.short, abbr: r.abbr, logo: r.logo, ...sum[i], gd: nrr, rate: round(T20.pull * nrr * n / (n + T20.own)) }; }) };
   }

@@ -2521,7 +2521,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     const e = match({ state: 'post' }), part = (id, title, text, by = 'ai') => ({ id, title, text, by, rows: [e] });
     let asked = 0;
     await page.route('**/sports/recap*', r => { asked += 1; return r.fulfill({ json: { at: new Date().toISOString(), day: '2027-01-01T00:30:00.000Z', pending: asked === 1,
-      parts: [part('yesterday', 'Yesterday', 'Liverpool beat Chelsea 3–0.'), part('today', 'Today', asked === 1 ? 'Plain words.' : 'Arsenal are the ones to watch.'), part('tomorrow', 'Tomorrow', 'A quiet day.'), part('week', 'The last 7 days', 'Arsenal won twice.')] } }); });
+      parts: [part('yesterday', 'Yesterday', 'Liverpool beat Chelsea 3–0.'), part('today', 'Today', asked === 1 ? 'Plain words.' : 'Arsenal are the ones to watch.'), { ...part('tomorrow', 'Tomorrow', '', 'app'), said: 'Arsenal play Chelsea.' }, part('week', 'The last 7 days', 'Arsenal won twice.')] } }); });
     await page.clock.install({ time: new Date(2027, 0, 1, 9, 0) });
     await seed(page, {});
     await page.goto(site.base + '/sports.html');
@@ -2533,6 +2533,8 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     await page.click('.rc-go');
     await page.waitForSelector('.rcp');
     assert.deepEqual(await page.$$eval('.rcp h3', hs => hs.map(h => h.textContent)), ['Yesterday', 'Today', 'Tomorrow', 'The last 7 days']);
+    assert.equal(await page.locator('.rcp').nth(2).locator(':scope > p').count(), 0, 'nothing worth adding is not added');
+    assert.equal(await page.locator('.rcp').nth(2).locator('.rcr').count(), 1);
     assert.match(await page.locator('.rcn').innerText(), /Written by AI/);
     await page.locator('.rcr').first().click();
     await page.waitForFunction(() => !!openEvent);
@@ -2546,7 +2548,7 @@ describe('the app in a browser', { skip: pw ? false : 'playwright is not install
     assert.equal(await page.locator('#recap').isVisible(), false, 'and it stays closed');
     await page.clock.setFixedTime(new Date(2027, 0, 1, 18, 0));
     await page.evaluate(() => drawBoard());
-    assert.match(await card(), /Today .* Tomorrow /, 'the evening has one of its own');
+    assert.match(await card(), /Today .* Tomorrow Arsenal play Chelsea\./, 'the evening has one of its own');
     await page.evaluate(() => { showSheet(false); openById(null, 'recap'); });
     assert.equal(await page.locator('#sheetTitle').innerText(), 'Up to speed', 'which is where its alert opens');
     assert.deepEqual(errors, []);
