@@ -229,3 +229,9 @@ test('the same thing in Indore and in another city is two stories', () => {
     it('india', 'NDTV', 'Indore police catch 267 drunk drivers on New Year Eve', 'Drivers were checked in Indore.', 'https://c/1')], NOW, new Map());
   assert.deepEqual(got.map(s => s.items.length).sort(), [1, 2]);
 });
+
+test('case is learnt from plain headlines and related words, and names keep theirs', () => {
+  const { caseFrom } = require('../backend/news/lines');
+  const fix = caseFrom([{ title: 'Minister says talks with regional powers will begin after strikes on Tehran', about: 'They said Trump would weigh more strikes, and Trump agreed.' }]);
+  assert.equal(fix('Talks With Regional Powers Begin as Trump Weighs Strikes'), 'Talks with regional powers begin as Trump weighs strikes');
+});

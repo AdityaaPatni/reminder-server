@@ -50,7 +50,7 @@ h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 .lead h2{font-size:calc(23px * var(--k));font-weight:750;line-height:1.1;letter-spacing:-.018em}
 .tight .story:not(:has([aria-expanded=true])) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .story p{font-size:calc(14px * var(--k));line-height:1.34;color:var(--label-2);text-wrap:pretty}
-.more{padding:0 0 14px;overflow:hidden}
+.more{padding:0 0 14px;overflow:hidden} .more:has(.links){padding-bottom:4px}
 .more p{font-size:15px;line-height:1.5;color:var(--label);margin-bottom:10px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .go{display:flex;gap:8px;margin-top:2px}
@@ -78,7 +78,7 @@ h2.sec{scroll-margin-top:calc(env(safe-area-inset-top) + 48px)} .story{scroll-ma
 .row input::after{content:"";position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:var(--label-2);transition:transform .15s,background .15s}
 .row input:checked{background:var(--accent)} .row input:checked::after{transform:translateX(20px);background:var(--on-accent)}
 .box{margin-top:14px;padding:16px;border-radius:16px;background:var(--surface)}
-.box h2{font-size:19px;font-weight:700;margin-bottom:4px} .box p,.box li{font-size:15px;color:var(--label-2)} .box ol{padding-left:20px;margin-top:6px}
+.box h2{text-wrap:balance;font-size:19px;font-weight:700;margin-bottom:4px} .box p,.box li{font-size:15px;color:var(--label-2)} .box ol{padding-left:20px;margin-top:6px}
 .btn{display:block;width:100%;min-height:50px;margin-top:14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:650;text-align:center}
 .btn.quiet{background:var(--fill);color:var(--label)} .btn:disabled{opacity:.5}
 #note:empty{display:none} #note{padding-top:10px;font-size:14px;color:var(--label-2)} #note.bad{color:var(--crit)}
@@ -122,6 +122,8 @@ let read = load('read', []);
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const isNew = s => before !== null && !before.includes(s.id);
 
+/* A date or a count is not split over two lines. */
+const tied = t => t.replace(/\b(Jan(?:uary)?|Feb(?:ruary)?|March|April|May|June|July|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Rs|PM|CM) (?=[\dA-Z])/g, '$1\u00a0').replace(/\b(\d[\d,.]*) (?=[a-z%]{1,8}\b)/gi, '$1\u00a0');
 const hour = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
 const time = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60e3)); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
@@ -149,7 +151,7 @@ function toggle(id) {
 function story(s, lead, inTopic) {
   const isOpen = open === s.id;
   const meta = el('div', { className: 'meta' }, inTopic ? '' : el('b', { textContent: TOPICS[s.topic] }), el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
-  const b = el('button', { onclick: () => toggle(s.id) }, meta, el(inTopic ? 'h3' : 'h2', { textContent: s.title }), s.line && !(isOpen && s.more && s.more.includes(s.line.slice(0, 40))) ? el('p', { textContent: s.line }) : '');
+  const b = el('button', { onclick: () => toggle(s.id) }, meta, el(inTopic ? 'h3' : 'h2', { textContent: tied(s.title) }), s.line && !(isOpen && s.more && s.more.includes(s.line.slice(0, 40))) ? el('p', { textContent: tied(s.line) }) : '');
   b.setAttribute('aria-expanded', isOpen);
   const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) ? ' read' : ''), id: 's-' + s.id }, b);
   if (isOpen) n.append(el('div', { className: 'more' }, s.more ? el('p', { textContent: s.more }) : '',
@@ -185,14 +187,14 @@ function tell(t) { said = t; $('#tell').textContent = t; clearTimeout(saidTimer)
 const everyStory = d => [...new Map([...d.stories, ...d.topics.flatMap(t => t.stories)].map(s => [s.id, s])).values()];
 function head() {
   const fresh = data ? data.stories.filter(isNew).length : 0;
-  $('#when span').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), ...(said ? [el('em', { textContent: said })] : data ? [...(fresh ? [el('em', { textContent: fresh + ' new' }), ', '] : []), 'updated ' + time(data.at)] : ['Loading…']));
+  $('#when span').replaceChildren(el('b', { textContent: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) }), ...(said ? [el('em', { textContent: said })] : data ? [...(fresh ? [el('em', { textContent: fresh + ' new' }), ', '] : []), (fresh ? 'updated ' : 'Updated ') + time(data.at)] : [failed ? 'Not loaded' : 'Loading…']));
 }
 
 function draw() {
   head();
   const held = document.activeElement && document.activeElement.closest('.story');
   const old = data && Date.now() - data.at > 60 * 60e3;
-  $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'This is the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
+  $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'Showing the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
   if (data) {
     $('#today').replaceChildren(...data.stories.map((s, i) => story(s, !i)), el('div', { className: 'done' }, el('b', { textContent: 'You’re up to date' }), next()));
     const secs = data.topics.filter(t => t.stories.length);
@@ -226,6 +228,7 @@ const places = {};
 function show(v, keep) {
   if (view !== v) places[view] = scrollY;
   view = v;
+  $('h1').textContent = { today: 'NEWS', topics: 'Topics', alerts: 'Alerts' }[v];
   for (const m of document.querySelectorAll('main')) m.hidden = m.id !== v;
   for (const b of document.querySelectorAll('nav button')) b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (v === 'alerts') drawAlerts(); else draw();
