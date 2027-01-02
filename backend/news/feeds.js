@@ -97,6 +97,16 @@ function topicFor(feed, url) {
   return feed.topic;
 }
 
+/** The picture a paper sent with its story. Small ones are asked for larger. */
+function picture(x) {
+  for (const m of x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').matchAll(/<(?:media:content|media:thumbnail|enclosure|img)\b[^>]*?\b(?:url|src)="([^"]+)"/gi)) {
+    const url = webUrl(decode(m[1]));
+    if (!/^https:/.test(url) || url.length > 400 || /\.(gif|svg|mp4|mp3|m3u8)\b|emoji|pixel|1x1|feedburner/i.test(url)) continue;
+    return url.replace('/master/pass/', '/master/w_1280,c_limit/').replace(/(ichef\.bbci\.co\.uk\/ace\/standard\/)\d+\//, '$1800/');
+  }
+  return '';
+}
+
 // Bing counts price lists and tax notes as news.
 const SHOPS = /cardekho|carwale|bikewale|bikedekho|tax ?guru|cricbuzz|flyteam|kotak|goodreturns|oneindia/i;
 
@@ -126,8 +136,12 @@ function parse(xml, feed, now = Date.now()) {
       if (cut > 24) { if (about.length < 40 && !/(…|\.\.\.)$/.test(title)) about = title.slice(cut + 1).trim(); title = title.slice(0, cut); }
     }
     if (!title || !url || !Number.isFinite(at) || at > now + 3600e3) continue;
-    out.push({ topic: topicFor(feed, url), outlet: own(outlet), title: own(title), about: own(about.slice(0, 700)), url: own(url), at: Math.min(at, now), pos: out.length });
+    out.push({ topic: topicFor(feed, url), outlet: own(outlet), title: own(title), about: own(about.slice(0, 700)), url: own(url), img: own(picture(x)), at: Math.min(at, now), pos: out.length });
   }
+  // The same picture on story after story is the paper's own badge.
+  const uses = new Map();
+  for (const i of out) uses.set(i.img, (uses.get(i.img) || 0) + 1);
+  for (const i of out) if (uses.get(i.img) > 2) i.img = '';
   return out;
 }
 

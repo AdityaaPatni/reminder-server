@@ -32,6 +32,12 @@ function reportTimes(items) {
   return [...t.values()].sort((a, b) => a - b);
 }
 
+/** The picture from the report most like the headline, then the newest. */
+function pictureOf(s, title) {
+  const it = s.items.filter(i => i.img).map(i => [i, rank.overlap(i.title, title)]).sort((a, b) => b[1] - a[1] || b[0].at - a[0].at).map(x => x[0])[0];
+  return it ? { url: it.img, by: it.outlet } : null;
+}
+
 function goodSubscription(s) {
   try { const u = new URL(s.endpoint); return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname) && !!(s.keys && s.keys.p256dh && s.keys.auth); } catch { return false; }
 }
@@ -77,13 +83,13 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
   function dress(s) {
       const w = writer.say(s), names = new Map();
       for (const it of [...s.items].reverse()) if (!names.has(it.outlet)) names.set(it.outlet, it.url);
-      return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, reports: reportTimes(s.items), past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
+      return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, img: pictureOf(s, w.title), reports: reportTimes(s.items), past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
         // A story nobody can say a line about is not one of the day's five.
         score: w.line ? s.score : s.score * 0.4, links: [...names].slice(0, 6).map(([name, url]) => ({ name, url })) };
   }
   const build = quick => building || (building = make(Array.isArray(quick) ? quick : null).catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
 
-  const shown = s => ({ id: s.id, topic: s.topic, title: s.title, line: s.line, more: s.more, points: s.points, past: s.past, papers: s.outlets.length, at: s.latest, links: s.links });
+  const shown = s => ({ id: s.id, topic: s.topic, title: s.title, line: s.line, img: s.img, more: s.more, points: s.points, past: s.past, papers: s.outlets.length, at: s.latest, links: s.links });
   // A story somebody was alerted to can still be opened after it leaves the page.
   const rung = new Map();
   const keepRung = s => { rung.set(s.id, shown(s)); while (rung.size > 60) rung.delete(rung.keys().next().value); };

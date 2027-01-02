@@ -348,3 +348,30 @@ test('coming back shows the big ones that came and went, and not what is on the 
     assert.deepEqual((await get('')).missed, []); assert.deepEqual((await get('?since=x')).missed, []);
   } finally { srv.close(); }
 });
+
+test('a line is never the front half of a sentence', () => {
+  const { lineFor } = require('../backend/news/lines'), line = (title, about) => { const i = it('A', title, about); return lineFor({ items: [i], latest: i.at }, title, i); };
+  const a = line('Strikes hit the capital overnight', 'Three defence officials said that Israel assessed that the supreme leader, Ayatollah Mojtaba Khamenei, was killed in the first wave of strikes on Saturday morning in Tehran.');
+  assert.doesNotMatch(a, /Khamenei\.$|leader\.$/);
+  const b = line('Veteran leader resigns from party', 'Clarifying that his decision was not driven by any personal grievance or political ambition, he told reporters in Jammu that he would go on serving the people of the state.');
+  assert.doesNotMatch(b, /ambition\.$/);
+  assert.equal(line('Veteran leader resigns from party', '"At the age of 96, I have neither the aspiration nor the need for any political role. I resign," he said.'), '');
+  assert.match(line('Floods hit Assam', 'More than 4,000 people have moved to relief camps, officials said on Friday evening.'), /relief camps/);
+});
+
+test('a story carries the picture its paper sent, and never a badge or a tracker', () => {
+  const item = (n, x) => `<item><title>Story number ${n}</title><link>https://a.test/${n}</link><pubDate>Fri, 01 Jan 2027 05:00:00 GMT</pubDate>${x}</item>`, feed = { topic: 'india', outlet: 'A' };
+  const imgs = x => parse('<rss>' + x + '</rss>', feed, NOW).map(i => i.img);
+  assert.deepEqual(imgs(item(1, '<media:content height="9" url="https://i.test/a.jpg?w=1&amp;h=2"/>') + item(2, '<media:thumbnail url="https://ichef.bbci.co.uk/ace/standard/240/x/y.jpg"/>') + item(3, '<enclosure url="http://i.test/b.jpg"/>') + item(4, '<media:content url="https://i.test/b.gif"/>') + item(5, '')),
+    ['https://i.test/a.jpg?w=1&h=2', 'https://ichef.bbci.co.uk/ace/standard/800/x/y.jpg', '', '', '']);
+  assert.deepEqual(imgs([1, 2, 3].map(n => item(n, '<enclosure url="https://i.test/logo.jpg"/>')).join('')), ['', '', '']);
+});
+
+test('the headline is not behind the count, and a news wrap belongs to no story', () => {
+  const { titleFor } = require('../backend/news/lines'), { isNews } = require('../backend/news/rank');
+  const a = [it('BBC', 'Kashmir avalanches kill at least 72 people', 'Rescue teams are still digging in the snow.', { at: NOW - 3 * H }), it('Sky', 'Avalanches kill at least 72 in remote part of Kashmir', 'Rescue teams are still digging.', { at: NOW - 2 * H }), it('T', 'Kashmir avalanche: Fresh snowfall triggers alert as death toll mounts to 84 - key points', 'More snow is forecast.')];
+  assert.match(titleFor({ items: a, latest: NOW - H }), /84$/);
+  a[1].about = 'At least 72 people have died after a series of avalanches in the valley, officials have said.';
+  const said = createWriter({ key: '' }).say({ id: 'x', items: a, latest: NOW - H }); assert.doesNotMatch(said.line + said.more, /72/);
+  assert.equal(isNews(it('T', "Evening news wrap: Iran's Natanz nuclear facility targeted in fresh strikes; 84 killed in Kashmir avalanches & more")), false);
+});

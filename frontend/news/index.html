@@ -57,14 +57,17 @@ h1{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.02em}
 .story h2,.story h3{font-size:calc(17px * var(--k));font-weight:650;line-height:1.2;letter-spacing:-.008em;margin:calc(3px * var(--k)) 0;text-wrap:pretty}
 .lead h2{font-size:calc(23px * var(--k));font-weight:750;line-height:1.1;letter-spacing:-.018em}
 .tight .story:not(:has([aria-expanded=true])) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tight.one .story:not(.lead,:has([aria-expanded=true])) p{-webkit-line-clamp:1}
 .story p{font-size:calc(14px * var(--k));line-height:1.34;color:var(--label-2);text-wrap:pretty}
 .more{padding:0 0 14px;overflow:hidden} .more:has(.links,.past){padding-bottom:4px}
 :lang(hi):is(button) :is(h2,h3){line-height:1.34;padding-top:3px;letter-spacing:0} :lang(hi):is(button) p{line-height:1.45}
 .story p b{font-weight:650;color:var(--label)}
 .facts{list-style:none;padding:0;margin-bottom:12px} .facts li{position:relative;padding-left:16px;margin-bottom:7px;font-size:calc(15px * var(--big,1));line-height:1.42;text-wrap:pretty} .facts li::before{content:"";position:absolute;left:2px;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--label-3)} .facts b{font-weight:700}
-.past{margin-top:14px} .past h4{font-size:13px;font-weight:600;color:var(--label-3);margin-bottom:2px}
-.past a{display:grid;grid-template-columns:70px 1fr;min-height:44px;align-items:baseline;padding:8px 0;color:var(--label-2);text-decoration:none;font-size:14px;line-height:1.35;border-top:1px solid var(--sep)} .past h4 + a{border:0} .past a:active{opacity:.6}
-.past time{font-size:12.5px;color:var(--label-3)} .past small{font-size:12.5px;color:var(--label-3)}
+.past{margin-top:16px} .past h4{font-size:15px;font-weight:700;margin-bottom:4px}
+.photo{margin:2px 0 14px} .photo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 25%;border-radius:12px;background:var(--fill)} .photo figcaption{margin-top:5px;font-size:12px;color:var(--label-3)}
+.past a{position:relative;display:block;padding:7px 0 7px 20px;color:var(--label);text-decoration:none;font-size:15px;line-height:1.35;text-wrap:pretty} .past a:active{opacity:.6}
+.past small{display:flex;gap:6px;font-size:12.5px;color:var(--label-3)} .past time{font-weight:600;color:var(--label-2)}
+.past a::before{content:"";position:absolute;left:1px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--label-3)} .past h4 + a::before{background:var(--accent)} .past a:not(:last-child)::after{content:"";position:absolute;left:4px;top:24px;bottom:-9px;width:2px;background:var(--sep)}
 .more p{font-size:15px;line-height:1.5;color:var(--label);margin-bottom:10px}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .go{display:flex;gap:8px;margin-top:2px}
@@ -144,6 +147,12 @@ function arrive() {
 arrive();
 /* Opened stories are dimmed, so the eye goes to the ones that are left. */
 let read = load('read', []);
+/* How many papers had it when it was opened. Two more since, and there is more to know. */
+let knew = load('knew', {});
+const grown = s => read.includes(s.id) && knew[s.id] && s.papers >= knew[s.id] + 2;
+/* When nearly everything is new, saying so on every story says nothing. */
+let mostlyNew = false;
+const named = w => (w !== w.toLowerCase() ? w : w.replace(/(^|\s)([a-z]+)/g, (_, a, b) => a + (b.length < 3 ? b.toUpperCase() : b[0].toUpperCase() + b.slice(1))));
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const isNew = s => before !== null && !before.includes(s.id);
 
@@ -191,6 +200,7 @@ function toggle(key) {
   const shut = open === key, id = key.slice(key.indexOf('-') + 1), was = here(key).getBoundingClientRect().top;
   open = shut ? null : key;
   if (!shut && !read.includes(id)) { read = [id, ...read].slice(0, 300); save('read', read); }
+  if (!shut) { const s = everyStory(data).find(x => x.id === id); if (s) { knew = Object.fromEntries([...Object.entries(knew).filter(([k]) => k !== id && read.includes(k)), [id, s.papers]]); save('knew', knew); } }
   draw();
   const n = here(key);
   if (!n) return;
@@ -200,20 +210,28 @@ function toggle(key) {
   if (m && !still()) m.animate({ height: ['0px', m.offsetHeight + 'px'], opacity: [0, 1] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 
+/* Only once a story is opened, so the first screen never waits for a picture. */
+function photo(s) {
+  if (!s.img || !navigator.onLine) return '';
+  const i = el('img', { alt: '', decoding: 'async', referrerPolicy: 'no-referrer' }), f = el('figure', { className: 'photo' }, i, el('figcaption', { textContent: 'Photo: ' + s.img.by }));
+  i.onerror = () => f.remove(); i.src = s.img.url;
+  return f;
+}
+
 function story(s, lead, place = 's') {
-  const inTopic = place !== 's' && place !== 'c', key = place + '-' + s.id, label = place === 'f' ? s.because : place === 't' ? '' : TOPICS[s.topic];
+  const inTopic = place !== 's' && place !== 'c', key = place + '-' + s.id, label = place === 'f' ? named(s.because) : place === 't' ? '' : TOPICS[s.topic];
   const isOpen = open === key, said = s.line.slice(0, 40);
   // Opened, it is the same facts as short points: the line first, then the rest.
   const rest = (s.points || (s.more ? [s.more] : [])).filter(x => !(said && x.includes(said)));
   const facts = isOpen && rest.length ? [s.line, ...rest].filter(Boolean).slice(0, 4) : [];
-  const meta = el('div', { className: 'meta' }, label ? el('b', { textContent: label }) : '', el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), !'qvc'.includes(place) && isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
+  const meta = el('div', { className: 'meta' }, label ? el('b', { textContent: label }) : '', el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), !'qv'.includes(place) && grown(s) ? el('span', { className: 'new', textContent: 'Updated' }) : !mostlyNew && !'qvc'.includes(place) && isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
   const b = el('button', { onclick: () => toggle(key) }, meta, el(place === 's' ? 'h2' : 'h3', { textContent: tied(s.title) }), s.line && !(isOpen && facts.length) ? el('p', {}, ...marked(s.line)) : '');
   b.setAttribute('aria-expanded', isOpen);
   if (/[\u0900-\u097f]/.test(s.title)) b.lang = 'hi';
-  const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) ? ' read' : ''), id: key }, b);
-  if (isOpen) n.append(el('div', { className: 'more' }, facts.length ? el('ul', { className: 'facts' }, ...facts.map(f => el('li', {}, ...marked(f)))) : '',
+  const n = el('article', { className: 'story' + (lead ? ' lead' : '') + (read.includes(s.id) && !grown(s) ? ' read' : ''), id: key }, b);
+  if (isOpen) n.append(el('div', { className: 'more' }, photo(s), facts.length ? el('ul', { className: 'facts' }, ...facts.map(f => el('li', {}, ...marked(f)))) : '',
     el('div', { className: 'go' }, s.links[0] ? el('a', { href: s.links[0].url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Read at ' + s.links[0].name }) : '', keeper(s), s.links[0] && navigator.share ? share(s) : ''),
-    (s.past || []).length ? el('div', { className: 'past' }, el('h4', { textContent: 'How it unfolded' }), ...s.past.map(x => el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, el('time', { textContent: when(x.at) }), el('span', {}, tied(x.title) + ' ', el('small', { textContent: x.name }))))) :
+    (s.past || []).length ? el('div', { className: 'past' }, el('h4', { textContent: 'How it unfolded' }), ...s.past.map(x => el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, el('small', {}, el('time', { textContent: when(x.at) }), x.name), tied(x.title)))) :
     s.links.length > 1 ? el('div', { className: 'links' }, 'Also in', ...s.links.slice(1, 3).map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.name }))) : ''));
   return n;
 }
@@ -241,12 +259,12 @@ function fit() {
   const box = $('#today'), last = $('#today .story:nth-of-type(5)');
   if (!last || open || view !== 'today') return;       // opening a story must not resize the others
   const fits = () => last.getBoundingClientRect().bottom + scrollY <= innerHeight - $('nav').offsetHeight;
-  box.classList.remove('tight');
+  box.classList.remove('tight', 'one');
   // Somebody who asked their phone for larger text gets it, and scrolls.
   if (big > 1.05) { box.style.removeProperty('--k'); return; }
   // And it takes the room there is, when the headlines are short.
-  for (const tight of [false, true]) {
-    box.classList.toggle('tight', tight);
+  for (const tight of [0, 1, 2]) {
+    box.classList.toggle('tight', tight > 0); box.classList.toggle('one', tight > 1);
     for (let k = 1.2; k >= 0.86; k -= 0.02) { box.style.setProperty('--k', k.toFixed(2)); if (fits()) return; }
   }
 }
@@ -261,6 +279,7 @@ function head() {
 
 function draw() {
   head();
+  if (data) { const all = everyStory(data); mostlyNew = all.filter(isNew).length > all.length * 0.6; }
   const held = document.activeElement && document.activeElement.closest('.story');
   const old = data && Date.now() - data.at > 60 * 60e3;
   $('#say').hidden = !(failed && data) ; $('#say').textContent = failed ? (navigator.onLine ? 'The news server did not answer. ' : 'You are offline. ') + (data ? 'Showing the news from ' + time(data.at) + (old ? ', ' + ago(data.at) : '') + '.' : '') : '';
@@ -269,13 +288,15 @@ function draw() {
     const away = (since && data.missed || []).filter(s => !data.stories.some(x => x.id === s.id));
     $('#today').replaceChildren(...data.stories.map((s, i) => story(s, !i)),
       ...(away.length ? [el('h2', { className: 'sec', textContent: 'While you were away' }), ...away.map(s => story(s, false, 'c'))] : []), el('div', { className: 'done' }, el('b', { textContent: 'You’re up to date' }), next(), el('button', { className: 'btn quiet', textContent: 'More stories by topic', onclick: () => show('topics') })));
+    // What is followed is at the top, and not again a moment later.
+    const mine = new Set(prefs.follow.length ? (data.following || []).map(s => s.id) : []);
     const secs = [
       ...(prefs.follow.length ? [{ id: 'follow', name: 'Following', place: 'f', stories: data.following || [] }] : []),
-      ...data.topics.map(t => ({ ...t, place: 't', stories: [...data.stories.filter(s => s.topic === t.id), ...t.stories] })).filter(t => t.stories.length),
+      ...data.topics.map(t => ({ ...t, place: 't', stories: [...data.stories.filter(s => s.topic === t.id), ...t.stories].filter(s => !mine.has(s.id)) })).filter(t => t.stories.length),
       ...(saved.length ? [{ id: 'saved', name: 'Saved', place: 'v', stories: saved }] : [])];
     if (asking) drawFound();
     else $('#sections').replaceChildren(el('div', { className: 'jump' }, ...secs.map(t => { const b = el('button', { textContent: t.name, onclick: () => { aimed = t.id; spy(); clearTimeout(aimTimer); aimTimer = setTimeout(() => { aimed = null; }, 900); $('#t-' + t.id).scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); } }); b.dataset.t = t.id; return b; })),
-      ...secs.flatMap(t => [el('h2', { className: 'sec', id: 't-' + t.id, textContent: t.name }), ...(t.stories.length ? t.stories.map(s => story(s, false, t.place)) : [el('p', { className: 'none', textContent: 'Nothing on ' + prefs.follow.join(', ') + ' right now.' })])]));
+      ...secs.flatMap(t => [el('h2', { className: 'sec', id: 't-' + t.id, textContent: t.name }), ...(t.stories.length ? t.stories.map(s => story(s, false, t.place)) : [el('p', { className: 'none', textContent: 'Nothing on ' + prefs.follow.map(named).join(', ') + ' right now.' })])]));
   } else if (failed) {
     $('#today').replaceChildren(el('div', { className: 'box' }, el('h2', { textContent: 'No news yet' }), el('p', { textContent: navigator.onLine ? 'The news server did not answer. It can take a minute to wake up.' : 'You are offline. Connect to get today’s news.' }), el('button', { className: 'btn', textContent: 'Try again', onclick: () => refresh() })));
   }
@@ -288,7 +309,7 @@ function draw() {
 let asking = '', found = null, findTimer = 0;
 function drawFound() {
   const on = prefs.follow.some(w => w.toLowerCase() === asking.toLowerCase());
-  $('#sections').replaceChildren(el('div', { className: 'follow' }, el('span', {}, asking, el('small', { textContent: on ? 'You get an alert when it is in a headline.' : 'Get an alert when it is in a headline.' })), el('button', { className: 'pill' + (on ? ' on' : ''), textContent: on ? 'Unfollow' : 'Follow', onclick: () => followWord(asking, !on) })),
+  $('#sections').replaceChildren(el('div', { className: 'follow' }, el('span', {}, named(asking), el('small', { textContent: on ? 'You get an alert when it is in a headline.' : 'Get an alert when it is in a headline.' })), el('button', { className: 'pill' + (on ? ' on' : ''), textContent: on ? 'Unfollow' : 'Follow', onclick: () => followWord(asking, !on) })),
     ...(!found ? [el('div', { className: 'wait' }), el('div', { className: 'wait' })] : found.error ? [el('p', { className: 'none', textContent: 'The search did not work. ' + (navigator.onLine ? 'Try again in a moment.' : 'You are offline.') })] : found.length ? found.map(s => story(s, false, 'q')) : [el('p', { className: 'none', textContent: 'Nothing in the papers on this today.' })]));
 }
 function find(now) {
@@ -310,8 +331,8 @@ async function followWord(word, on) {
   prefs.follow = on ? [...prefs.follow, word] : prefs.follow.filter(w => w.toLowerCase() !== word.toLowerCase());
   view === 'alerts' ? drawAlerts() : draw();
   refresh();
-  await changed(!on ? 'No longer following ' + word + '.' : 'Following ' + word + '.');
-  if (on && !ringing()) note('Following ' + word + '. Turn on alerts to be told about it.');
+  await changed(!on ? 'No longer following ' + named(word) + '.' : 'Following ' + named(word) + '.');
+  if (on && !ringing()) note('Following ' + named(word) + '. Turn on alerts to be told about it.');
 }
 
 let aimed = null, aimTimer = 0;
@@ -335,6 +356,7 @@ function show(v, keep) {
   if (view !== v) places[view] = scrollY;
   view = v;
   $('h1').textContent = { today: 'NEWS', topics: 'Topics', alerts: 'Alerts' }[v];
+  $('#when').hidden = v === 'alerts';     // settings are not updated at 7:20
   for (const m of document.querySelectorAll('main')) m.hidden = m.id !== v;
   for (const b of document.querySelectorAll('nav button')) b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (v === 'alerts') drawAlerts(); else draw();
@@ -347,7 +369,7 @@ function reveal(id) {
   const five = data.stories.some(s => s.id === id);
   if (!five && !data.topics.some(t => t.stories.some(s => s.id === id))) return false;
   if (!five && asking) { $('#find input').value = ''; asking = ''; found = null; }
-  open = (five ? 's-' : 't-') + id; show(five ? 'today' : 'topics');
+  open = (five ? 's-' : prefs.follow.length && (data.following || []).some(s => s.id === id) ? 'f-' : 't-') + id; show(five ? 'today' : 'topics');
   here(open).scrollIntoView({ block: five && data.stories[0].id === id ? 'end' : 'start' });
   return true;
 }
@@ -458,7 +480,7 @@ function drawAlerts() {
   }
   out.push(el('h2', { className: 'sec', textContent: 'When' }), el('div', { className: 'group' }, row('Morning summary', '', at('morning', 5, 11)), row('Evening summary', '', at('evening', 16, 21)),
     row('Breaking news', 'Never from 10 pm to 7 am', most())),
-    el('h2', { className: 'sec', textContent: 'Following' }), el('div', { className: 'group' }, ...prefs.follow.map(w => { const b = el('button', { className: 'un', textContent: 'Remove', onclick: () => followWord(w, false) }); b.setAttribute('aria-label', 'Stop following ' + w); return el('div', { className: 'row' }, el('span', { textContent: w }), b); }),
+    el('h2', { className: 'sec', textContent: 'Following' }), el('div', { className: 'group' }, ...prefs.follow.map(w => { const b = el('button', { className: 'un', textContent: 'Remove', onclick: () => followWord(w, false) }); b.setAttribute('aria-label', 'Stop following ' + w); return el('div', { className: 'row' }, el('span', { textContent: named(w) }), b); }),
       el('button', { className: 'row add', textContent: prefs.follow.length ? 'Follow something else' : 'Follow a person, place or company', onclick: () => { show('topics'); $('#find input').focus(); } })),
     el('h2', { className: 'sec', textContent: 'Topics' }), el('div', { className: 'group' }, ...ALL.map(t => row(TOPICS[t], '', tick(prefs.topics.includes(t), (v, box) => {
       const now = ALL.filter(x => (x === t ? v : prefs.topics.includes(x)));

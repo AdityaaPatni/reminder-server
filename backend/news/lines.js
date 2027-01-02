@@ -27,7 +27,7 @@ function caseFrom(items) {
     if (long.length < 4 || long.filter(x => /^[A-Z]/.test(x)).length < long.length * 0.8) return title;
     let first = true, sure = true;
     const out = title.replace(/[A-Za-z][A-Za-z’']*/g, (x, i) => {
-      const start = first || /[:?!“"‘]\s*$/.test(title.slice(0, i)); first = false;
+      const start = first || /(?:[:?!“"‘]|[a-z]{2}\.)\s*$/.test(title.slice(0, i)); first = false;
       const k = x.toLowerCase().replace(/[’']s$/, '');
       if (start || !/^[A-Z][a-z’']*$/.test(x)) return x;
       if (LITTLE.has(k)) return x[0].toLowerCase() + x.slice(1);
@@ -44,7 +44,7 @@ const LITTLE = new Set('a an and as at but by for from in into is it its of off 
 function tidy(t) {
   if (t.length > 85 && t.indexOf('; ') > 30) t = t.slice(0, t.indexOf('; '));
   return t.replace(/^[^:]{0,50}\b(live updates?|updates?|live)\s*:\s*/i, '').replace(/^(ujjain|bhopal|gwalior|jabalpur|ratlam|dewas|mandsaur|khandwa|dhar) news\s*:\s*/i, '').replace(/^🔴\s*/u, '').replace(/^(live|breaking|breaking news|just in|exclusive|indore( news)?|madhya pradesh|mp news|mp|india news|big update|(?:morning|evening|daily|news) (?:newswrap|news ?wrap|briefing|brief|digest|headlines))\s*[:|]\s*/i, '')
-    .replace(/\s*[|]\s*[^|]*$/, '').replace(/\s+[-–]\s+(live updates?|report|sources?|indore news)$/i, '').replace(/;\s*(video|watch|details inside|see pics).*$/i, '').trim();
+    .replace(/\s*[|]\s*[^|]*$/, '').replace(/\s+[-–]\s+(live updates?|key points|report|sources?|indore news)$/i, '').replace(/;\s*(video|watch|details inside|see pics).*$/i, '').trim();
 }
 
 const ABBR = /\b(Mr|Mrs|Ms|Dr|St|Rs|No|vs|Gen|Lt|Col|Sgt|Capt|Gov|Sen|Rep|Jr|Sr|Prof|Inc|Ltd|Co|Corp|approx|[A-Z])\.$/;
@@ -70,9 +70,18 @@ const close = s => (/[.!?।]["”’)]?$/.test(s) ? s : s.replace(/[,;:–—-]
 function trim(s, max) {
   if (s.length <= max) return s;
   let cut = '';
-  for (const m of s.matchAll(/,\s|;\s|\s[–—-]\s|\s(?=(?:after|as|amid|while|which|because|following|but|despite)\s)/g)) if (m.index <= max && m.index >= max * 0.45) cut = s.slice(0, m.index);
+  // "The leader, Ali Khamenei, was killed" cannot stop at either comma.
+  const verb = '(?:is|are|was|were|has|had|have|will|would|could|can|may|might|did|does|says?|said|[a-z]{3,}ed)\\b';
+  const inside = new RegExp(`^,\\s(?:${verb}|[^,]{2,80},\\s${verb})`);
+  for (const m of s.matchAll(/,\s|;\s|\s[–—-]\s|\s(?=(?:after|as|amid|while|which|because|following|but|despite)\s)/g)) if (m.index <= max && m.index >= max * 0.45 && !inside.test(s.slice(m.index))) cut = s.slice(0, m.index);
   return cut;
 }
+
+/** "72 dead" under a headline that says 84. */
+const behind = (s, title) => { const n = dead(s); return n > 0 && dead(title) > n; };
+
+/** "Clarifying that it was not personal." is the front half of a sentence. */
+const half = s => /^(?!(?:beijing|nothing|everything|something|building|king|boeing|morning|evening|parking|housing|sterling)\b)(?:[a-z]{3,}ing|even (?:if|as|though)|if|while|although|though|when|as|after|before|by the time|with|despite|in view of|(?:an? |two |three )?(?:hours?|days?|weeks?|months?|years?) after)\b/i.test(s) && !/,\s/.test(s);
 
 /** "Falls 400 points" over "jumped 702 points" is yesterday's market under today's. */
 const UP = /\b(rises?|rose|jump(s|ed)?|surge[sd]?|gain(s|ed)?|climb(s|ed)?|soar(s|ed)?|rall(y|ies|ied))\b/i, DOWN = /\b(falls?|fell|drop(s|ped)?|slump(s|ed)?|slip(s|ped)?|declined?|plunge[sd]?|tank(s|ed)?|sheds?)\b/i;
@@ -91,7 +100,11 @@ function lineFor(story, title, from) {
       const cutOff = !whole(raw) && (n < all.length - 1 || /(…|\.\.\.)$/.test(raw) || about.length >= 690);
       const s = cutOff ? trim(raw.replace(/(…|\.\.\.)$/, ''), Math.min(LINE, raw.length - 12)) : trim(raw, LINE);
       if (s.length < 35 || overlap(s, title) > 0.8 || opposed(title, s) || /\b(in|on|at|of|to|the|a|an|and|or|with|for|from|by|that)$/i.test(s.replace(/[.,]$/, ''))) continue;
-      const score = 1 + same - Math.abs(s.length - 105) / 105 - 0.9 * Math.max(0, overlap(s, title) - 0.45) - 0.35 * n - (/\?$/.test(s) ? 1 : 0) - (s.length < raw.length ? 0.2 : 0)
+      if (s.length < raw.length && half(s)) continue;
+      if (behind(s, title)) continue;
+      // Words in quotes need their other end, and somebody who said them.
+      if ((s.match(/"/g) || []).length % 2 || (s.match(/“/g) || []).length !== (s.match(/”/g) || []).length) continue;
+      const score = 1 + same - (half(s) ? 1 : 0) - Math.abs(s.length - 105) / 105 - 0.9 * Math.max(0, overlap(s, title) - 0.45) - 0.35 * n - (/\?$/.test(s) ? 1 : 0) - (s.length < raw.length ? 0.2 : 0)
         - (/^(he|she|they|it|this|that|these|but|and|however)\b/i.test(s) ? 0.5 : 0) + (TRUST.includes(it.outlet) ? 0.15 : 0) + 0.4 * Math.min(1, overlap(title, s) * 2);
       if (score > top) { top = score; best = close(s); }
     }
@@ -109,7 +122,9 @@ function titleFrom(story) {
   for (const it of story.items) {
     const t = tidy(it.title), n = t.length, w = words(t);
     const about = story.items.length < 3 ? 0 : [...w].map(x => said.get(x) || 0).sort((a, b) => b - a).slice(0, 4).reduce((a, b) => a + b, 0) / (4 * story.items.length);
-    const score = -Math.abs(Math.min(0, 75 - n)) / 20 - Math.max(0, 35 - n) / 20 - (/\?|^(why|how|what|who|inside|meet|here|from|as)\b|…$|\.\.\.$|\b(row|slams|viral)\b/i.test(t) ? 1 : 0) - (/^['‘"“]/.test(t) ? 0.7 : 0) - (/!/.test(t) ? 0.5 : 0) + (TRUST.includes(it.outlet) ? 0.4 : 0) - 1.2 * Math.min(1, (story.latest - it.at) / (12 * 3600e3)) + (it.about ? 0.25 : 0) + 2.5 * about;
+    const score = -Math.abs(Math.min(0, 75 - n)) / 20 - Math.max(0, 35 - n) / 20 - (/\?|^(why|how|what|who|inside|meet|here|from|as|a look)\b|…$|\.\.\.$|\b(row|slams|viral)\b/i.test(t) ? 1 : 0) - (/^['‘"“]/.test(t) ? 0.7 : 0) - (/!/.test(t) ? 0.5 : 0) + (TRUST.includes(it.outlet) ? 0.4 : 0) - 1.2 * Math.min(1, (story.latest - it.at) / (12 * 3600e3)) + (it.about ? 0.25 : 0) + 2.5 * about
+      // When a paper has 84 dead, "at least 72 dead" is the old news.
+      - (undercounts(t, story) ? 2 : 0);
     if (score > top) { top = score; best = t; from = it; }
   }
   return { title: best, from };
@@ -145,7 +160,7 @@ function moreFor(story, line, from) {
   const may = [from, ...story.items.filter(i => i !== from && i.at >= from.at && alike(i.title, from.title))];
   for (const it of may) {
     let more = '';
-    for (const x of sentences(cleanAbout(it.about)).filter(whole)) { if (more.length + x.length > 520) break; more += (more ? ' ' : '') + x; }
+    for (const x of sentences(cleanAbout(it.about)).filter(whole)) { if (behind(x, from.title)) continue; if (more.length + x.length > 520) break; more += (more ? ' ' : '') + x; }
     if (more.length > line.length + 30) return more;
   }
   return '';
