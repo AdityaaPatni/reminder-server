@@ -126,19 +126,18 @@ const LOST = '(?:have |had |has |also |then )?(?:lost|lose|loses|fell|slipped)\\
  * followed by "beat", nor one with no defeat by "lost"; and "A beat B" has to
  * be a match A did win against B.
  */
-function rightWayRound(text, facts, scores = true) {
-  // "If Arsenal win" is not that they did.
-  text = text.replace(/\b(if|should|an?) ((?:[\p{Lu}&][\p{L}'’.&-]*\s+)+)w[io]n\w*/gu, '$1 $2');
+function rightWayRound(text, facts, pairsOnly = false) {
   const rs = facts.map(f => f.r).filter(r => r && r.won), names = new Set(rs.flatMap(r => [r.won, r.lost]));
   const teams = new Set([...names, ...facts.filter(f => f.r && !f.r.won).flatMap(f => f.text.split(/ and | drew | v |: /).slice(0, 2))]);
   for (const t of teams) {
-    if (!rs.some(r => r.won === t) && new RegExp(escape(t) + '\\s+' + WON, 'i').test(text)) return false;
-    if (!rs.some(r => r.lost === t) && new RegExp(escape(t) + '\\s+' + LOST, 'i').test(text)) return false;
+    // A run of wins is a win no fact here has, and meaning.js has judged it.
+    if (!pairsOnly && !rs.some(r => r.won === t) && new RegExp(escape(t) + '\\s+' + WON, 'i').test(text)) return false;
+    if (!pairsOnly && !rs.some(r => r.lost === t) && new RegExp(escape(t) + '\\s+' + LOST, 'i').test(text)) return false;
     for (const u of teams) {
-      if (u !== t && new RegExp(escape(t) + '\\s+(?:beat|defeated|edged|thrashed|overcame|saw off)\\s+' + escape(u), 'i').test(text) && !rs.some(r => r.won === t && r.lost === u)) return false;
+      if (u !== t && new RegExp('(?<!\\b(?:if|should|when|were) )' + escape(t) + '\\s+(?:beat|defeated|edged|thrashed|overcame|saw off)\\s+' + escape(u), 'i').test(text) && !rs.some(r => r.won === t && r.lost === u)) return false;
     }
   }
-  if (!scores) return true;
+  if (pairsOnly) return true;
   // A scoreline is said beside a side that was in that match.
   const flat = s => s.replace(/[‒–—−]/g, '-');
   for (const s of flat(text).split(/(?<=[.;!?])\s+/)) {
@@ -148,16 +147,19 @@ function rightWayRound(text, facts, scores = true) {
   }
   return true;
 }
-/** No name the facts have not got. The first word of a sentence may be any word. */
-function namesKnown(text, facts) {
-  const known = new Set((facts.match(/[\p{L}\d'’]+/gu) || []).map(w => w.toLowerCase().replace(/['’]s$/, '')));
+/** A name the facts have not got, or ''. The first word of a sentence may be any word. */
+function strangerIn(text, facts) {
+  // LaLiga is La Liga too, and a T20I a T20.
+  const words = t => (t.replace(/\bLa ?Liga\b/gi, 'LaLiga').replace(/\bT20Is?\b/g, 'T20').match(/[\p{L}\d'’]+/gu) || []).map(w => w.replace(/['’]s?$/, ''));
+  const known = new Set(words(facts).map(w => w.toLowerCase()));
   for (const s of text.split(/(?<=[.;:!?])\s+/)) {
-    for (const w of (s.match(/[\p{L}\d'’]+/gu) || []).slice(1)) {
-      if (/^\p{Lu}/u.test(w) && w !== 'I' && !known.has(w.toLowerCase().replace(/['’]s$/, '')) && !/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Your|AI)$/.test(w)) return false;
+    for (const w of words(s).slice(1)) {
+      if (/^\p{Lu}/u.test(w) && w !== 'I' && !known.has(w.toLowerCase()) && !/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Your|AI|A|An|The|League|T20|ODI|Test)$/.test(w)) return w;
     }
   }
-  return true;
+  return '';
 }
+const namesKnown = (text, facts) => !strangerIn(text, facts);
 
 /** Whole sentences, as many as fit. */
 function clip(text, most) {
@@ -275,7 +277,7 @@ function createRecap({ dayFeed, live = () => [], onBoard, keenly, labelFor, unpl
       const text = got && got[p.id];
       if (!text) continue;
       const known = [factsText(p), p.title, ...points.map(x => x.text)].join(' '), met = [...p.facts.map(f => ({ ...f, text: noScore(f.text) })), ...points.filter(x => x.r)];
-      const all = check(text, points, listedIn(p)).map(x => ({ ...x, why: x.why || (!rightWayRound(x.text, met, false) ? 'who won' : !namesKnown(x.text, known) ? 'a name' : '') }));
+      const all = check(text, points, listedIn(p)).map(x => ({ ...x, why: x.why || (!rightWayRound(x.text, met, true) ? 'who won' : strangerIn(x.text, known) ? 'the name ' + strangerIn(x.text, known) : '') }));
       // A sentence that says too much goes, and the points for the sides it was
       // about are told in their own words after the rest.
       const kept = all.filter(x => !x.why), told = new Set(kept.flatMap(x => x.names));

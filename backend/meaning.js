@@ -169,7 +169,8 @@ function pointsOf(part, all, seasons, span, said) {
       if (!v.story.some(m => v.isHere(m) && m.includes(i) && (m[0] === i || m[1] === i))) continue;
       put(us, comp, moved(v.s, i, v.now, v.before, comp), streak(v.s.teams[i].name, formOf(v.story, i), comp));
     } else if (f.kind === 'next' && f.own) {
-      const stake = said.has('next' + us) ? null : atStake(v.s, i, v.now, comp);
+      // Nor while an earlier one is being played, which will have moved the table first.
+      const stake = said.has('next' + us) || all.some(e => e.state === 'in' && e.league === ev.league && e.teams.some(t => String(t.id) === us)) ? null : atStake(v.s, i, v.now, comp);
       said.add('next' + us);
       put(us, comp, stake, rival(v.s, i, j, v.now, v.story, comp), metBefore(v.s, v.story, i, j));
     }

@@ -35,6 +35,13 @@ test('the next match says what winning it would do, who they are, and when they 
     'Arsenal beat Fulham 3–0 when they met in December.'], 'and nothing where a win would move nobody');
 });
 
+test('what a win would do waits while an earlier match is being played', () => {
+  const on = ev('8', 0, 1, 'in', '2026-12-31T15:00Z'), e = ev('9', 0, 3, 'pre', '2027-01-01T15:00Z');
+  const said = points([fact(e, 0, 'next', { when: 'at 8:30 pm' })], [on, e], season(STORY)).map(p => p.text);
+  assert.equal(said.some(t => /a win would/.test(t)), false);
+  assert.equal(said.length, 2);
+});
+
 test('a place a tie leaves open is not told, where goals do not settle it', () => {
   const level = [[0, 1, 1, 0, '2026-12-01'], [2, 3, 5, 0, '2026-12-01']];
   assert.deepEqual(tableFrom(season(level), level).map(r => r.place), [2, 3, 1, 4]);

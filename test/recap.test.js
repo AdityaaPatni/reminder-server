@@ -137,6 +137,15 @@ test('a hyphen that will not break is still a hyphen', async () => {
   assert.deepEqual(got, { week: 'Arsenal have won three in a row and are 3 points clear of Liverpool.', ahead: 'Arsenal beat Brentford 2–0 when they met in December, and Arsenal are first-placed.' });
 });
 
+test('what the points have been judged on is not judged again by less', () => {
+  const met = [{ text: '', r: { won: 'Arsenal', lost: 'Fulham' } }, { text: '', r: { won: 'Chelsea', lost: 'Arsenal' } }];
+  for (const ok of ['Fulham have won 3 in a row.', 'If Fulham beat Arsenal, they go third.', 'Arsenal beat Fulham in December.']) assert.equal(rightWayRound(ok, met, true), true, ok);
+  assert.equal(rightWayRound('Fulham beat Arsenal in December.', met, true), false);
+  const facts = 'India won the 3-match T20I series. Barcelona are top of LaLiga.';
+  for (const ok of ['That means India won the T20 series.', 'They keep Barcelona top of La Liga.', 'It is Saturday’s match for Barcelona.']) assert.equal(namesKnown(ok, facts), true, ok);
+  for (const no of ['That means Kohli won it.', 'It keeps Real Madrid second.']) assert.equal(namesKnown(no, facts), false, no);
+});
+
 test('a slow AI does not hold the page up', async () => {
   let done;
   const ai = { on: true, recap: () => new Promise(r => { done = r; }) }, r = make(ai, { season });
