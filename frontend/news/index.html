@@ -224,7 +224,7 @@ function story(s, lead, place = 's') {
   // Opened, it is the same facts as short points: the line first, then the rest.
   const rest = (s.points || (s.more ? [s.more] : [])).filter(x => !(said && x.includes(said)));
   const facts = isOpen && rest.length ? [s.line, ...rest].filter(Boolean).slice(0, 4) : [];
-  const meta = el('div', { className: 'meta' }, label ? el('b', { textContent: label }) : '', el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : '') + ago(s.at) }), !'qv'.includes(place) && grown(s) ? el('span', { className: 'new', textContent: 'Updated' }) : !mostlyNew && !'qvc'.includes(place) && isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
+  const meta = el('div', { className: 'meta' }, label ? el('b', { textContent: label }) : '', el('span', { textContent: (s.papers > 1 ? s.papers + ' papers, ' : s.links[0] ? s.links[0].name + ', ' : '') + ago(s.at) }), !'qv'.includes(place) && grown(s) ? el('span', { className: 'new', textContent: 'Updated' }) : !mostlyNew && !'qvc'.includes(place) && isNew(s) ? el('span', { className: 'new', textContent: 'New' }) : '');
   const b = el('button', { onclick: () => toggle(key) }, meta, el(place === 's' ? 'h2' : 'h3', { textContent: tied(s.title) }), s.line && !(isOpen && facts.length) ? el('p', {}, ...marked(s.line)) : '');
   b.setAttribute('aria-expanded', isOpen);
   if (/[\u0900-\u097f]/.test(s.title)) b.lang = 'hi';

@@ -375,3 +375,15 @@ test('the headline is not behind the count, and a news wrap belongs to no story'
   const said = createWriter({ key: '' }).say({ id: 'x', items: a, latest: NOW - H }); assert.doesNotMatch(said.line + said.more, /72/);
   assert.equal(isNews(it('T', "Evening news wrap: Iran's Natanz nuclear facility targeted in fresh strikes; 84 killed in Kashmir avalanches & more")), false);
 });
+
+test('Bhaskar headlines with nothing under them still have places in the Indore list', async () => {
+  const t = i => new Date(NOW - i * 60e3).toUTCString(), item = (title, about, i) => `<item><title>${title}</title><link>https://n.test/indore/${title.replace(/\s/g, '-')}</link><description>${about}</description><pubDate>${t(i)}</pubDate></item>`;
+  const en = ['Airport opens second runway', 'Court jails builder for fraud', 'Schools shut after gas leak', 'Mayor unveils sewage project', 'Traders strike against tax', 'Hospital adds cancer wing', 'Bus crash injures eleven'].map((x, i) => item(x, ['Flights to Dubai begin in the spring season.', 'The judge called it a betrayal of buyers.', 'Parents collected children before noon today.', 'Pipes will reach ninety colonies by June.', 'Shutters stayed down across Sarafa market.', 'It has forty beds and two scanners.', 'The driver lost control near Khandwa bypass.'][i], i + 1)).join('');
+  const hi = ['इंदौर में सड़क हादसे में युवक की मौत', 'इंदौर टिंबर मार्केट में दुकान में लगी आग'].map((x, i) => item(x, '', 60 + i)).join('');
+  const rest = ['Parliament passes telecom reform', 'Cyclone nears Odisha coast', 'Kenya elects female president', 'Volcano erupts beside Reykjavik'].map((x, i) => item(x, ['Voting ended 300 to 120 late on Thursday.', 'Fishermen were told to return to harbour.', 'Her rival conceded before the final tally.', 'Lava cut the road to the airport terminal.'][i], i + 1));
+  const news = createNewsService({ store: {}, send() {}, clock: () => NOW, writer: createWriter({ key: '' }), feeds: [{ topic: 'indore', outlet: 'Free Press Journal', url: 'https://f.test/en' }, { topic: 'indore', outlet: 'Dainik Bhaskar', url: 'https://f.test/hi' }, { topic: 'india', outlet: 'P', url: 'https://f.test/in' }, { topic: 'world', outlet: 'Q', url: 'https://f.test/wo' }],
+    fetcher: async u => new Response('<rss>' + (/en$/.test(u) ? en : /hi$/.test(u) ? hi : /in$/.test(u) ? rest.slice(0, 2).join('') : /wo$/.test(u) ? rest.slice(2).join('') : '') + '</rss>') });
+  await news.build(); const d = news.today(['indore', 'india', 'world']), got = d.topics[0].stories;
+  assert.equal(got.filter(s => /[\u0900-\u097f]/.test(s.title)).length, 2); assert.ok(got.length > 5);
+  const ids = [...d.stories, ...got].map(s => s.id); assert.equal(new Set(ids).size, ids.length);
+});

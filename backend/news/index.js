@@ -16,6 +16,8 @@ const follow = require('./follow');
 
 const EVERY = 9 * 60e3, PER_TOPIC = 8, MAX_SUBS = 50;
 const ALL = Object.keys(TOPICS);
+/* Bhaskar's Hindi stories, and how many of them the Indore list makes room for. */
+const BHASKAR = 5, ofBhaskar = s => rank.HINDI.test(s.title || s.items[0].title) && s.outlets.some(o => /bhaskar|भास्कर/i.test(o));
 const PUSH_HOSTS = /(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
 
 function cleanPrefs(given) {
@@ -69,7 +71,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
     writer.learn(got.items);
     const all = rank.stories(got.items, now, was);
     if (!all.length) throw new Error('no stories: ' + (failed[0] ? failed[0].error : 'feeds empty'));
-    const keep = ALL.flatMap(t => all.filter(s => s.topic === t).slice(0, PER_TOPIC));
+    const keep = ALL.flatMap(t => { const mine = all.filter(s => s.topic === t); return [...mine.slice(0, PER_TOPIC), ...(t === 'indore' ? mine.slice(PER_TOPIC).filter(ofBhaskar).slice(0, BHASKAR) : [])]; });
     await enrich(keep);
     const five = rank.pick([...keep].sort((a, b) => b.score - a.score), ALL);
     // The free allowance is small, so a quick look uses the papers' own words.
@@ -85,7 +87,7 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
       for (const it of [...s.items].reverse()) if (!names.has(it.outlet)) names.set(it.outlet, it.url);
       return { id: s.id, topic: s.topic, ...w, outlets: s.outlets, img: pictureOf(s, w.title), reports: reportTimes(s.items), past: writer.past ? writer.past(s, w.title) : [], points: sentences(w.more || '').filter(x => x.length > 20).slice(0, 4), first: s.first, latest: s.latest,
         // A story nobody can say a line about is not one of the day's five.
-        score: w.line ? s.score : s.score * 0.4, links: [...names].slice(0, 6).map(([name, url]) => ({ name, url })) };
+        score: w.line ? s.score : s.score * 0.4, rank: s.score, links: [...names].slice(0, 6).map(([name, url]) => ({ name, url })) };
   }
   const build = quick => building || (building = make(Array.isArray(quick) ? quick : null).catch(e => { lastError = e.message; console.error('[news]', e.message); }).finally(() => { building = null; }));
 
@@ -114,7 +116,15 @@ function createNewsService({ store, persist = () => {}, send, feeds = FEEDS, wri
   }
   function today(topics) {
     const five = rank.pick(list, topics), ids = new Set(five.map(s => s.id));
-    return { at, stories: five.map(shown), topics: topics.map(t => ({ id: t, name: TOPICS[t], stories: list.filter(s => s.topic === t && !ids.has(s.id)).slice(0, 5).map(shown) })) };
+    const listed = t => {
+      const mine = list.filter(s => s.topic === t && !ids.has(s.id)), top = mine.slice(0, 5);
+      if (t !== 'indore') return top;
+      // Bhaskar often comes as a headline with nothing under it, which would
+      // put it last. In Indore it has places of its own, in among the others.
+      const have = top.filter(ofBhaskar).length, more = mine.slice(5).filter(ofBhaskar).sort((a, b) => b.rank - a.rank).slice(0, Math.max(0, BHASKAR - have));
+      return more.length ? [...top, ...more].sort((a, b) => b.rank - a.rank) : top;
+    };
+    return { at, stories: five.map(shown), topics: topics.map(t => ({ id: t, name: TOPICS[t], stories: listed(t).map(shown) })) };
   }
 
   async function push(userId, payload, opts) {
